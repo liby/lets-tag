@@ -1,0 +1,110 @@
+import { and, arrayOverlaps, desc, gte, inArray, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
+import { MAX_OBSERVERS, type Quorum } from "../../config.ts";
+import type { Db } from "../client.ts";
+import { hotReplies, posts, threadFields } from "../schema.ts";
+
+type Observed = { observers: PgColumn; lastSeen: PgColumn };
+
+const observerCount = (t: Observed) => sql<number>`cardinality(${t.observers})`;
+
+/** The quorum test on a table's `observers`. */
+export function reached(t: Observed, quorum: Quorum): SQL {
+  return or(gte(observerCount(t), quorum.n), quorum.trusted.length ? arrayOverlaps(t.observers, quorum.trusted) : undefined)!;
+}
+
+/** Order that puts a thing's winning version first: the most observers, then the most recently seen. */
+export function mostObserved(t: Observed): SQL[] {
+  return [desc(observerCount(t)), desc(t.lastSeen)];
+}
+
+/**
+ * Order that puts a thread's title first: a version that reached quorum, then one whose text is still kept, then as
+ * mostObserved. Title classifications, hot replies and thread contexts must all take the same version, or hot replies
+ * wait on a title nobody can classify.
+ */
+export function titleFirst(quorum: Quorum): SQL[] {
+  return [sql`${reached(threadFields, quorum)} desc`, sql`${threadFields.value} is not null desc`, ...mostObserved(threadFields)];
+}
+
+/**
+ * Each pid's winning version among those that reached quorum, for `q` = `selectDistinctOn([posts.pid], fields)` from
+ * posts, made `$dynamic()`. `pids` narrows the pids, never the versions a winner is picked from; a filter on the
+ * versions themselves would let a less observed version win.
+ */
+export function postWinners<Q extends PgSelect>(q: Q, quorum: Quorum, pids?: SQLWrapper): Q {
+  return q.where(and(reached(posts, quorum), pids && inArray(posts.pid, pids))).orderBy(posts.pid, ...mostObserved(posts));
+}
+
+/**
+ * Each hot reply's winning version, as postWinners for posts, for `q` = `selectDistinctOn([hotReplies.tid,
+ * hotReplies.pid], fields)`; `pairs` narrows the (tid, pid) pairs.
+ */
+export function hotWinners<Q extends PgSelect>(q: Q, quorum: Quorum, pairs?: SQL): Q {
+  return q.where(and(reached(hotReplies, quorum), pairs)).orderBy(hotReplies.tid, hotReplies.pid, ...mostObserved(hotReplies));
+}
+
+type Rows<T extends { $inferInsert: unknown }> = Omit<T["$inferInsert"], "observers" | "firstSeen" | "lastSeen">[];
+
+export interface Observations {
+  fields: Rows<typeof threadFields>;
+  hot: Rows<typeof hotReplies>;
+  posts: Rows<typeof posts>;
+}
+
+/** One row per key, in key order. Rows with one key are identical, since the key hashes everything stored. */
+function byKey<T>(rows: T[], key: (r: T) => string): T[] {
+  return [...new Map(rows.map((r) => [key(r), r])).entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, r]) => r);
+}
+
+/**
+ * Adds one install's upload. Each table gets one statement that commits on its own: the upserts are idempotent per
+ * install, one transaction per upload let concurrent uploads of the same page deadlock, and rows in key order lock in
+ * the same order in every upload. A multi-row upsert cannot touch one row twice, hence one row per key.
+ */
+export async function addObservations(db: Db, install: string, o: Observations): Promise<void> {
+  const observer = (t: Observed) => sql`case when ${install}::text = any(${t.observers}) or ${observerCount(t)} >= ${MAX_OBSERVERS}
+    then ${t.observers} else ${t.observers} || ${install}::text end`;
+  const seen = { observers: [install] };
+  const fields = byKey(o.fields, (r) => JSON.stringify([r.tid, r.field, r.contentHash]));
+  const hot = byKey(o.hot, (r) => JSON.stringify([r.tid, r.pid, r.contentHash]));
+  const replies = byKey(o.posts, (r) => JSON.stringify([r.pid, r.contentHash]));
+  await Promise.all([
+    fields.length &&
+      db
+        .insert(threadFields)
+        .values(fields.map((r) => ({ ...r, ...seen })))
+        .onConflictDoUpdate({
+          target: [threadFields.tid, threadFields.field, threadFields.contentHash],
+          // The text, and the opening post's author with it, come back when the thread is read again after a purge.
+          set: { observers: observer(threadFields), lastSeen: sql`now()`, value: sql`coalesce(${threadFields.value}, excluded.value)`, uid: sql`coalesce(${threadFields.uid}, excluded.uid)` },
+        }),
+    hot.length &&
+      db
+        .insert(hotReplies)
+        .values(hot.map((r) => ({ ...r, ...seen })))
+        .onConflictDoUpdate({ target: [hotReplies.tid, hotReplies.pid, hotReplies.contentHash], set: { observers: observer(hotReplies), lastSeen: sql`now()` } }),
+    replies.length &&
+      db
+        .insert(posts)
+        .values(replies.map((r) => ({ ...r, ...seen })))
+        .onConflictDoUpdate({
+          target: [posts.pid, posts.contentHash],
+          // Rows stored before floor numbers, quoted pids and quoted uids were kept get them when read again; all three are in the hash.
+          set: { observers: observer(posts), lastSeen: sql`now()`, lou: sql`coalesce(${posts.lou}, excluded.lou)`, quotedPid: sql`coalesce(${posts.quotedPid}, excluded.quoted_pid)`, quotedUid: sql`coalesce(${posts.quotedUid}, excluded.quoted_uid)` },
+        }),
+  ]);
+}
+
+const PID_CHUNK = 10_000;
+
+/** The pids among `pids` that any stored version has. */
+export async function heldPids(db: Db, pids: number[]): Promise<Set<number>> {
+  const unique = [...new Set(pids)];
+  const held = new Set<number>();
+  for (let i = 0; i < unique.length; i += PID_CHUNK) {
+    const rows = await db.selectDistinct({ pid: posts.pid }).from(posts).where(inArray(posts.pid, unique.slice(i, i + PID_CHUNK)));
+    for (const r of rows) held.add(r.pid);
+  }
+  return held;
+}

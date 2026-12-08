@@ -1,0 +1,1009 @@
+// Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses its own database and drops it afterwards.
+import { createHash, randomBytes } from "node:crypto";
+import { inspect } from "node:util";
+import { HOT_MAX, solvePow, type HotObservation, type LabelDelta, type LabelTable, type ObserveRequest, type ReplyObservation, type ThreadHot } from "@lets-tag/shared";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/app.ts";
+import type { Config } from "../src/config.ts";
+import { close, connect, migrate, type Db } from "../src/db/client.ts";
+import { replyRows } from "../src/db/queries/cards.ts";
+import { pendingReplies } from "../src/db/queries/classifications.ts";
+import { optOut } from "../src/db/queries/installs.ts";
+import { saveOverride } from "../src/db/queries/overrides.ts";
+import { purgeExpired } from "../src/db/queries/retention.ts";
+import { Glossary, type GlossaryData } from "../src/glossary.ts";
+import { ClassifierHttpError, type OnlineClassifier, type Usage } from "../src/claude.ts";
+import { issueToken } from "../src/pow.ts";
+import { PROMPT_VER, type Rendered } from "../src/prompt.ts";
+import type { Slice } from "../src/slice.ts";
+import { generateTable, TableStore } from "../src/table.ts";
+import { Worker } from "../src/worker.ts";
+import { GLOSSARY, hotAnswers, replyAnswers, type AnswerSpec } from "./fixtures.ts";
+
+const url = process.env.TEST_DATABASE_URL;
+const OPERATOR_TOKEN = "operator-test-token";
+
+const config: Config = {
+  databaseUrl: url ?? "",
+  port: 0,
+  secret: "test-secret",
+  quorum: { n: 2, trusted: [] },
+  powDifficulty: 4,
+  collect: true,
+  ipHeader: "x-test-ip",
+  anthropicKey: null,
+  haikuDailyUsd: 1,
+  operatorToken: null,
+};
+
+const USAGE: Usage = { inputTokens: 1000, outputTokens: 200, usd: 0.01 };
+/** What FakeClassifier says a request can cost at most. */
+const MAX_USD = 0.03;
+
+interface Request {
+  kind: "title" | "hot" | "reply";
+  /** Texts of the floors asked about, in slice order. */
+  targets: string[];
+  towardOp: boolean;
+  /** The rendered input, as the model reads it. */
+  user: string;
+}
+
+interface InputFloor {
+  楼: string;
+  内容: string;
+  引用?: unknown;
+  候选对象?: Record<string, string>;
+}
+
+/**
+ * Answers keyed by a target's text; targets not listed support every candidate. `respond` changes how a request with
+ * that target is answered: an Error is thrown, `cut` returns an answer cut off, `omit` leaves that floor out.
+ */
+class FakeClassifier implements OnlineClassifier {
+  id = "claude-haiku-5-5";
+  requests: Request[] = [];
+  respond: Record<string, Error | "cut" | "omit"> = {};
+  private script: Record<string, AnswerSpec>;
+  constructor(script: Record<string, AnswerSpec>) {
+    this.script = script;
+  }
+  maxUsd(): number {
+    return MAX_USD;
+  }
+  async ask(r: Rendered): Promise<{ output: unknown; model: string; usage: Usage }> {
+    const input = JSON.parse(r.user) as { 楼层?: InputFloor[] };
+    if (!input.楼层) {
+      this.requests.push({ kind: "title", targets: [], towardOp: false, user: r.user });
+      return { output: { title_claim: 0.9 }, model: "test-model", usage: USAGE };
+    }
+    const kind = input.楼层.some((f) => "引用" in f) ? "reply" : "hot";
+    const towardOp = JSON.stringify(r.schema).includes('"toward_op"');
+    const targets = input.楼层.filter((f) => f.候选对象);
+    this.requests.push({ kind, targets: targets.map((f) => f.内容), towardOp, user: r.user });
+    for (const f of targets) {
+      const how = this.respond[f.内容];
+      if (how instanceof Error) throw how;
+      if (how === "cut") return { output: null, model: "test-model", usage: USAGE };
+    }
+    const items = targets
+      .filter((f) => this.respond[f.内容] !== "omit")
+      .map((f) => {
+        const spec = this.script[f.内容] ?? {};
+        const cs = Object.keys(f.候选对象!);
+        const a = replyAnswers({ ...spec, stances: cs.map((_, i) => spec.stances?.[i] ?? [1, 0]) }, cs);
+        return {
+          floor: f.楼,
+          stances: cs.map((c) => ({ c, ...a.stances[c], ...(kind === "reply" ? { strong: a.strong?.[c] ?? 0 } : {}) })),
+          ...(kind === "reply" ? { purpose: a.purpose, sarcasm: a.sarcasm, insult: a.insult, self_declared: a.selfDeclared, images_seen: false, why: "测试" } : {}),
+          ...(towardOp ? { toward_op: hotAnswers({ toward_op: { agree: 0.1, disagree: 0.1, neither: 0.8 }, ...spec }, []).towardOp } : {}),
+        };
+      });
+    return { output: { targets: items }, model: "test-model", usage: USAGE };
+  }
+}
+
+const NOW = Math.floor(Date.now() / 1000);
+const reply = (pid: number, uid: number, lou: number, own_text: string, extra: Partial<ReplyObservation> = {}): ReplyObservation => ({
+  pid, uid, lou, postdate: NOW - 3600, own_text, quoted: null, image_only: false, ...extra,
+});
+/** `hot`: NGA's 热点回复 as the thread's first page shows them. */
+const thread = (tid: number, fid: number, subject: string, replies: ReplyObservation[], hot: HotObservation[] = []): ObserveRequest["batch"][number] => ({
+  tid, fid, subject, op_excerpt: "测试主楼摘要", op_uid: 1, page: 1, pages_total: 1, replies, hot,
+});
+/** A reply as NGA's hot reply box shows it. */
+const boxed = (r: ReplyObservation): HotObservation => ({ pid: r.pid, uid: r.uid, text: r.own_text, image_only: r.image_only });
+
+const REPLIES = [
+  reply(1001, 901, 1, "Wei 太强了"),
+  reply(1002, 902, 2, "", { image_only: true }),
+  reply(1003, 903, 3, "BLG 一般"),
+  reply(1004, 904, 4, "TES 才行"),
+  reply(1005, 905, 5, "随便说说 blg"),
+  reply(1006, 906, 6, "TES 加油"),
+];
+const HOT_THREAD = thread(100, 479, "BLG 稳了", REPLIES, REPLIES.slice(0, 5).map(boxed));
+const FIRST_HOT = [1001, 1002, 1003, 1004, 1005];
+const LATER_HOT = [1006, 1001, 1002, 1003, 1004];
+const SCRIPT: Record<string, AnswerSpec> = {
+  "Wei 太强了": { stances: [[0.9, 0.05], [0.2, 0.1]], toward_op: { agree: 0.8, disagree: 0.1, neither: 0.1 } },
+  "BLG 一般": { toward_op: { agree: 0.2, disagree: 0.65, neither: 0.15 } },
+  "TES 才行": { toward_op: { agree: 0.05, disagree: 0.05, neither: 0.9 } },
+  "随便说说 blg": { stances: [[0.3, 0.3]], toward_op: { agree: 0.9, disagree: 0.05, neither: 0.05 } },
+  "TES 加油": { stances: [[0.1, 0.8], [0.1, 0.1]], toward_op: { agree: 0.1, disagree: 0.75, neither: 0.15 } },
+  "BLG 不太行": { stances: [[0.05, 0.3]] },
+};
+
+describe.skipIf(!url)("server with Postgres", () => {
+  const database = `t_${randomBytes(4).toString("hex")}`;
+  const glossary = new Glossary(GLOSSARY);
+  let admin: Db, db: Db, sql: Db["$client"], tables: TableStore, worker: Worker, classifier: FakeClassifier;
+  let app: ReturnType<typeof createApp>, opApp: ReturnType<typeof createApp>;
+  const [A, B, C] = [issueToken(config.secret), issueToken(config.secret), issueToken(config.secret)];
+
+  const call = (a: ReturnType<typeof createApp>, path: string, token: string | null, body?: unknown, headers: Record<string, string> = {}, method?: string) =>
+    a.request(path, {
+      method: method ?? (body === undefined ? "GET" : "POST"),
+      headers: { "x-test-ip": "192.0.2.1", "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  const op = (method: string, path: string, body?: unknown, token = OPERATOR_TOKEN) => call(opApp, `/op/v1${path}`, token, body, {}, method);
+  const work = async (body: Record<string, unknown>) => ((await (await op("POST", "/work", { classifier: "gpt-6.2-sol@medium", ...body })).json()) as { slices: Slice[] }).slices;
+  const observe = (token: string, batch: ObserveRequest["batch"]) => call(app, "/v1/observe", token, { batch });
+  const hot = async (pids: number[] = LATER_HOT) => (await (await call(app, `/v1/thread/100?pids=${pids.join(",")}`, null)).json()) as ThreadHot;
+  const generate = (collect = true) => generateTable(db, { quorum: config.quorum, collect, nowSec: NOW, glossaryVer: glossary.version, teamOf: (key) => key });
+  const newWorker = (extra: Partial<ConstructorParameters<typeof Worker>[0]> = {}) =>
+    new Worker({ db, quorum: config.quorum, glossary, classifier, sleep: async () => {}, log: () => {}, ...extra });
+  const asked = (kind: Request["kind"]) => classifier.requests.filter((r) => r.kind === kind).flatMap((r) => r.targets);
+  const classificationOf = async (pid: number) => (await replyRows(db, config.quorum, NOW - 86400, glossary.version)).find((r) => r.pid === pid)!.classification;
+  const spent = async () => (await sql<{ n: number }[]>`select count(*)::int as n from model_requests`)[0]!.n;
+
+  beforeAll(async () => {
+    admin = connect(url!);
+    await admin.$client.unsafe(`create database ${database}`);
+    const own = new URL(url!);
+    own.pathname = `/${database}`;
+    db = connect(own.href);
+    sql = db.$client;
+    await migrate(db);
+    tables = new TableStore(db);
+    app = createApp({ db, config, tables, glossary });
+    opApp = createApp({ db, config: { ...config, operatorToken: OPERATOR_TOKEN }, tables, glossary });
+    classifier = new FakeClassifier(SCRIPT);
+    worker = newWorker();
+  });
+
+  afterAll(async () => {
+    await sql?.end();
+    await admin?.$client.unsafe(`drop database if exists ${database}`);
+    await admin?.$client.end();
+  });
+
+  it("refuses to start on a database whose applied migrations differ from the code's", async () => {
+    await expect(migrate(db)).resolves.toBeUndefined();
+    const [first] = await sql<{ id: number; hash: string }[]>`select id, hash from drizzle.__drizzle_migrations order by created_at limit 1`;
+    await sql`update drizzle.__drizzle_migrations set hash = 'edited' where id = ${first!.id}`;
+    try {
+      await expect(migrate(db)).rejects.toThrow(/applied migrations differ/);
+    } finally {
+      await sql`update drizzle.__drizzle_migrations set hash = ${first!.hash} where id = ${first!.id}`;
+    }
+    // Older code on a database a newer release migrated: drizzle applies nothing, so only the comparison catches it.
+    const [newer] = await sql<{ id: number }[]>`insert into drizzle.__drizzle_migrations (hash, created_at) values ('newer', ${Number.MAX_SAFE_INTEGER}) returning id`;
+    try {
+      await expect(migrate(db)).rejects.toThrow(/applied migrations differ/);
+    } finally {
+      await sql`delete from drizzle.__drizzle_migrations where id = ${newer!.id}`;
+    }
+  });
+
+  it("mints a token for a solved challenge, once", async () => {
+    // Solved with the extension's solver, so a change on either side that breaks the other fails here.
+    const { challenge, difficulty } = (await (await call(app, "/v1/install/challenge", null)).json()) as { challenge: string; difficulty: number };
+    const nonce = await solvePow(challenge, difficulty);
+    const res = await call(app, "/v1/install", null, { challenge, nonce });
+    expect(res.status).toBe(200);
+    const { token } = (await res.json()) as { token: string };
+    expect((await call(app, "/v1/feedback", token, { uid: 1, label: "BLG 粉", reason: "outdated" })).status).toBe(204);
+    expect((await call(app, "/v1/install", null, { challenge, nonce })).status).toBe(400);
+  });
+
+  it("requires a valid token to write, but not to read hot replies", async () => {
+    const batch = [thread(1, 479, "x", [])];
+    expect((await call(app, "/v1/observe", null, { batch })).status).toBe(401);
+    expect((await call(app, "/v1/observe", `${A.token}x`, { batch })).status).toBe(401);
+    expect((await call(app, `/v1/thread/1?pids=${Array.from({ length: HOT_MAX + 1 }, (_, i) => i + 1).join(",")}`, null)).status).toBe(400);
+  });
+
+  it("stores observations but classifies nothing before quorum, and ignores other boards", async () => {
+    const res = await observe(A.token, [HOT_THREAD, thread(200, 12345, "别的版", [reply(2001, 999, 1, "BLG")])]);
+    expect(res.status).toBe(202);
+    expect(await worker.runOnce()).toBe(0);
+    expect(classifier.requests).toHaveLength(0);
+    const [count] = await sql<{ n: number }[]>`select count(*)::int as n from posts`;
+    expect(count!.n).toBe(6);
+    const [row] = await sql`select observers from posts where pid = 1001`;
+    expect(row!.observers).toEqual([A.install]);
+  });
+
+  it("keeps an edited version, or one that disagrees on the author, apart and counts each install once", async () => {
+    await observe(B.token, [HOT_THREAD]);
+    await observe(B.token, [HOT_THREAD]);
+    await observe(C.token, [thread(100, 479, "BLG 稳了", [reply(1004, 904, 4, "TES 才行！")])]);
+    const rows = await sql<{ observers: string[] }[]>`select observers from posts where pid = 1004 order by cardinality(observers) desc`;
+    expect(rows.map((r) => r.observers.length)).toEqual([2, 1]);
+    // The same text under two authors reaches no quorum.
+    await observe(A.token, [thread(500, 479, "作者对不上", [reply(5001, 951, 1, "BLG 加油")])]);
+    await observe(B.token, [thread(500, 479, "作者对不上", [reply(5001, 952, 1, "BLG 加油")])]);
+    const authors = await sql<{ uid: string; observers: string[] }[]>`select uid, observers from posts where pid = 5001 order by uid`;
+    expect(authors.map((r) => [Number(r.uid), r.observers.length])).toEqual([[951, 1], [952, 1]]);
+  });
+
+  it("classifies the title, then the hot replies' box text with toward_op, then the thread's quorum replies together without", async () => {
+    expect(await worker.runOnce()).toBe(3);
+    expect(classifier.requests.map((r) => [r.kind, r.towardOp])).toEqual([["title", false], ["hot", true], ["reply", false]]);
+    expect(asked("hot").sort()).toEqual(["BLG 一般", "TES 才行", "Wei 太强了", "随便说说 blg"]);
+    expect(asked("reply").sort()).toEqual(["BLG 一般", "TES 加油", "TES 才行", "Wei 太强了", "随便说说 blg"]);
+    const [j] = await sql`select candidates from hot_classifications where pid = 1001`;
+    expect(j!.candidates).toEqual([{ key: "p:wei", name: "Wei" }, { key: "t:blg", name: "BLG" }]);
+    expect(await sql`select classifier, model from classifications where pid = 1001`).toEqual([{ classifier: "claude-haiku-5-5", model: "test-model" }]);
+    expect(await worker.runOnce()).toBe(0);
+  });
+
+  it("serves the asked hot replies in the asked order with confidence gating, and says which have not reached quorum", async () => {
+    const h = await hot([...FIRST_HOT, 9999]);
+    expect(h.title_has_claim).toBe(true);
+    expect(h.hot.map((r) => [r.pid, r.seen, r.classified, r.toward_op, r.side])).toEqual([
+      [1001, true, true, "agree", { name: "Wei", dir: 1 }],
+      [1002, true, true, null, null],
+      [1003, true, true, null, { name: "BLG", dir: 1 }],
+      [1004, true, true, null, { name: "TES", dir: 1 }],
+      [1005, true, true, "agree", null],
+      [9999, false, false, null, null],
+    ]);
+    expect(h.hot[1]!.image_only).toBe(true);
+  });
+
+  it("classifiers a reply that turns hot later from its box text, apart from its classification as a reply", async () => {
+    classifier.requests.length = 0;
+    const later = LATER_HOT.map((pid) => boxed(REPLIES.find((r) => r.pid === pid)!));
+    await observe(A.token, [thread(100, 479, "BLG 稳了", [], later)]);
+    expect((await hot()).hot[0]).toMatchObject({ pid: 1006, seen: false });
+    await observe(B.token, [thread(100, 479, "BLG 稳了", [], later)]);
+    const before = await hot();
+    expect(before.hot[0]).toMatchObject({ pid: 1006, seen: true, classified: false });
+    expect(await worker.runOnce()).toBe(1);
+    expect(classifier.requests).toMatchObject([{ kind: "hot", targets: ["TES 加油"], towardOp: true }]);
+    const after = await hot();
+    expect(after.hot[0]).toMatchObject({ pid: 1006, classified: true, toward_op: "disagree", side: { name: "TES", dir: -1 } });
+  });
+
+  it("classifiers hot replies again after the title changes, skipping opted-out authors", async () => {
+    expect((await call(app, "/v1/optout", C.token, { uid: 904 })).status).toBe(204);
+    const retitled = { ...HOT_THREAD, subject: "TES 不行了", replies: [], hot: [] };
+    for (const t of [A, B, C, issueToken(config.secret)]) await observe(t.token, [retitled]);
+    expect((await hot()).hot.find((r) => r.pid === 1001)).toMatchObject({ classified: false, side: null }); // its answers were about the old title
+    classifier.requests.length = 0;
+    expect(await worker.runOnce()).toBe(2); // the title, then hot replies 1001, 1003, 1005 and 1006; 1004's author opted out
+    expect(classifier.requests.map((r) => r.kind)).toEqual(["title", "hot"]);
+    expect(classifier.requests[1]!.towardOp).toBe(true);
+    expect(asked("hot").sort()).toEqual(["BLG 一般", "TES 加油", "Wei 太强了", "随便说说 blg"]);
+    const [j] = await sql`select candidates from hot_classifications where pid = 1001 order by created_at desc limit 1`;
+    expect(j!.candidates).toEqual([{ key: "p:wei", name: "Wei" }, { key: "t:tes", name: "TES" }]); // the new title's team
+    expect(await worker.runOnce()).toBe(0);
+    const h = await hot();
+    expect(h.hot.find((r) => r.pid === 1004)).toMatchObject({ classified: true, toward_op: null, side: null });
+  });
+
+  it("keeps whether a reply's own words held a picture, past the text purge", async () => {
+    const pictured = thread(900, 479, "看图", [reply(9001, 991, 1, "BLG 这样说：\n[图片]"), reply(9002, 992, 2, "BLG 加油")]);
+    for (const t of [A, B]) await observe(t.token, [pictured]);
+    await sql`update posts set own_text = null where tid = 900`;
+    const rows = (await replyRows(db, config.quorum, NOW - 86400, glossary.version)).filter((r) => r.tid === 900);
+    expect(rows.map((r) => [r.pid, r.hasImage]).sort()).toEqual([[9001, true], [9002, false]]);
+  });
+
+  it("keeps only NGA attachment paths of pictures, and asks a better classifier about them", async () => {
+    const pictured = reply(9101, 993, 1, "BLG 你看：\n[图片][图片]", {
+      images: ["https://img.nga.178.com/attachments/mon_202612/01/a.jpg", "https://elsewhere.example/attachments/b.jpg"],
+      quoted: { pid: null, uid: null, text: "[图片]", images: ["//img.nga.cn/attachments/mon_202612/02/c.png"] },
+    });
+    for (const t of [A, B]) await observe(t.token, [thread(910, 479, "看图", [pictured])]);
+    expect(await sql`select images, quoted_images from posts where pid = 9101`).toEqual([{ images: ["mon_202612/01/a.jpg", ""], quoted_images: ["mon_202612/02/c.png"] }]);
+    await observe(C.token, [thread(910, 479, "看图", [{ ...pictured, images: [] }])]);
+    expect(await sql`select 1 from posts where pid = 9101`).toHaveLength(2); // other pictures, another version
+    while ((await worker.runOnce()) > 0);
+    const imageWork = async () =>
+      (await work({ scope: "images" })).flatMap((s) => s.floors).filter((f) => f.target?.pid === 9101);
+    // A picture without a known path can never be seen, so neither version waits in the queue for one.
+    expect(await imageWork()).toEqual([]);
+    const second = "https://img.nga.178.com/attachments/mon_202612/01/b.jpg";
+    for (const t of [A, B]) await observe(t.token, [thread(910, 479, "看图", [{ ...pictured, images: ["https://img.nga.178.com/attachments/mon_202612/01/a.jpg", second] }])]);
+    const [target] = await imageWork();
+    expect([target?.images, target?.quote?.images]).toEqual([["mon_202612/01/a.jpg", "mon_202612/01/b.jpg"], ["mon_202612/02/c.png"]]);
+  });
+
+  it("keeps the replies' text out of the log when storing an upload fails, even with postgres.js debug on", async () => {
+    const debugUrl = new URL(url!);
+    debugUrl.pathname = `/${database}`;
+    debugUrl.searchParams.set("debug", "true");
+    const debugDb = connect(debugUrl.href);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await sql`alter table posts rename column own_text to own_text_away`;
+    try {
+      const debugApp = createApp({ db: debugDb, config, tables: new TableStore(debugDb), glossary });
+      const res = await call(debugApp, "/v1/observe", A.token, { batch: [thread(310, 479, "x", [reply(3101, 1, 1, "一段只在帖子里的话")])] });
+      expect(res.status).toBe(500);
+      expect(logged).toHaveBeenCalled();
+      expect(logged.mock.calls.flat().map((x) => inspect(x)).join("\n")).not.toContain("一段只在帖子里的话");
+    } finally {
+      await sql`alter table posts rename column own_text_away to own_text`;
+      logged.mockRestore();
+      await close(debugDb);
+    }
+  });
+
+  it("stops counting a reply's old classification once a corrected glossary finds no one in it", async () => {
+    for (const t of [A, B]) await observe(t.token, [thread(660, 479, "随便聊聊", [reply(6601, 994, 1, "左手 太强了")])]);
+    while ((await worker.runOnce()) > 0);
+    const corrected = { ...GLOSSARY, version: "gtest-corrected", forms: GLOSSARY.forms.filter((f) => f.form !== "左手") };
+    const reclassifying = newWorker({ glossary: new Glossary(corrected) });
+    expect(await classificationOf(6601)).not.toBeNull();
+    while ((await reclassifying.runOnce()) > 0);
+    expect(await classificationOf(6601)).toBeNull();
+    await purgeExpired(db, NOW, "gtest-later"); // the next glossary version drops the corrected one's skips
+    expect(await classificationOf(6601)).toBeNull();
+    while ((await worker.runOnce()) > 0); // a glossary that names someone in it again asks again
+    expect(await classificationOf(6601)).not.toBeNull();
+  });
+
+  it("asks again after a glossary change only about the replies whose candidates or entries it changed", async () => {
+    const replies = [reply(6701, 995, 1, "Wei 加油 词表甲"), reply(6702, 996, 2, "TES 加油 词表")];
+    for (const t of [A, B]) await observe(t.token, [thread(670, 479, "BLG 稳了吗", replies)]);
+    while ((await worker.runOnce()) > 0);
+    const earlier = await classificationOf(6701);
+    const extended: GlossaryData = { ...GLOSSARY, version: "gtest-extended", forms: [...GLOSSARY.forms, { form: "词表甲", entity: null, term: "词表甲", needs_context: false, gloss: "测试词" }] };
+    classifier.requests.length = 0;
+    const extendedWorker = newWorker({ glossary: new Glossary(extended) });
+    while ((await extendedWorker.runOnce()) > 0);
+    expect(asked("reply")).toEqual(["Wei 加油 词表甲"]);
+    expect(await sql`select glossary_ver from classifications where pid = 6702`).toEqual([{ glossary_ver: "gtest-extended" }]);
+    // The newer classification, under the extended glossary, reads the reply the other way.
+    await sql`update classifications set answers = jsonb_set(answers, '{stances,p:wei}', '{"support": 0, "oppose": 1, "neutral": 0, "not_about": 0}') where pid = 6701 and glossary_ver = 'gtest-extended'`;
+    classifier.requests.length = 0;
+    while ((await worker.runOnce()) > 0); // and back: the earlier classifications still match the earlier glossary
+    expect(asked("reply")).toEqual([]);
+    expect(await classificationOf(6701)).toEqual(earlier);
+  });
+
+  it("drops uploads when collection is switched off", async () => {
+    const off = createApp({ db, config: { ...config, collect: false }, tables, glossary });
+    const res = await call(off, "/v1/observe", A.token, { batch: [thread(300, 479, "x", [reply(3001, 1, 1, "x")])] });
+    expect(res.status).toBe(202);
+    expect(await sql`select 1 from posts where pid = 3001`).toHaveLength(0);
+  });
+
+  it("skips replies that name no entity, once per glossary version, but still classifiers NGA's hot replies", async () => {
+    const replies = [reply(6001, 981, 1, "今天天气不错"), reply(6002, 982, 2, "哈哈哈哈哈哈")];
+    const chat = thread(600, 479, "今天聊点别的", replies, [boxed(replies[1]!)]);
+    for (const t of [A, B]) await observe(t.token, [chat]);
+    classifier.requests.length = 0;
+    while ((await worker.runOnce()) > 0);
+    expect(classifier.requests.map((r) => [r.kind, ...r.targets])).toEqual([["title"], ["hot", "哈哈哈哈哈哈"]]);
+    expect(await sql`select pid from skipped_replies where pid in (6001, 6002) order by pid`).toEqual([{ pid: "6001" }, { pid: "6002" }]);
+  });
+
+  it("stops asking once the day's spending reaches the budget, unusable answers included", async () => {
+    const steady = reply(6101, 983, 1, "BLG 稳");
+    const busy = thread(610, 479, "BLG 稳了吗", [steady, reply(6102, 984, 2, "BLG 不稳")], [boxed(steady)]);
+    for (const t of [A, B]) await observe(t.token, [busy]);
+    await sql`update model_requests set created_at = now() - interval '25 hours'`;
+    // Room for one request at the most it can cost: the title, the hot reply and the replies cannot all be sent.
+    const capped = newWorker({ budget: { dailyUsd: MAX_USD } });
+    classifier.requests.length = 0;
+    expect(await capped.runOnce()).toBe(1); // the title
+    expect(await capped.runOnce()).toBe(0);
+    expect(classifier.requests).toHaveLength(1);
+    await sql`update model_requests set created_at = now() - interval '25 hours'`;
+    classifier.respond["BLG 稳"] = "cut";
+    const before = await spent();
+    const twice = newWorker({ budget: { dailyUsd: MAX_USD + USAGE.usd / 2 } });
+    expect(await twice.runOnce()).toBe(0); // the hot reply, whose answer was cut off; no room left for the replies
+    expect((await spent()) - before).toBe(1);
+    expect(await twice.runOnce()).toBe(0); // and it was paid for
+    expect(await sql`select pid from classifications where pid in (6101, 6102)`).toEqual([]);
+    delete classifier.respond["BLG 稳"];
+  });
+
+  it("counts a request whose outcome is unknown at the most it can cost, and an error response at nothing", async () => {
+    await sql`update model_requests set created_at = now() - interval '25 hours'`;
+    for (const t of [A, B]) await observe(t.token, [thread(611, 479, "BLG 稳了吗", [reply(6111, 985, 1, "BLG 超时")])]);
+    while ((await worker.runOnce()) > 0);
+    await sql`update model_requests set created_at = now() - interval '25 hours'`;
+    await sql`delete from classifications where pid = 6111`;
+    const usdToday = async () => (await sql<{ usd: number }[]>`select coalesce(sum(usd), 0)::float8 as usd from model_requests where created_at > now() - interval '1 day'`)[0]!.usd;
+    classifier.respond["BLG 超时"] = new ClassifierHttpError(500, "");
+    await newWorker({}).runOnce();
+    expect(await usdToday()).toBe(0);
+    classifier.respond["BLG 超时"] = new DOMException("timed out", "TimeoutError");
+    await newWorker({}).runOnce();
+    expect(await usdToday()).toBeCloseTo(3 * MAX_USD);
+    delete classifier.respond["BLG 超时"];
+  });
+
+  it("lets concurrent workers share one budget, and stops at the month's ceiling whatever the day allows", async () => {
+    await sql`update model_requests set created_at = now() - interval '25 hours'`;
+    for (const t of [A, B]) await observe(t.token, [thread(612, 479, "BLG 稳了吗", [reply(6121, 988, 1, "BLG 甲")]), thread(613, 479, "BLG 稳了吗", [reply(6131, 989, 1, "BLG 乙")])]);
+    classifier.requests.length = 0;
+    const capped = { budget: { dailyUsd: MAX_USD } };
+    await Promise.all([newWorker(capped).runOnce(), newWorker(capped).runOnce()]);
+    expect(classifier.requests).toHaveLength(1);
+    await sql`update model_requests set created_at = now() - interval '25 hours'`;
+    const [month] = await sql<{ usd: number }[]>`select coalesce(sum(usd), 0)::float8 as usd from model_requests where created_at >= date_trunc('month', now(), 'UTC')`;
+    classifier.requests.length = 0;
+    await newWorker({ budget: { dailyUsd: 1, monthlyUsd: month!.usd + MAX_USD / 2 } }).runOnce();
+    expect(classifier.requests).toHaveLength(0);
+  });
+
+  it("backs a failing request off after its retries without holding up the rest of the pass", async () => {
+    await sql`update model_requests set created_at = now() - interval '25 hours'`;
+    for (const t of [A, B]) await observe(t.token, [thread(630, 479, "BLG 稳了吗", [reply(6301, 986, 1, "BLG 出错")]), thread(631, 479, "BLG 稳了吗", [reply(6311, 987, 1, "BLG 正常")])]);
+    classifier.respond["BLG 出错"] = new ClassifierHttpError(500, "");
+    classifier.requests.length = 0;
+    await worker.runOnce();
+    expect(await sql`select pid from classifications where pid in (6301, 6311)`).toEqual([{ pid: "6311" }]);
+    expect(asked("reply").filter((t) => t === "BLG 出错")).toHaveLength(3);
+    classifier.requests.length = 0;
+    await worker.runOnce();
+    expect(asked("reply")).not.toContain("BLG 出错");
+    delete classifier.respond["BLG 出错"];
+  });
+
+  it("sends nothing more about a slice whose author opts out while it waits to be sent", async () => {
+    for (const t of [A, B]) await observe(t.token, [thread(650, 479, "BLG 稳了吗", [reply(6501, 990, 1, "BLG 撤下")])]);
+    classifier.respond["BLG 撤下"] = new ClassifierHttpError(500, "");
+    const optingOut = newWorker({ sleep: () => optOut(db, 990, NOW + 86400) });
+    classifier.requests.length = 0;
+    while ((await optingOut.runOnce()) > 0);
+    expect(asked("reply").filter((t) => t === "BLG 撤下")).toHaveLength(1); // the retry after the backoff is not sent
+    delete classifier.respond["BLG 撤下"];
+  });
+
+  it("sends nothing more about a slice whose quoted author opts out while it waits to be sent", async () => {
+    const quoting = reply(6521, 1252, 1, "BLG 引他的话", { quoted: { pid: 6520, uid: 1253, text: "BLG 原话", images: [] } });
+    for (const t of [A, B]) await observe(t.token, [thread(652, 479, "BLG 稳了吗", [quoting])]);
+    classifier.respond["BLG 引他的话"] = new ClassifierHttpError(500, "");
+    const optingOut = newWorker({ sleep: () => optOut(db, 1253, NOW + 86400) });
+    classifier.requests.length = 0;
+    for (let pass = 0; pass < 2; pass++) await optingOut.runOnce(); // with the quote, then rebuilt without it
+    const sent = classifier.requests.filter((r) => r.targets.includes("BLG 引他的话"));
+    expect(sent.map((r) => r.user.includes("BLG 原话"))).toEqual([true, false, false, false]); // rebuilt without the quote
+    delete classifier.respond["BLG 引他的话"];
+  });
+
+  it("sends nothing more of a quote readers name different authors for once any of them opts out", async () => {
+    const source = (uid: number) => thread(654, 479, "闲聊", [reply(6540, uid, 1, "原句在别的帖")]);
+    const quoting = reply(6531, 1256, 1, "BLG 跟着说", { quoted: { pid: 6540, uid: null, text: "原句在别的帖", images: [] } });
+    for (const t of [A, B]) await observe(t.token, [source(1254), thread(653, 479, "BLG 稳了吗", [quoting])]);
+    await observe(C.token, [source(1255)]);
+    classifier.respond["BLG 跟着说"] = new ClassifierHttpError(500, "");
+    const optingOut = newWorker({ sleep: () => optOut(db, 1255, NOW + 86400) });
+    classifier.requests.length = 0;
+    for (let pass = 0; pass < 2; pass++) await optingOut.runOnce(); // with the quote, then rebuilt without it
+    const sent = classifier.requests.filter((r) => r.targets.includes("BLG 跟着说"));
+    expect(sent.map((r) => r.user.includes("原句在别的帖"))).toEqual([true, false, false, false]);
+    delete classifier.respond["BLG 跟着说"];
+  });
+
+  it("asks about a title only once its thread has a hot reply readers see", async () => {
+    const quiet = reply(6561, 1258, 1, "BLG 还行");
+    for (const t of [A, B]) await observe(t.token, [thread(656, 479, "BLG 怎么样", [quiet])]);
+    classifier.requests.length = 0;
+    while ((await worker.runOnce()) > 0);
+    expect(asked("reply")).toContain("BLG 还行");
+    expect(classifier.requests.map((r) => r.kind)).not.toContain("title");
+    for (const t of [A, B]) await observe(t.token, [thread(656, 479, "BLG 怎么样", [], [boxed(quiet)])]);
+    classifier.requests.length = 0;
+    while ((await worker.runOnce()) > 0);
+    expect(classifier.requests.map((r) => r.kind)).toEqual(["title", "hot"]);
+  });
+
+  it("stores no unanswered floor and leaves it pending", async () => {
+    for (const t of [A, B]) await observe(t.token, [thread(640, 479, "BLG 稳了吗", [reply(6401, 988, 1, "BLG 空答"), reply(6402, 989, 2, "BLG 有答")])]);
+    classifier.respond["BLG 空答"] = "omit";
+    const omitting = newWorker();
+    while ((await omitting.runOnce()) > 0);
+    expect(await sql`select pid from classifications where pid in (6401, 6402)`).toEqual([{ pid: "6402" }]);
+    delete classifier.respond["BLG 空答"];
+    await newWorker().runOnce();
+    expect(await sql`select pid from classifications where pid in (6401, 6402) order by pid`).toEqual([{ pid: "6401" }, { pid: "6402" }]);
+  });
+
+  it("classifiers new replies before reclassifying, under a new prompt, only those that took a side and no better one redid", async () => {
+    const old = [reply(6801, 997, 1, "BLG 旧帖"), reply(6802, 998, 2, "BLG 不太行"), reply(6803, 996, 3, "BLG 重做过")];
+    for (const t of [A, B]) await observe(t.token, [thread(680, 479, "BLG 稳了吗", old)]);
+    while ((await worker.runOnce()) > 0);
+    // A better classifier's old reading is redone too; one it already redid under the current prompt is not.
+    await sql`update classifications set prompt_ver = 'p0', classifier = 'claude-sonnet-5-5' where pid = 6801`;
+    await sql`insert into classifications select pid, content_hash, 'claude-sonnet-5-5', prompt_ver, terms_hash, glossary_ver, model, candidates, answers, images_seen, why, stance from classifications where pid = 6803`;
+    await sql`update classifications set prompt_ver = 'p0' where pid in (6802, 6803) and classifier = 'claude-haiku-5-5'`;
+    for (const t of [A, B]) await observe(t.token, [thread(681, 479, "BLG 稳了吗", [reply(6811, 999, 1, "BLG 新帖")])]);
+    classifier.requests.length = 0;
+    await worker.runOnce(1);
+    expect(asked("reply")).toEqual(["BLG 新帖"]);
+    while ((await worker.runOnce()) > 0);
+    expect(asked("reply")).toEqual(["BLG 新帖", "BLG 旧帖"]);
+  });
+
+  describe("operator API", () => {
+    const pid = 12001;
+    const sliceOf = async () => ((await (await op("GET", `/replies/${pid}`)).json()) as { slice: Slice }).slice;
+    /** Sol's answers for every target of `s`: oppose all candidates. */
+    const opposing = (s: Slice) => ({
+      targets: s.floors
+        .filter((f) => f.target)
+        .map((f) => ({
+          floor: f.ref,
+          stances: f.target!.candidates.map((_, i) => ({ c: `c${i}`, support: 0, oppose: 0.9, neutral: 0.1, not_about: 0, strong: 0 })),
+          purpose: { argue: 0.6, cheer: 0, attack: 0.3, troll: 0.1, mediate: 0, info: 0, offtopic: 0 },
+          sarcasm: 0.1,
+          insult: 0.1,
+          self_declared: 0,
+          images_seen: false,
+          why: "本地",
+        })),
+    });
+    const submit = (s: Slice, extra: Record<string, unknown> = {}) =>
+      op("POST", "/classifications", { classifier: "gpt-6.2-sol@medium", prompt_ver: PROMPT_VER, model: "local-model", attached: null, slice: s, output: opposing(s), ...extra });
+    const stance = async (key = "p:wei") => (await classificationOf(pid))!.stances[key];
+
+    beforeAll(async () => {
+      for (const t of [A, B]) await observe(t.token, [thread(1200, 479, "BLG 稳了吗", [reply(pid, 1201, 1, "Wei 太强了")])]);
+      while ((await worker.runOnce()) > 0);
+    });
+
+    it("exists only with a token set, and refuses a wrong one", async () => {
+      expect((await call(app, "/op/v1/work", null, { classifier: "gpt-6.2-sol@medium" })).status).toBe(404);
+      expect((await op("POST", "/work", { classifier: "gpt-6.2-sol@medium" }, "wrong")).status).toBe(401);
+      expect((await op("POST", "/work", { classifier: "nobody" })).status).toBe(400);
+      expect((await op("POST", "/work", { classifier: "gpt-6.2-sol@medium", scope: "all" })).status).toBe(400);
+      const from = (token: string) => call(opApp, "/op/v1/work", token, { classifier: "gpt-6.2-sol@medium" }, { "x-test-ip": "192.0.2.9" });
+      for (let i = 0; i < 20; i++) expect((await from("wrong")).status).toBe(401);
+      expect((await from(OPERATOR_TOKEN)).status).toBe(429); // a guess that happens to be right is not checked either
+    });
+
+    it("counts a better classifier's classification over the online one, drops what they contradict each other on, and refuses one under a stale prompt or glossary", async () => {
+      expect(await stance()).toMatchObject({ support: 0.9 });
+      const targets = (await work({ limit: 50 })).flatMap((w) => w.floors).flatMap((f) => (f.target ? [f.target] : []));
+      expect(targets.some((t) => t.pid === pid)).toBe(true); // the online classification does not stand in for it
+      const mine = targets.find((t) => t.pid === pid)!;
+      // A version the operator's run already tried is not handed out again.
+      expect((await work({ limit: 50, exclude: [[pid, mine.contentHash]] })).flatMap((w) => w.floors).some((f) => f.target?.pid === pid)).toBe(false);
+      const s = await sliceOf();
+      expect((await submit(s, { prompt_ver: "s0" })).status).toBe(409);
+      const tampered = { ...s, floors: s.floors.map((f) => (f.target ? { ...f, target: { ...f.target, termsHash: "old" } } : f)) };
+      expect(await (await submit(tampered)).json()).toEqual({ results: [{ pid, ok: false, reason: "stale_terms" }] });
+      expect(await (await submit(s)).json()).toEqual({ results: [{ pid, ok: true, images_seen: false }] });
+      expect(await sql`select model from classifications where pid = ${pid} and classifier = 'gpt-6.2-sol@medium'`).toEqual([{ model: "local-model" }]);
+      expect(await stance("t:blg")).toMatchObject({ oppose: 0.9 });
+      expect(await stance()).toBeUndefined(); // the online classifier said support at YES or above
+      const review = (await (await op("GET", "/review")).json()) as { conflicts: { pid: number; entities: string[] }[] };
+      expect(review.conflicts.filter((r) => r.pid === pid)).toEqual([expect.objectContaining({ entities: ["p:wei"] })]);
+    });
+
+    it("keeps a person's reading over every classification, frozen in the labeled set until its author opts out", async () => {
+      const hash = (await sliceOf()).floors.find((f) => f.target)!.target!.contentHash;
+      const put = (body: Record<string, unknown>) => op("PUT", `/overrides/${pid}`, { source: "random", by: "tester", content_hash: hash, ...body });
+      // A correction names the version the person read.
+      expect((await op("PUT", `/overrides/${pid}`, { source: "random", by: "tester", stances: [{ key: "t:blg", stance: "support" }] })).status).toBe(400);
+      expect((await put({ stances: [{ key: "t:nobody", stance: "support" }] })).status).toBe(400);
+      const shown = await sliceOf();
+      expect((await put({ stances: [{ key: "t:blg", stance: "support" }], item: { ...shown, subject: "别的标题" } })).status).toBe(409);
+      // A reading names a version some reader reported, which need not be the winner; only the winner's slice is kept.
+      expect((await put({ content_hash: "unknown", stances: [{ key: "t:blg", stance: "support" }] })).status).toBe(404);
+      await observe(C.token, [thread(1200, 479, "BLG 稳了吗", [reply(pid, 1201, 1, "Wei 太强了，改过")])]);
+      const [other] = await sql`select content_hash from posts where pid = ${pid} and own_text = 'Wei 太强了，改过'`;
+      expect(await (await put({ content_hash: other!.content_hash, stances: [{ key: "t:blg", stance: "support" }] })).json()).toMatchObject({ pid, frozen: false });
+      expect((await op("DELETE", `/overrides/${pid}?content_hash=${other!.content_hash}`)).status).toBe(204);
+      expect(await (await put({ stances: [{ key: "t:blg", stance: "support" }], sarcasm: false })).json()).toMatchObject({ pid, frozen: true });
+      // The reading replaces only BLG's stance, and says nothing about the pictures.
+      expect(await classificationOf(pid)).toMatchObject({ candidates: [{ key: "p:wei", name: "Wei" }, { key: "t:blg", name: "BLG" }], imagesSeen: false });
+      expect(await stance("t:blg")).toMatchObject({ support: 1 });
+      expect(await stance()).toBeUndefined(); // still the classifiers' conflict, which the reading leaves alone
+      await submit(await sliceOf()); // classifying it again does not touch the override
+      expect(await stance("t:blg")).toMatchObject({ support: 1 });
+
+      const gold = (await (await op("GET", "/gold")).json()) as { items: { pid: number; item: Slice | null }[]; classifications: { pid: number; classifier: string }[] };
+      expect(gold.items.find((i) => i.pid === pid)!.item!.floors.some((f) => f.target?.pid === pid)).toBe(true);
+      expect(gold.classifications.filter((j) => j.pid === pid).map((j) => j.classifier).sort()).toEqual(["claude-haiku-5-5", "gpt-6.2-sol@medium"]);
+      const drawn = (await (await op("POST", "/gold/sample", { n: 200 })).json()) as { slices: Slice[] };
+      expect(drawn.slices.length).toBeGreaterThan(0);
+      expect(drawn.slices.flatMap((s) => s.floors).some((f) => f.target?.pid === pid)).toBe(false);
+
+      const { content_hash } = (await (await put({ stances: [{ key: "t:blg", stance: "support" }] })).json()) as { content_hash: string };
+      expect((await op("DELETE", `/overrides/${pid}?content_hash=${content_hash}`)).status).toBe(204);
+      expect(await stance("t:blg")).toMatchObject({ oppose: 0.9 });
+      await put({ stances: [{ key: "t:blg", stance: "support" }] });
+      await optOut(db, 1201, NOW + 86400);
+      expect(await sql`select item from overrides where pid = ${pid}`).toEqual([{ item: null }]);
+    });
+
+    it("hides the words of a quoted author who opts out, and forgets a frozen slice that showed them", async () => {
+      const quoting = reply(12101, 1211, 2, "BLG 说得对", { quoted: { pid: 12100, uid: 1210, text: "BLG 稳了", images: [] } });
+      for (const t of [A, B]) await observe(t.token, [thread(1210, 479, "BLG 稳了吗", [quoting])]);
+      const quoteOf = async () => ((await (await op("GET", "/replies/12101")).json()) as { slice: Slice }).slice.floors.find((f) => f.target)!.quote;
+      expect(await quoteOf()).toMatchObject({ uids: [1210], text: "BLG 稳了" });
+      const built = ((await (await op("GET", "/replies/12101")).json()) as { slice: Slice }).slice;
+      const builtHash = built.floors.find((f) => f.target)!.target!.contentHash;
+      expect(await (await op("PUT", "/overrides/12101", { source: "random", by: "tester", content_hash: builtHash, stances: [{ key: "t:blg", stance: "support" }] })).json()).toMatchObject({ frozen: true });
+      await optOut(db, 1210, NOW + 86400);
+      expect(await quoteOf()).toBeNull();
+      expect(await sql`select item from overrides where pid = 12101`).toEqual([{ item: null }]);
+      // A correction whose slice was built before the opt-out went through keeps no slice.
+      const late = { pid: 12101, contentHash: builtHash, uid: 1211, stances: [], purpose: null, sarcasm: null, source: "random" as const, by: "tester", note: null };
+      expect(await saveOverride(db, { ...late, item: built, itemUids: [1211, 1210] })).toBe(false);
+      expect(await sql`select item from overrides where pid = 12101`).toEqual([{ item: null }]);
+    });
+
+    it("leaves the opening post out once its author opts out, and keeps it in the labeled set only with its author known", async () => {
+      const opened = (tid: number, pid: number, opUid: number | null) => ({ ...thread(tid, 479, "BLG 稳了吗", [reply(pid, 1361, 2, "BLG 稳了")]), op_uid: opUid });
+      const unknownOp = [1362, 1365, 1366, 1367, 1368];
+      for (const t of [A, B]) await observe(t.token, [opened(1360, 13601, 1360), ...unknownOp.map((tid) => opened(tid, tid * 10 + 1, null))]);
+      const shown = async (pid: number) => ((await (await op("GET", `/replies/${pid}`)).json()) as { slice: Slice }).slice;
+      const label = async (pid: number) => {
+        const hash = (await shown(pid)).floors.find((f) => f.target)!.target!.contentHash;
+        return (await (await op("PUT", `/overrides/${pid}`, { source: "random", by: "tester", content_hash: hash, stances: [{ key: "t:blg", stance: "support" }] })).json()) as { frozen: boolean };
+      };
+      // Only replies a label could be kept for are drawn to be labeled, however many others come first.
+      for (const pid of [13601, ...unknownOp.map((tid) => tid * 10 + 1)]) await submit(await shown(pid), { classifier: "gpt-6.2-sol@low" });
+      type Drawn = { slices: Slice[]; skipped: Record<string, number>; unknown_op_tids: number[] };
+      const draw = async (n: number) => (await (await op("POST", "/gold/sample", { n, classified_by: "gpt-6.2-sol@low" })).json()) as Drawn;
+      const targetsOf = (d: Drawn) => d.slices.flatMap((s) => s.floors).flatMap((f) => (f.target ? [f.target.pid] : []));
+      expect(targetsOf(await draw(1))).toEqual([13601]);
+      const all = await draw(200);
+      expect(targetsOf(all)).toEqual([13601]);
+      expect(all.skipped).toEqual({ no_slice: 0, unknown_op: 5, unknown_quote: 0 });
+      expect(all.unknown_op_tids.sort()).toEqual(unknownOp);
+      // A classification under another glossary is not one eval can compare with a slice drawn now.
+      await sql`update classifications set glossary_ver = 'gtest-old' where pid = 13601 and classifier = 'gpt-6.2-sol@low'`;
+      expect(targetsOf(await draw(1))).toEqual([]);
+      await sql`update classifications set glossary_ver = ${glossary.version} where pid = 13601 and classifier = 'gpt-6.2-sol@low'`;
+      expect(await shown(13601)).toMatchObject({ opExcerpt: "测试主楼摘要", opUids: [1360] });
+      expect(await label(13601)).toMatchObject({ frozen: true });
+      // An opening post whose author nobody reported cannot be dropped when they opt out, so its title is not kept.
+      expect(await shown(13621)).toMatchObject({ opExcerpt: "测试主楼摘要", opUids: [] });
+      expect(await label(13621)).toMatchObject({ frozen: false });
+      // Nor one whose readers name different authors; any of them opting out takes the excerpt away.
+      await observe(C.token, [opened(1362, 13621, 1363)]);
+      await sql`update thread_fields set uid = 1364 where tid = 1362 and field = 'op_excerpt' and uid is null`;
+      expect(await shown(13621)).toMatchObject({ opExcerpt: "测试主楼摘要", opUids: [1363, 1364] });
+      expect(await label(13621)).toMatchObject({ frozen: false });
+      await optOut(db, 1364, NOW + 86400);
+      expect(await shown(13621)).toMatchObject({ opExcerpt: null, opUids: [] });
+
+      await optOut(db, 1360, NOW + 86400);
+      expect(await sql`select item from overrides where pid = 13601`).toEqual([{ item: null }]);
+      expect(await shown(13601)).toMatchObject({ opExcerpt: null, opUids: [] });
+      expect(await label(13601)).toMatchObject({ frozen: false }); // the title is still the opted-out author's
+      // A purged excerpt read again comes back with its author, still left out.
+      await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = 1360`;
+      await purgeExpired(db, NOW, glossary.version);
+      expect(await sql`select uid from thread_fields where tid = 1360 and field = 'op_excerpt'`).toEqual([{ uid: null }]);
+      await observe(A.token, [opened(1360, 13601, 1360)]);
+      expect(await sql`select uid from thread_fields where tid = 1360 and field = 'op_excerpt'`).toEqual([{ uid: "1360" }]);
+      expect(await shown(13601)).toMatchObject({ opExcerpt: null, opUids: [] });
+    });
+
+    it("trusts a quote's author only when the stored floors agree, and hides the quote when any author they name opted out", async () => {
+      const source = (uid: number) => reply(13200, uid, 1, "BLG 稳了");
+      const quoting = reply(13201, 1322, 2, "BLG 说得对", { quoted: { pid: 13200, uid: null, text: "BLG 稳了", images: [] } });
+      for (const t of [A, B]) await observe(t.token, [thread(1320, 479, "BLG 稳了吗", [source(1320), quoting])]);
+      await observe(C.token, [thread(1320, 479, "BLG 稳了吗", [source(1321), quoting])]);
+      const shown = async () => ((await (await op("GET", "/replies/13201")).json()) as { slice: Slice }).slice;
+      const slice = await shown();
+      expect(slice.floors.find((f) => f.target)!.quote).toMatchObject({ uids: [1320, 1321], text: "BLG 稳了" });
+      // A quote nobody can be sure of the author of is not kept in the labeled set: no opt-out could remove it.
+      const hash = slice.floors.find((f) => f.target)!.target!.contentHash;
+      expect(await (await op("PUT", "/overrides/13201", { source: "random", by: "tester", content_hash: hash, stances: [{ key: "t:blg", stance: "support" }] })).json()).toMatchObject({ frozen: false });
+      await optOut(db, 1321, NOW + 86400);
+      expect(await (await op("POST", "/optouts", { uids: [1321, 1322] })).json()).toEqual({ opted_out: [1321] });
+      expect((await shown()).floors.find((f) => f.target)!.quote).toBeNull();
+    });
+
+    it("keeps the classifications of a reply whose only name was in a quote hidden for an opt-out", async () => {
+      const quoting = reply(13101, 1311, 2, "说得对", { quoted: { pid: 13100, uid: 1310, text: "BLG 稳了", images: [] } });
+      for (const t of [A, B]) await observe(t.token, [thread(1310, 479, "闲聊", [quoting])]);
+      while ((await worker.runOnce()) > 0);
+      expect(await sql`select classifier from classifications where pid = 13101`).toEqual([{ classifier: "claude-haiku-5-5" }]);
+      await optOut(db, 1310, NOW + 86400);
+      expect((await work({ limit: 50 })).flatMap((s) => s.floors).some((f) => f.target?.pid === 13101)).toBe(false);
+      expect(await sql`select classifier from classifications where pid = 13101`).toEqual([{ classifier: "claude-haiku-5-5" }]);
+      expect(await sql`select 1 from skipped_replies where pid = 13101`).toEqual([]);
+    });
+
+    it("looks past any number of replies waiting for a hidden quote", async () => {
+      const waiting = (tid: number, from: number) =>
+        thread(tid, 479, "闲聊", Array.from({ length: 14 }, (_, i) => reply(from + i, 1400, i + 1, "说得对", { quoted: { pid: 14099, uid: 1401, text: "BLG 稳了", images: [] } })));
+      for (const t of [A, B]) await observe(t.token, [waiting(1400, 14000), waiting(1401, 14020), waiting(1402, 14040)]);
+      await optOut(db, 1401, NOW + 86400);
+      const targets = (await work({ limit: 1 })).flatMap((x) => x.floors).flatMap((f) => (f.target ? [f.target.pid] : []));
+      expect(targets.length > 0 && targets.every((pid) => pid < 14000 || pid >= 14100)).toBe(true);
+    });
+
+    it("leaves a reply out of the images queue while a quoted picture is hidden", async () => {
+      const pic = (n: string) => `https://img.nga.178.com/attachments/mon_202612/05/${n}.jpg`;
+      const quoting = reply(14101, 1411, 2, "BLG [图片]", { images: [pic("own")], quoted: { pid: 14100, uid: 1410, text: "[图片]", images: [pic("quoted")] } });
+      for (const t of [A, B]) await observe(t.token, [thread(1410, 479, "看图", [quoting])]);
+      const handed = async (scope: string) => (await work({ scope, limit: 50 })).flatMap((x) => x.floors).some((f) => f.target?.pid === 14101);
+      expect(await handed("images")).toBe(true);
+      await optOut(db, 1410, NOW + 86400);
+      expect(await handed("images")).toBe(false);
+      expect(await handed("pending")).toBe(true);
+    });
+
+    it("asks to see a picture again once the glossary changed what the reply names, and not when it changed nothing", async () => {
+      const path = "mon_202612/03/d.jpg";
+      for (const t of [A, B]) await observe(t.token, [thread(1330, 479, "看图", [reply(13301, 1330, 1, "BLG [图片]", { images: [`https://img.nga.178.com/attachments/${path}`] })])]);
+      const imageSlice = async () => (await work({ scope: "images", limit: 50 })).find((s) => s.floors.some((f) => f.target?.pid === 13301));
+      const s = (await imageSlice())!;
+      const seen = opposing(s);
+      for (const t of seen.targets) t.images_seen = true;
+      const stored = await op("POST", "/classifications", { classifier: "gpt-6.2-sol@medium", prompt_ver: PROMPT_VER, model: "local-model", attached: [path], slice: s, output: seen });
+      expect(await stored.json()).toMatchObject({ results: [{ pid: 13301, ok: true, images_seen: true }] });
+      expect(await imageSlice()).toBeUndefined();
+      await sql`update classifications set glossary_ver = 'gtest-old' where pid = 13301`;
+      expect(await imageSlice()).toBeUndefined(); // the same candidates: the classification is carried over
+      expect(await sql`select glossary_ver from classifications where pid = 13301 and classifier = 'gpt-6.2-sol@medium'`).toEqual([{ glossary_ver: glossary.version }]);
+      // A classification that did not see the picture is no answer to the images queue, whatever glossary it was made
+      // under.
+      await sql`update classifications set glossary_ver = 'gtest-old', images_seen = false where pid = 13301`;
+      expect(await imageSlice()).toBeDefined();
+      await sql`update classifications set glossary_ver = 'gtest-old', images_seen = true, terms_hash = 'stale' where pid = 13301`;
+      expect(await imageSlice()).toBeDefined();
+    });
+
+    it("counts a picture reply as a repost only when the pictures are the same too", async () => {
+      const pic = (n: string) => `https://img.nga.178.com/attachments/mon_202612/04/${n}.jpg`;
+      const post = (pid: number, tid: number, image: string) => thread(tid, 479, "看图", [reply(pid, 1340, 1, "[图片]", { images: [image] })]);
+      await observe(A.token, [post(13401, 1340, pic("a")), post(13402, 1341, pic("b")), post(13403, 1342, pic("a"))]);
+      const hashes = Object.fromEntries((await sql`select pid, text_hash from posts where pid in (13401, 13402, 13403)`).map((r) => [r.pid, r.text_hash]));
+      expect(hashes[13401]).not.toBe(hashes[13402]);
+      expect(hashes[13401]).toBe(hashes[13403]);
+    });
+
+    it("narrows a backlog to the replies of its most active authors", async () => {
+      const many = (tid: number, from: number) => thread(tid, 479, "闲聊", Array.from({ length: 20 }, (_, i) => reply(from + i, 1380, i + 1, `Wei 第 ${i} 次赢`)));
+      for (const t of [A, B]) await observe(t.token, [many(1380, 13800), many(1381, 13820), many(1383, 13860), thread(1382, 479, "闲聊", [reply(13840, 1381, 1, "Wei 真能赢")])]);
+      const authorsOf = (ss: Slice[]) => new Set(ss.flatMap((s) => s.floors.flatMap((f) => (f.target ? [f.uid] : []))));
+      expect(authorsOf(await work({ authors: 1, limit: 50 }))).toEqual(new Set([1380]));
+      expect((await op("POST", "/work", { classifier: "gpt-6.2-sol@medium", authors: 0 })).status).toBe(400);
+      // A backlog with no recent replies still fills the slots, and an opted-out author takes none.
+      await sql`update posts set postdate = postdate - interval '10 days'`;
+      expect(authorsOf(await work({ authors: 1, limit: 50 }))).toEqual(new Set([1380]));
+      await sql`update posts set postdate = postdate + interval '10 days'`;
+      // 1400, ranked next, has only replies waiting for a hidden quote; the slot 1380 held goes to the author after.
+      await optOut(db, 1380, NOW + 86400);
+      const after = authorsOf(await work({ authors: 2, limit: 50 }));
+      expect(after.size === 1 && !after.has(1380)).toBe(true);
+    });
+
+    const queueOf = (from: number, uid: number, n: number) =>
+      Array.from({ length: n }, (_, i) => reply(from + i, uid, i + 1, `Wei 第 ${i} 次赢`, { postdate: NOW - 3600 - i }));
+    /** Runs of the same author in the pending queue, among `uids`. */
+    const queueRuns = async (uids: number[]) => {
+      const v = { classifier: "gpt-6.2-sol@medium", promptVer: PROMPT_VER, glossaryVer: glossary.version };
+      const runs: [number, number][] = [];
+      for (const r of await pendingReplies(db, config.quorum, v, [v.classifier], "pending", [], 1000)) {
+        if (!uids.includes(r.uid)) continue;
+        const last = runs.at(-1);
+        if (last?.[0] === r.uid) last[1]++;
+        else runs.push([r.uid, 1]);
+      }
+      return runs;
+    };
+    const classifyFloors = async (from: number, to: number, output?: (s: Slice) => unknown) => {
+      for (let pid = from; pid < to; pid++) {
+        const { slice } = (await (await op("GET", `/replies/${pid}`)).json()) as { slice: Slice };
+        expect((await submit(slice, output ? { output: output(slice) } : {})).status).toBe(200);
+      }
+    };
+
+    it("queues each author's replies in rounds that count what is classified, so a backlog reaches many authors", async () => {
+      for (const t of [A, B]) await observe(t.token, [thread(1390, 479, "闲聊", queueOf(13900, 1390, 20)), thread(1391, 479, "闲聊", queueOf(13950, 1391, 3))]);
+      expect(await queueRuns([1390, 1391])).toEqual([[1390, 8], [1391, 3], [1390, 12]]);
+      await classifyFloors(13900, 13908);
+      // 1390's first round is classified: its next round waits behind 1391's first, though 1390 posts more.
+      expect(await queueRuns([1390, 1391])).toEqual([[1391, 3], [1390, 12]]);
+    });
+
+    it("goes past an author's first round first for those a further reply may still label", async () => {
+      // After a first round each: 1392 took no side, 1393 already has a label, 1394 took a side without a label yet.
+      for (const t of [A, B]) {
+        await observe(t.token, [
+          thread(1392, 479, "闲聊", queueOf(13960, 1392, 10)),
+          thread(1393, 479, "闲聊", queueOf(13970, 1393, 10)),
+          thread(1394, 479, "闲聊", queueOf(13980, 1394, 10)),
+          thread(1395, 479, "闲聊", queueOf(13990, 1395, 3)),
+        ]);
+      }
+      const noSide = (s: Slice) => {
+        const o = opposing(s);
+        for (const t of o.targets) for (const st of t.stances) Object.assign(st, { oppose: 0, neutral: 1 });
+        return o;
+      };
+      await classifyFloors(13960, 13968, noSide);
+      await classifyFloors(13970, 13978);
+      await classifyFloors(13980, 13988);
+      await sql`insert into user_cards (uid, card) values (1393, ${JSON.stringify({ labels: [{ name: "Wei" }] })}::json)`;
+      try {
+        expect(await queueRuns([1392, 1393, 1394, 1395])).toEqual([[1395, 3], [1394, 2], [1393, 2], [1392, 2]]);
+      } finally {
+        await sql`delete from user_cards where uid = 1393`;
+      }
+    });
+
+    it("keeps the model request ledger for the month it counts, and the day before it", async () => {
+      await sql`delete from model_requests`;
+      await sql`insert into model_requests (classifier, input_tokens, output_tokens, usd, created_at) values
+        ('kept', 0, 0, 1, date_trunc('month', to_timestamp(${NOW}), 'UTC') + interval '1 minute'),
+        ('dropped', 0, 0, 1, date_trunc('month', to_timestamp(${NOW}), 'UTC') - interval '2 days')`;
+      await purgeExpired(db, NOW, glossary.version);
+      expect(await sql`select classifier from model_requests`).toEqual([{ classifier: "kept" }]);
+      await sql`delete from model_requests`;
+    });
+
+    it("knows the author of a quote that names only its floor from that stored floor", async () => {
+      const quoting = reply(12111, 1251, 2, "BLG 也对", { quoted: { pid: 12110, uid: null, text: "BLG 稳", images: [] } });
+      for (const t of [A, B]) await observe(t.token, [thread(1211, 479, "BLG 稳了吗", [reply(12110, 1250, 1, "BLG 稳"), quoting])]);
+      const quoteOf = async () => ((await (await op("GET", "/replies/12111")).json()) as { slice: Slice }).slice.floors.find((f) => f.target)!.quote;
+      expect(await quoteOf()).toMatchObject({ uids: [1250], text: "BLG 稳" });
+      await optOut(db, 1250, NOW + 86400);
+      expect(await quoteOf()).toBeNull();
+    });
+  });
+
+  describe("label table", () => {
+    const fan = 777;
+    let v1: string, v2: string, v3: string;
+    const table = async () => (await (await call(app, "/v1/table", null)).json()) as LabelTable;
+    const delta = (since: string) => call(app, `/v1/table/delta?since=${since}`, null);
+
+    beforeAll(async () => {
+      const threads = [0, 1, 2, 3, 4].map((i) =>
+        thread(400 + i, 479, `测试帖 ${i}`, [reply(4000 + i * 2, fan, 1, `BLG 加油 ${i}a`), reply(4001 + i * 2, fan, 2, `BLG 加油 ${i}b`)]),
+      );
+      await observe(A.token, threads);
+      await observe(B.token, threads);
+      while ((await worker.runOnce()) > 0);
+    });
+
+    it("publishes a high label from quorum-reached, classified replies", async () => {
+      v1 = await generate();
+      const res = await call(app, "/v1/table", null);
+      expect(res.headers.get("cache-control")).toContain("max-age");
+      const t = (await res.json()) as LabelTable;
+      expect(t).toMatchObject({ version: v1, collect: true });
+      const label = t.users[String(fan)]!.labels[0]!;
+      expect(label).toMatchObject({ name: "BLG", dir: 1, tier: 2, n: 10 });
+      expect(label.evidence).toHaveLength(5);
+      expect(t.users[String(fan)]!.activity).toEqual({ replies: 10 });
+      expect(t.users["903"]!.labels).toEqual([]);
+      expect((await call(app, "/v1/table", null, undefined, { "if-none-match": `"${v1}"` })).status).toBe(304);
+      expect(await generate()).toBe(v1);
+    });
+
+    it("marks a label disputed after 3 installs, and the delta carries only that user", async () => {
+      for (const t of [A, B, C]) expect((await call(app, "/v1/feedback", t.token, { uid: fan, label: "BLG 粉", reason: "stance_wrong" })).status).toBe(204);
+      v2 = await generate();
+      expect(v2 > v1).toBe(true);
+      const d = (await (await delta(v1)).json()) as LabelDelta;
+      expect(d).toMatchObject({ base: v1, version: v2 });
+      expect(Object.keys(d.users)).toEqual([String(fan)]);
+      expect(d.users[String(fan)]!.labels[0]!.disputed).toBe(true);
+      const review = (await (await op("GET", "/review")).json()) as { reported: { uid: number; label: string }[] };
+      expect(review.reported).toContainEqual(expect.objectContaining({ uid: fan, label: "BLG 粉" }));
+    });
+
+    it("removes an opted-out user, and 404s an unknown base", async () => {
+      expect((await call(app, "/v1/optout", C.token, { uid: fan })).status).toBe(204);
+      v3 = await generate();
+      const d = (await (await delta(v2)).json()) as LabelDelta;
+      expect(d.users).toEqual({ [String(fan)]: null });
+      expect((await table()).users[String(fan)]).toBeUndefined();
+      expect((await delta("19990101000000")).status).toBe(404);
+      expect(((await (await delta(v3)).json()) as LabelDelta).users).toEqual({});
+    });
+
+    it("flips the collect flag with a new version", async () => {
+      const v4 = await generate(false);
+      expect(v4 > v3).toBe(true);
+      expect((await table()).collect).toBe(false);
+    });
+  });
+
+  it("rate-limits self-removal per install", async () => {
+    const D = issueToken(config.secret);
+    for (const uid of [961, 962, 963]) expect((await call(app, "/v1/optout", D.token, { uid })).status).toBe(204);
+    expect((await call(app, "/v1/optout", D.token, { uid: 964 })).status).toBe(429);
+    expect(await sql`select 1 from optouts where uid = 963`).toHaveLength(1);
+  });
+
+  it("purges raw text after 30 days and skips of other glossary versions, and takes a thread's title back when it is read again", async () => {
+    await sql`insert into skipped_replies (pid, content_hash, glossary_ver) values (6001, 'x', 'gold')`;
+    await sql`update posts set first_seen = now() - interval '31 days' where pid = 1001`;
+    await sql`update hot_replies set first_seen = now() - interval '31 days' where pid = 1001`;
+    await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = 100`;
+    await purgeExpired(db, NOW, GLOSSARY.version);
+    const [p] = await sql`select own_text from posts where pid = 1001`;
+    expect(p).toEqual({ own_text: null });
+    expect(await sql`select count(*)::int as n, count(why)::int as why from classifications where pid = 1001`).toEqual([{ n: 2, why: 0 }]);
+    const [other] = await sql`select own_text from posts where pid = 1003 limit 1`;
+    expect(other!.own_text).toBe("BLG 一般");
+    expect(await sql`select 1 from thread_fields where tid = 100 and (value is not null or uid is not null)`).toHaveLength(0);
+    expect(await sql`select text from hot_replies where pid = 1001 and text is not null`).toHaveLength(0);
+    expect(await sql`select glossary_ver from skipped_replies where pid = 6001`).toEqual([{ glossary_ver: GLOSSARY.version }]);
+    await observe(A.token, [{ ...HOT_THREAD, replies: [] }]);
+    const [title] = await sql`select value from thread_fields where tid = 100 and field = 'subject' and value is not null`;
+    expect(title!.value).toBe("BLG 稳了");
+  });
+
+  it("classifiers hot replies under a new title that still has text, even when the old one was seen by more installs", async () => {
+    const r = [reply(8001, 981, 1, "BLG 加油"), reply(8002, 982, 2, "TES 加油")];
+    const old = thread(800, 479, "BLG 稳了", r);
+    for (let i = 0; i < 4; i++) await observe(issueToken(config.secret).token, [old]);
+    await sql`update thread_fields set value = null where tid = 800`; // purged before it was ever classified
+    const renamed = thread(800, 479, "TES 稳了", r, r.map(boxed));
+    for (const t of [A, B]) await observe(t.token, [renamed]);
+    while ((await worker.runOnce()) > 0);
+    const [row] = await sql`select count(*)::int as n from hot_classifications h join thread_fields f
+      on f.tid = h.tid and f.field = 'subject' and f.content_hash = h.subject_hash where h.tid = 800 and f.value = 'TES 稳了'`;
+    expect(row!.n).toBe(2);
+  });
+
+  it("classifiers hot replies under a title that reached quorum, not under a newer one a single reader saw", async () => {
+    const seed = issueToken(config.secret);
+    const trusted = { n: config.quorum.n, trusted: [seed.install] };
+    const r = [reply(11001, 1101, 1, "BLG 加油"), reply(11002, 1102, 2, "TES 加油")];
+    await observe(seed.token, [thread(1100, 479, "BLG 稳了", r, r.map(boxed))]);
+    await observe(A.token, [thread(1100, 479, "TES 稳了", r, r.map(boxed))]);
+    const seedWorker = newWorker({ quorum: trusted });
+    while ((await seedWorker.runOnce()) > 0);
+    const [row] = await sql`select count(*)::int as n from hot_classifications h join thread_fields f
+      on f.tid = h.tid and f.field = 'subject' and f.content_hash = h.subject_hash where h.tid = 1100 and f.value = 'BLG 稳了'`;
+    expect(row!.n).toBe(2);
+  });
+
+  it("settles a hot reply whose text is gone as 申请中译中 when the title changes again", async () => {
+    const retitled = { ...HOT_THREAD, subject: "JDG 稳了", replies: [] };
+    for (let i = 0; i < 5; i++) await observe(issueToken(config.secret).token, [retitled]);
+    classifier.requests.length = 0;
+    while ((await worker.runOnce()) > 0);
+    expect(asked("hot")).not.toContain("Wei 太强了"); // purged: cannot be asked again
+    expect((await hot()).hot.find((r) => r.pid === 1001)).toMatchObject({ classified: true, toward_op: null, side: null });
+  });
+
+  it("lets a trusted seed install reach quorum alone, without outweighing readers, until its id is removed", async () => {
+    const seed = issueToken(config.secret);
+    const trusted = { n: config.quorum.n, trusted: [seed.install] };
+    const strong = reply(7001, 971, 1, "Wei 是真的强");
+    const seeded = thread(700, 479, "Wei 稳了", [strong], [boxed(strong)]);
+    await observe(seed.token, [seeded]);
+    const counted = async (quorum: typeof trusted) => (await replyRows(db, quorum, NOW - 86400, glossary.version)).filter((r) => r.pid === 7001).length;
+    expect(await counted(config.quorum)).toBe(0);
+
+    classifier.requests.length = 0;
+    const seedWorker = newWorker({ quorum: trusted });
+    while ((await seedWorker.runOnce()) > 0);
+    expect(asked("reply").filter((t) => t === "Wei 是真的强")).toHaveLength(1);
+    expect(classifier.requests.some((r) => r.kind === "title")).toBe(true);
+    expect(await counted(trusted)).toBe(1);
+    expect(await counted({ ...trusted, trusted: [] })).toBe(0);
+
+    // Two readers who saw the reply after an edit outweigh the seed's older version.
+    const edited = thread(700, 479, "Wei 稳了", [reply(7001, 971, 1, "Wei 是真的强，但 BLG 一般")]);
+    await observe(A.token, [edited]);
+    await observe(B.token, [edited]);
+    const chosen = (await replyRows(db, trusted, NOW - 86400, glossary.version)).find((r) => r.pid === 7001);
+    expect(chosen!.textHash).toBe(createHash("sha256").update("Wei 是真的强，但 BLG 一般").digest("hex"));
+  });
+});

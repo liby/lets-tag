@@ -1,0 +1,72 @@
+/* NGA's own palette, so the additions read as part of the forum; no red/green, which would read as good/bad.
+   Floating layers (the tooltip and the card) get NGA's border and no shadow. */
+:host { all: initial; font: 12px/1.5 Verdana, Tahoma, Arial, sans-serif; color: #10273f; }
+/* The floor row sits in NGA's own 级别/威望 block and takes its font and colors from it. */
+:host([data-row]) { all: unset; display: block; clear: both; }
+.row-k { color: #555; }
+.row-v { color: #9c958b; }
+.tag.mid { opacity: .7; }
+
+/* Hover text explains these; the dotted underline says there is some. Native title tooltips wait about a second and
+   wrap narrow. */
+[data-tip] { position: relative; cursor: help; }
+span[data-tip] { border-bottom: 1px dotted currentColor; }
+[data-tip]::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 4px); z-index: 10; width: max-content; max-width: 280px;
+  white-space: normal; padding: 2px 6px; background: #fffcee; color: #10273f; border: 1px solid #eacfbb; border-radius: 2.5px;
+  font: 11px/1.4 Verdana, Tahoma, Arial, sans-serif; text-align: left; pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity .1s ease-in, visibility 0s .1s; }
+[data-tip]:hover::after { opacity: 1; visibility: visible; transition: opacity .1s ease-out .15s, visibility 0s .15s; }
+
+/* Hosts added after a page's first render ease in (`enter`); [data-leaving] eases them out before they are removed.
+   Height moves through grid rows because Firefox cannot transition to `height: auto`. */
+.fold { display: grid; grid-template-rows: 1fr; }
+.fold > * { min-height: 0; overflow: hidden; }
+.fold, .fade { transition: grid-template-rows .16s ease-out, opacity .16s ease-out; }
+[data-leaving] { opacity: 0; transition-timing-function: ease-in; }
+.fold[data-leaving] { grid-template-rows: 0fr; }
+@starting-style {
+  .fold.enter { grid-template-rows: 0fr; opacity: 0; }
+  .fade.enter { opacity: 0; }
+}
+
+.hotline { margin-top: 4px; color: #591804; }
+/* One card per page, opened and closed rather than rebuilt; `visibility` keeps the closed card from catching clicks. */
+.card { position: absolute; width: 340px; background: #fff6df; border: 1px solid #eacfbb; border-radius: 2.5px; padding: 8px 10px;
+  opacity: 0; visibility: hidden; transform: translateY(-2px); transition: opacity .12s ease-in, transform .12s ease-in, visibility 0s .12s; }
+.card[data-open] { opacity: 1; visibility: visible; transform: none; transition: opacity .15s ease-out, transform .15s ease-out; }
+.card h4 { margin: 0 0 6px; font-size: 13px; color: #591804; }
+.card .grid { display: grid; grid-template-columns: 4.5em 1fr; gap: 4px 8px; align-items: start; }
+.card .k { color: #9c958b; }
+/* Padding, not margin: a folding form's margin would stay behind when it is folded shut. */
+.card .sec { padding-top: 6px; }
+.card .n { color: #9c958b; }
+.card a { color: #1a3959; text-decoration: none; }
+.card a:hover { text-decoration: underline; }
+
+.card .stale { color: #591804; margin-top: 4px; }
+.card .foot { margin-top: 8px; color: #9c958b; font-size: 11px; border-top: 1px dashed #eacfbb; padding-top: 6px; }
+.card .btns { display: flex; gap: 6px; margin-top: 8px; align-items: baseline; }
+.card button, .bar button { font: inherit; padding: 0 8px; border: 0; border-radius: 2.5px; background: #591804; color: #fff8e7; cursor: pointer; line-height: 1.8; }
+/* Actions that only open a form or toggle the card read as links; buttons stay for the ones that send something. */
+.card button.link { background: none; padding: 0; color: #1a3959; line-height: inherit; }
+.card button.link:hover:not(:disabled) { text-decoration: underline; }
+.card button.link:disabled { color: #9c958b; cursor: default; }
+.card .sep { color: #e0c9b5; }
+/* 小本本 is a line to write on: the dashed rule repeats the card's foot rule instead of drawing a box. */
+/* Two lines hold the placeholder; field-sizing grows it with the note where supported, up to eight lines. */
+.card textarea { width: 100%; box-sizing: border-box; font: inherit; line-height: 18px; color: inherit; field-sizing: content; min-height: 39px;
+  max-height: 147px; resize: vertical; padding: 0 0 2px; border: 0; border-bottom: 1px dashed #eacfbb; border-radius: 0; background: transparent;
+  outline: 0; }
+.card textarea:focus { border-bottom: 1px solid #b88762; }
+.card textarea::placeholder { color: #b5ab9c; }
+.card label { display: block; }
+/* The 1px #fffcee edge copies the gap NGA leaves around its own post table. */
+.bar { margin: 0 0 8px; padding: 5px 10px; background: #fff0cd; border: 1px solid #fffcee; border-radius: 2.5px; }
+.bar .line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.bar .side { display: grid; grid-template-columns: 2.5em 1fr; margin-top: 2px; }
+.bar .title { font-weight: bold; color: #591804; }
+.bar .dim { color: #9c958b; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; }
+}
