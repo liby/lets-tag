@@ -1,0 +1,9153 @@
+{
+ "version": "g2e701bf4",
+ "chu_words": [
+  "一处",
+  "七处",
+  "万处",
+  "三处",
+  "下处",
+  "世处",
+  "两处",
+  "严处",
+  "之处",
+  "九处",
+  "二处",
+  "五处",
+  "亲处",
+  "伤处",
+  "位处",
+  "住处",
+  "何处",
+  "余处",
+  "偏处",
+  "八处",
+  "六处",
+  "共处",
+  "几处",
+  "凹处",
+  "出处",
+  "分处",
+  "判处",
+  "别处",
+  "到处",
+  "副处",
+  "办处",
+  "化处",
+  "十处",
+  "千处",
+  "原处",
+  "去处",
+  "各处",
+  "善处",
+  "四处",
+  "困处",
+  "地处",
+  "坏处",
+  "处世",
+  "处事",
+  "处于",
+  "处以",
+  "处决",
+  "处分",
+  "处刑",
+  "处到",
+  "处在",
+  "处境",
+  "处士",
+  "处处",
+  "处女",
+  "处子",
+  "处室",
+  "处得",
+  "处所",
+  "处斩",
+  "处断",
+  "处方",
+  "处暑",
+  "处死",
+  "处治",
+  "处理",
+  "处男",
+  "处突",
+  "处级",
+  "处罚",
+  "处置",
+  "处警",
+  "处身",
+  "处过",
+  "处长",
+  "多处",
+  "大处",
+  "好处",
+  "妙处",
+  "实处",
+  "审处",
+  "害处",
+  "宿处",
+  "尊处",
+  "居处",
+  "并处",
+  "底处",
+  "患处",
+  "惩处",
+  "我处",
+  "所处",
+  "敝处",
+  "数处",
+  "无处",
+  "明处",
+  "普处",
+  "暗处",
+  "本处",
+  "杂处",
+  "极处",
+  "某处",
+  "查处",
+  "正处",
+  "此处",
+  "歪处",
+  "深处",
+  "漏处",
+  "独处",
+  "用处",
+  "痛处",
+  "百处",
+  "益处",
+  "相处",
+  "短处",
+  "破处",
+  "私处",
+  "穴处",
+  "空处",
+  "米处",
+  "绝处",
+  "自处",
+  "苦处",
+  "裁处",
+  "议处",
+  "论处",
+  "该处",
+  "课处",
+  "调处",
+  "贵处",
+  "身处",
+  "近处",
+  "远处",
+  "酌处",
+  "错处",
+  "长处",
+  "阴处",
+  "随处",
+  "难处",
+  "高处"
+ ],
+ "entities": {
+  "p:1jiang": {
+   "desc": "1Jiang（UP 2025）",
+   "name": "1Jiang"
+  },
+  "p:369": {
+   "desc": "369 (Bai Jiahao)（2025–2026 TES）",
+   "name": "369"
+  },
+  "p:957": {
+   "desc": "957 (Ke Changyu)（WE）",
+   "name": "957"
+  },
+  "p:aaron": {
+   "desc": "Aaron",
+   "name": "Aaron"
+  },
+  "p:aiming": {
+   "desc": "Aiming（DK 2025；KT、DRX 2026）",
+   "name": "Aiming"
+  },
+  "p:aki": {
+   "desc": "Aki (Mao An)（2025 NIP（第一、二赛段）、TT（第三赛段））",
+   "name": "Aki"
+  },
+  "p:ale": {
+   "desc": "Ale（JDG 2025）",
+   "name": "Ale"
+  },
+  "p:ambition": {
+   "desc": "Ambition (Kang Chan-yong)（2016–2017 SSG；2018 Gen.G）",
+   "name": "Ambition"
+  },
+  "p:angel": {
+   "desc": "Angel（EDG 2025；EDG 2026）",
+   "name": "Angel"
+  },
+  "p:assum": {
+   "desc": "Assum（EDG、FPX 2025；NIP、iG 2026）",
+   "name": "Assum"
+  },
+  "p:baolan": {
+   "desc": "Baolan (Wang Liuyi)（2018 IG）",
+   "name": "Baolan"
+  },
+  "p:bdd": {
+   "desc": "Bdd (Gwak Bo-seong)（2025–2026 KT）",
+   "name": "Bdd"
+  },
+  "p:beichuan": {
+   "desc": "Beichuan（TT、BLG 2025）",
+   "name": "Beichuan"
+  },
+  "p:beishang": {
+   "desc": "beishang（OMG 2025）",
+   "name": "beishang"
+  },
+  "p:beryl": {
+   "desc": "BeryL（DK 2025）",
+   "name": "BeryL"
+  },
+  "p:bigwei": {
+   "desc": "BigWei（BLG 2025；AL 2026。）",
+   "name": "BigWei"
+  },
+  "p:bin": {
+   "desc": "Bin（BLG 2025；BLG 2026）",
+   "name": "Bin"
+  },
+  "p:breathe": {
+   "desc": "Breathe（WBG 2025；iG、AL 2026）",
+   "name": "Breathe"
+  },
+  "p:bulldog": {
+   "desc": "BuLLDoG (Lee Tae-young)（2025 DNF；2026 LNG（第一、二赛段）、EDG（第三赛段））",
+   "name": "BuLLDoG"
+  },
+  "p:burdol": {
+   "desc": "Burdol (Noh Tae-yoon)（2026 LGD）",
+   "name": "Burdol"
+  },
+  "p:canyon": {
+   "desc": "Canyon（Gen.G 2025；Gen.G 2026）",
+   "name": "Canyon"
+  },
+  "p:caomei": {
+   "desc": "CaoMei",
+   "name": "CaoMei"
+  },
+  "p:cat": {
+   "desc": "Cat (Wu Yao)（早年 TOP/TES）",
+   "name": "Cat"
+  },
+  "p:chashao": {
+   "desc": "Chashao",
+   "name": "Chashao"
+  },
+  "p:chovy": {
+   "desc": "Chovy (Jeong Ji-hoon)（2025–2026 Gen.G）",
+   "name": "Chovy"
+  },
+  "p:clearlove": {
+   "desc": "Clearlove (Ming Kai)（2017 EDG）",
+   "name": "Clearlove"
+  },
+  "p:clozer": {
+   "desc": "Clozer (Lee Ju-hyeon)（2025 BRO；2026 DNS）",
+   "name": "Clozer"
+  },
+  "p:condi": {
+   "desc": "Condi",
+   "name": "Condi"
+  },
+  "p:cool": {
+   "desc": "Cool (Yu Jiajun)（2013–2016 OMG）",
+   "name": "Cool"
+  },
+  "p:creme": {
+   "desc": "Creme (林坚)（TES 2025；TES 2026）",
+   "name": "Creme"
+  },
+  "p:crescent": {
+   "desc": "Crescent（TES 2019，见 369 赛后复盘梗。）",
+   "name": "Crescent"
+  },
+  "p:crisp": {
+   "desc": "Crisp (Liu Qingsong)（2025 TES（第一、二赛段）、WBG（第三赛段）；2026 LGD）",
+   "name": "Crisp"
+  },
+  "p:croco": {
+   "desc": "Croco (Kim Dong-beom)（2025 BRO；2026 LNG）",
+   "name": "Croco"
+  },
+  "p:cryin": {
+   "desc": "Cryin",
+   "name": "Cryin"
+  },
+  "p:cube": {
+   "desc": "Cube（WE 2025；WE 2026）",
+   "name": "Cube"
+  },
+  "p:cuzz": {
+   "desc": "Cuzz (Moon Woo-chan)（2025–2026 KT）",
+   "name": "Cuzz"
+  },
+  "p:cvmax": {
+   "desc": "cvMax（JDG、DK 2025；DK 2026。）",
+   "name": "cvMax"
+  },
+  "p:daeny": {
+   "desc": "Daeny (Yang Dae-in)（iG 2025；BLG 2026。）",
+   "name": "Daeny"
+  },
+  "p:deft": {
+   "desc": "Deft",
+   "name": "Deft"
+  },
+  "p:delight": {
+   "desc": "Delight (Yoo Hwan-joong)（2025–2026 HLE）",
+   "name": "Delight"
+  },
+  "p:deokdam": {
+   "desc": "Deokdam (Seo Dae-gil)（2025 KT；2026 DNS）",
+   "name": "Deokdam"
+  },
+  "p:despa1r": {
+   "desc": "Despa1r（TES 2024；WBG 2025；AL 2026。）",
+   "name": "Despa1r"
+  },
+  "p:diable": {
+   "desc": "Diable (Nam Dae-geun)（BFX 2025；BFX、NS 2026；关于 BLG 的昵称见 2026 年末讨论 2027 阵容的帖子。）",
+   "name": "Diable"
+  },
+  "p:doggo": {
+   "desc": "Doggo (Chiu Tzu-chuan)（2022 BLG；2023–2024 UP；2025–2026 CFO）",
+   "name": "Doggo"
+  },
+  "p:doinb": {
+   "desc": "Doinb（FPX 2019；NIP 2025。）",
+   "name": "Doinb"
+  },
+  "p:doran": {
+   "desc": "Doran (Choi Hyeon-jun)（T1 2025；T1 2026）",
+   "name": "Doran"
+  },
+  "p:dudu": {
+   "desc": "DuDu（DNF 2025；DNS 2026）",
+   "name": "DuDu"
+  },
+  "p:easyhoon": {
+   "desc": "Easyhoon（2026 从 BLG 返回 T1 教练组。）",
+   "name": "Easyhoon"
+  },
+  "p:effort": {
+   "desc": "Effort (Lee Sang-ho)（2026 KT）",
+   "name": "Effort"
+  },
+  "p:elk": {
+   "desc": "Elk (Zhao Jiahao)（BLG 2025；WBG 2026）",
+   "name": "Elk"
+  },
+  "p:erha": {
+   "desc": "Erha（WBG 2025；WBG、WE 2026）",
+   "name": "Erha"
+  },
+  "p:faker": {
+   "desc": "Faker (Lee Sang-hyeok)（T1 2025；T1 2026）",
+   "name": "Faker"
+  },
+  "p:firefox": {
+   "desc": "FireFox (Wong Ting-cheung)（2017 RNG）",
+   "name": "FireFox"
+  },
+  "p:fisher": {
+   "desc": "Fisher（2025 NS）",
+   "name": "Fisher"
+  },
+  "p:flandre": {
+   "desc": "Flandre (李炫君)（AL 2025、2026 前两个赛段；BLG 2026 第三赛段。）",
+   "name": "Flandre"
+  },
+  "p:fofo": {
+   "desc": "FoFo (Chu Chun-lan)（2020、2022 BLG；2023 EDG；2024 WE）",
+   "name": "FoFo"
+  },
+  "p:gala": {
+   "desc": "GALA (Chen Wei)（2025 IG；2026 JDG）",
+   "name": "GALA"
+  },
+  "p:ghost": {
+   "desc": "Ghost（KT 2026）",
+   "name": "Ghost"
+  },
+  "p:gimgoon": {
+   "desc": "GimGoon (Kim Han-saem)（2018–2020 FPX）",
+   "name": "GimGoon"
+  },
+  "p:gumayusi": {
+   "desc": "Gumayusi (Lee Min-hyeong)（T1 2025；HLE 2026）",
+   "name": "Gumayusi"
+  },
+  "p:h4cker": {
+   "desc": "H4cker（UP 2024。）",
+   "name": "H4cker"
+  },
+  "p:haichao": {
+   "desc": "Haichao（LNG 2025；OMG 2026）",
+   "name": "Haichao"
+  },
+  "p:hang": {
+   "desc": "Hang（WBG、TES 2025；WBG 2026）",
+   "name": "Hang"
+  },
+  "p:hena": {
+   "desc": "Hena (Park Jeung-hwan)（2026 UP）",
+   "name": "Hena"
+  },
+  "p:heru": {
+   "desc": "Heru (Kim Min-seong) / PYL (Chen Bo)（2026 TT（Heru）；早年 LGD（PYL））",
+   "name": "Heru"
+  },
+  "p:homme": {
+   "desc": "Homme（TES 2025；HLE 2026。）",
+   "name": "Homme"
+  },
+  "p:hongq": {
+   "desc": "HongQ（2026 JDG）",
+   "name": "HongQ"
+  },
+  "p:hope": {
+   "desc": "Hope（2025–2026 AL）",
+   "name": "Hope"
+  },
+  "p:hoya": {
+   "desc": "HOYA (Yun Yong-ho)（2025 TT；2026 NIP）",
+   "name": "HOYA"
+  },
+  "p:huanfeng": {
+   "desc": "Huanfeng",
+   "name": "Huanfeng"
+  },
+  "p:iboy": {
+   "desc": "iBoy",
+   "name": "iBoy"
+  },
+  "p:icon": {
+   "desc": "Icon (Xie Tianyu)（OMG；2021 LNG；2022 BLG）",
+   "name": "Icon"
+  },
+  "p:jackeylove": {
+   "desc": "JackeyLove (喻文波)（TES 2025；TES 2026）",
+   "name": "JackeyLove"
+  },
+  "p:jiaqi": {
+   "desc": "JiaQi (Zi Jiaqi)（2025 RNG（第一、二赛段）、FPX（第三赛段）；2026 TES（第一赛段）、IG（第二、三赛段））",
+   "name": "JiaQi"
+  },
+  "p:jiejie": {
+   "desc": "Jiejie (赵礼杰)（iG、FPX 2025；WBG、EDG 2026）",
+   "name": "Jiejie"
+  },
+  "p:jiwoo": {
+   "desc": "Jiwoo（2025 NS；2026 DRX（LCK Cup、联赛）、KT（联赛））",
+   "name": "Jiwoo"
+  },
+  "p:juhan": {
+   "desc": "Juhan (Lee Ju-han)（2026 OMG）",
+   "name": "Juhan"
+  },
+  "p:junhao": {
+   "desc": "Junhao (罗君豪)（UP 2025；TT 2026。）",
+   "name": "Junhao"
+  },
+  "p:junjia": {
+   "desc": "JunJia (余峻嘉)（JDG 2026）",
+   "name": "JunJia"
+  },
+  "p:kanavi": {
+   "desc": "Kanavi（TES 2025；HLE 2026）",
+   "name": "Kanavi"
+  },
+  "p:karis": {
+   "desc": "Karis（2025–2026 WE）",
+   "name": "Karis"
+  },
+  "p:karsa": {
+   "desc": "Karsa (洪浩轩)",
+   "name": "Karsa"
+  },
+  "p:kellin": {
+   "desc": "Kellin (Kim Hyeong-gyu)（2025–2026 BFX）",
+   "name": "Kellin"
+  },
+  "p:kenzhu": {
+   "desc": "KenZhu (Zhu Kai)（2021 EDG；2023 EDG、中国亚运集训队）",
+   "name": "KenZhu"
+  },
+  "p:keria": {
+   "desc": "Keria (Ryu Min-seok)（T1 2025；T1 2026）",
+   "name": "Keria"
+  },
+  "p:kid": {
+   "desc": "Kid",
+   "name": "Kid"
+  },
+  "p:kiin": {
+   "desc": "Kiin (Kim Gi-in)（2025–2026 Gen.G）",
+   "name": "Kiin"
+  },
+  "p:kingen": {
+   "desc": "Kingen（NS 2025；NS 2026）",
+   "name": "Kingen"
+  },
+  "p:kkoma": {
+   "desc": "kkOma（T1 2025、2026。）",
+   "name": "kkOma"
+  },
+  "p:knight": {
+   "desc": "Knight (Zhuo Ding)（2025–2026 BLG）",
+   "name": "Knight"
+  },
+  "p:kryst4l": {
+   "desc": "kRYST4L (Yang Fan)（Snake/LNG）",
+   "name": "kRYST4L"
+  },
+  "p:leave": {
+   "desc": "Leave (Hu Hongchao)（2025 NIP；2026 EDG）",
+   "name": "Leave"
+  },
+  "p:lehends": {
+   "desc": "Lehends（NS 2025；NS 2026）",
+   "name": "Lehends"
+  },
+  "p:letme": {
+   "desc": "Letme（RNG 2017–2018，见「让帝」与「众生平等」。）",
+   "name": "Letme"
+  },
+  "p:leyan": {
+   "desc": "Leyan (Lu Jue)（2019–2020 IG；2020–2023 VG/RA）",
+   "name": "Leyan"
+  },
+  "p:light": {
+   "desc": "Light（WBG 2025）",
+   "name": "Light"
+  },
+  "p:loveling": {
+   "desc": "Loveling (Yin Le)（OMG）",
+   "name": "Loveling"
+  },
+  "p:lvmao": {
+   "desc": "LvMao（LNG 2026。）",
+   "name": "LvMao"
+  },
+  "p:lwx": {
+   "desc": "Lwx",
+   "name": "Lwx"
+  },
+  "p:maizijian": {
+   "desc": "Maizijian (Tseng Hsin-yi)（2026 NIP）",
+   "name": "Maizijian"
+  },
+  "p:maokai": {
+   "desc": "Maokai（TES 2024。）",
+   "name": "Maokai"
+  },
+  "p:marin": {
+   "desc": "MaRin (Jang Gyeong-hwan)（2015 SKT；2016 LGD）",
+   "name": "MaRin"
+  },
+  "p:meiko": {
+   "desc": "Meiko (田野)（iG 2025；iG 2026）",
+   "name": "Meiko"
+  },
+  "p:milkyway": {
+   "desc": "Milkyway（RNG、FPX 2025）",
+   "name": "Milkyway"
+  },
+  "p:ming": {
+   "desc": "Ming (史森明)",
+   "name": "Ming"
+  },
+  "p:mlxg": {
+   "desc": "Mlxg（RNG，2016 队员介绍可见中文 ID。）",
+   "name": "Mlxg"
+  },
+  "p:morgan": {
+   "desc": "Morgan (Park Ru-han)（2025 BRO）",
+   "name": "Morgan"
+  },
+  "p:mystic": {
+   "desc": "Mystic (Jin Seong-jun)（2014–2019 WE）",
+   "name": "Mystic"
+  },
+  "p:ning": {
+   "desc": "Ning（iG 2018 世界赛，见「宁王」的褒义用法。）",
+   "name": "Ning"
+  },
+  "p:nuguri": {
+   "desc": "Nuguri",
+   "name": "Nuguri"
+  },
+  "p:on": {
+   "desc": "ON (Luo Wenjun)（2025–2026 BLG）",
+   "name": "ON"
+  },
+  "p:oner": {
+   "desc": "Oner (Mun Hyeon-jun)（2025–2026 T1）",
+   "name": "Oner"
+  },
+  "p:paduck": {
+   "desc": "Paduck (Park Seok-hyeon)（2025 KT）",
+   "name": "Paduck"
+  },
+  "p:pdd": {
+   "desc": "PDD (Liu Mou)（早年 IG）",
+   "name": "PDD"
+  },
+  "p:peanut": {
+   "desc": "Peanut（HLE 2025）",
+   "name": "Peanut"
+  },
+  "p:peyz": {
+   "desc": "Peyz (Kim Su-hwan)（2025 JDG；2026 T1）",
+   "name": "Peyz"
+  },
+  "p:photic": {
+   "desc": "Photic (Ying Qishen)（2025 LNG；2026 IG（第一赛段）、OMG（第二赛段）、NIP（第三赛段））",
+   "name": "Photic"
+  },
+  "p:ppgod": {
+   "desc": "Ppgod (Guo Peng)（2025 NIP）",
+   "name": "Ppgod"
+  },
+  "p:pyl": {
+   "desc": "PYL (Chen Bo)（早年 LGD）",
+   "name": "PYL"
+  },
+  "p:pyosik": {
+   "desc": "Pyosik（DNF 2025；DNS 2026）",
+   "name": "Pyosik"
+  },
+  "p:raptor": {
+   "desc": "Raptor (Jeon Eo-jin)（2025–2026 BFX）",
+   "name": "Raptor"
+  },
+  "p:rich": {
+   "desc": "Rich（DRX 2025；DRX 2026）",
+   "name": "Rich"
+  },
+  "p:roamer": {
+   "desc": "Roamer (Cho Woo-jin)（2026 BRO）",
+   "name": "Roamer"
+  },
+  "p:rookie": {
+   "desc": "Rookie (宋义进)（iG 2025；iG 2026）",
+   "name": "Rookie"
+  },
+  "p:ruler": {
+   "desc": "Ruler (Park Jae-hyuk)（Gen.G 2025；Gen.G 2026）",
+   "name": "Ruler"
+  },
+  "p:san": {
+   "desc": "San（OMG）",
+   "name": "San"
+  },
+  "p:sask": {
+   "desc": "Sask (Zhou Yixiang)（前 WE 教练）",
+   "name": "Sask"
+  },
+  "p:scout": {
+   "desc": "Scout (李汭燦)（JDG 2025；NS 2026）",
+   "name": "Scout"
+  },
+  "p:shad0w": {
+   "desc": "Shad0w (Zhao Zhiqiang)（2025 FPX（第一、二赛段）、BLG（第三赛段））",
+   "name": "Shad0w"
+  },
+  "p:shanji": {
+   "desc": "Shanji（NIP 2025）",
+   "name": "Shanji"
+  },
+  "p:shanks": {
+   "desc": "Shanks（AL 2025；AL 2026）",
+   "name": "Shanks"
+  },
+  "p:shaoye": {
+   "desc": "Shaoye（LGD 2025；LGD 2026）",
+   "name": "Shaoye"
+  },
+  "p:sheer": {
+   "desc": "Sheer (Xu Wenjie)（2025 FPX；2026 LNG）",
+   "name": "Sheer"
+  },
+  "p:showmaker": {
+   "desc": "ShowMaker（DK 2025；DK 2026）",
+   "name": "ShowMaker"
+  },
+  "p:smash": {
+   "desc": "Smash（T1 2025；DK 2026）",
+   "name": "Smash"
+  },
+  "p:smlz": {
+   "desc": "Smlz",
+   "name": "Smlz"
+  },
+  "p:steak": {
+   "desc": "Steak（RW 2018；FPX 2020 年底任命。）",
+   "name": "Steak"
+  },
+  "p:tabe": {
+   "desc": "Tabe / BigWei（Tabe：AL 2025；JDG 2026。BigWei：BLG 2025；AL 2026。）",
+   "name": "Tabe"
+  },
+  "p:taeyoon": {
+   "desc": "Taeyoon (Kim Tae-yoon)（2025 WE；2026 NS（LCK Cup、联赛）、BFX（联赛））",
+   "name": "Taeyoon"
+  },
+  "p:tangyuan": {
+   "desc": "Tangyuan（RNG 2025；LGD 2026）",
+   "name": "Tangyuan"
+  },
+  "p:tarzan": {
+   "desc": "Tarzan（AL 2025；AL 2026）",
+   "name": "Tarzan"
+  },
+  "p:teacherma": {
+   "desc": "Teacherma (Jiang Chen)（2026 NIP；早年 WE）",
+   "name": "Teacherma"
+  },
+  "p:teddy": {
+   "desc": "Teddy（DRX 2025；BRO 2026）",
+   "name": "Teddy"
+  },
+  "p:theshy": {
+   "desc": "TheShy (姜承録)（iG 2025；2026 第三赛段回归 iG。）",
+   "name": "TheShy"
+  },
+  "p:tian": {
+   "desc": "Tian (高天亮)（WBG 2025；TES 2026）",
+   "name": "Tian"
+  },
+  "p:tianzhen": {
+   "desc": "Tianzhen (Guo Qifan)（2025 WE）",
+   "name": "Tianzhen"
+  },
+  "p:uzi": {
+   "desc": "Uzi (简自豪)（RNG 2018，见「简灯笼」典故。）",
+   "name": "Uzi"
+  },
+  "p:viper": {
+   "desc": "Viper (Park Do-hyeon)（EDG 2021–2022；HLE 2023–2025；BLG 2026。）",
+   "name": "Viper"
+  },
+  "p:wako": {
+   "desc": "Wako（UP 2025）",
+   "name": "Wako"
+  },
+  "p:warhorse": {
+   "desc": "WarHorse",
+   "name": "WarHorse"
+  },
+  "p:wayward": {
+   "desc": "Wayward",
+   "name": "Wayward"
+  },
+  "p:wei": {
+   "desc": "Wei (Yan Yangwei)（2025 BLG（第一、二赛段）、IG（第三赛段）；2026 IG）",
+   "name": "Wei"
+  },
+  "p:weixiao": {
+   "desc": "WeiXiao (Gao Xuecheng)（WE）",
+   "name": "WeiXiao"
+  },
+  "p:wh1t3zz": {
+   "desc": "Wh1t3zZ",
+   "name": "Wh1t3zZ"
+  },
+  "p:willer": {
+   "desc": "Willer (Kim Jeong-hyeon)（2026 DRX）",
+   "name": "Willer"
+  },
+  "p:wink": {
+   "desc": "Wink（EDG、JDG 2025）",
+   "name": "Wink"
+  },
+  "p:xiaofang": {
+   "desc": "Xiaofang（LNG 2025；JDG 2026）",
+   "name": "Xiaofang"
+  },
+  "p:xiaohao": {
+   "desc": "Xiaohao（EDG 2025；EDG、WBG 2026）",
+   "name": "Xiaohao"
+  },
+  "p:xiaohu": {
+   "desc": "Xiaohu (李元浩)（WBG 2025；WBG 2026）",
+   "name": "Xiaohu"
+  },
+  "p:xiaohuangren": {
+   "desc": "Xiaohuangren（TT 2025）",
+   "name": "Xiaohuangren"
+  },
+  "p:xiaolaohu": {
+   "desc": "Xiaolaohu",
+   "name": "Xiaolaohu"
+  },
+  "p:xiaoxu": {
+   "desc": "Xiaoxu（RNG、JDG 2025；JDG 2026）",
+   "name": "Xiaoxu"
+  },
+  "p:xiye": {
+   "desc": "Xiye（LGD 2020，见该年世界赛赛前介绍。）",
+   "name": "Xiye"
+  },
+  "p:xqw": {
+   "desc": "xqw（LGD 2025）",
+   "name": "xqw"
+  },
+  "p:xun": {
+   "desc": "Xun (Peng Lixun)（2025 JDG；2026 BLG）",
+   "name": "Xun"
+  },
+  "p:yagao": {
+   "desc": "Yagao",
+   "name": "Yagao"
+  },
+  "p:zeka": {
+   "desc": "Zeka (Kim Geon-woo)（Zeka：HLE 2025–2026；Naiyou：TES 2026）",
+   "name": "Zeka"
+  },
+  "p:zeus": {
+   "desc": "Zeus (Choi Woo-je)（HLE 2025；HLE 2026）",
+   "name": "Zeus"
+  },
+  "p:zhuo": {
+   "desc": "Zhuo（LNG、JDG 2025；NIP、TES 2026）",
+   "name": "Zhuo"
+  },
+  "p:zika": {
+   "desc": "Zika（2025 LNG；2026 WBG）",
+   "name": "Zika"
+  },
+  "p:zoom": {
+   "desc": "Zoom (Zhang Xingran)（2018–2021 JDG）",
+   "name": "Zoom"
+  },
+  "p:zuian": {
+   "desc": "ZUIAN（TES 2026）",
+   "name": "ZUIAN"
+  },
+  "p:zz1tai": {
+   "desc": "Zz1tai (Liu Zhihao)（2012–2016 IG；2017 Snake；2018–2019 RNG）",
+   "name": "Zz1tai"
+  },
+  "t:af": {
+   "desc": "Afreeca Freecs（AF／AFS），DN SOOPers（DNS）的前身（2016–2021 Afreeca Freecs；2022–2024 KDF；2025 DNF；2026 DNS）",
+   "name": "AF"
+  },
+  "t:al": {
+   "desc": "Anyone's Legend (AL)，AG 旗下的英雄联盟队伍（LPL，2025–2026；2025–2026 电竞世界杯用名）",
+   "name": "AL"
+  },
+  "t:bfx": {
+   "desc": "BNK FEARX（BFX）（2023 年底启用 FearX 名称，LCK 2025–2026）",
+   "name": "BFX"
+  },
+  "t:blg": {
+   "desc": "Bilibili Gaming（LPL，2025-2026）",
+   "name": "BLG"
+  },
+  "t:bro": {
+   "desc": "BRION（BRO）（LCK 2026 使用 HANJIN BRION，历史赛季冠名有变化）",
+   "name": "BRO"
+  },
+  "t:dk": {
+   "desc": "Dplus KIA（DK），沿自 DAMWON Gaming（DWG）（DWG 2020；2025–2026 的 DK 仍有人沿用）",
+   "name": "DK"
+  },
+  "t:drx": {
+   "desc": "DRX（2026 以 Kiwoom DRX／KRX 出赛）（DRX 2020–2025，KRX 2026）",
+   "name": "DRX"
+  },
+  "t:edg": {
+   "desc": "EDward Gaming（LPL，2025-2026及历史队伍）",
+   "name": "EDG"
+  },
+  "t:fpx": {
+   "desc": "FunPlus Phoenix（历史LPL战队；2026起退出LPL赛事）",
+   "name": "FPX"
+  },
+  "t:gen": {
+   "desc": "Gen.G（GEN）；历史语境可指 Samsung Galaxy 或其队伍（LCK 2025–2026 指 GEN；2017 年以前常指三星当时的战队，2018 年由 KSV 更名 Gen.G）",
+   "name": "GEN"
+  },
+  "t:hle": {
+   "desc": "Hanwha Life Esports（HLE）（LCK 2018–2026）",
+   "name": "HLE"
+  },
+  "t:ig": {
+   "desc": "Invictus Gaming（LPL，2025-2026及历史队伍）",
+   "name": "IG"
+  },
+  "t:jag": {
+   "desc": "Jin Air Green Wings (JAG)（LCK，历史用法，2013–2019 顶级赛事）",
+   "name": "JAG"
+  },
+  "t:jdg": {
+   "desc": "JD Gaming（LPL，2025-2026）",
+   "name": "JDG"
+  },
+  "t:kt": {
+   "desc": "KT Rolster 比赛表现大起大落的说法（LCK，KT 2024、2026 用例）",
+   "name": "KT"
+  },
+  "t:lgd": {
+   "desc": "LGD Gaming（LGD）（LPL 2025–2026）",
+   "name": "LGD"
+  },
+  "t:lng": {
+   "desc": "LNG Esports（LNG）（LPL，自 2019 年 5 月更名，2025–2026 沿用）",
+   "name": "LNG"
+  },
+  "t:lz": {
+   "desc": "Longzhu Gaming (LZ)，今 DRX 的历史前身（LCK，主要是 2016–2017 队名）",
+   "name": "LZ",
+   "successor": "t:drx"
+  },
+  "t:nip": {
+   "desc": "Ninjas in Pyjamas（NIP）的英雄联盟分部（LPL 2023–2026）",
+   "name": "NIP"
+  },
+  "t:ns": {
+   "desc": "Nongshim RedForce（NS）（LCK 2025–2026）",
+   "name": "NS"
+  },
+  "t:omg": {
+   "desc": "Oh My God（OMG）（源于 2013 LPL，OMG 于 2025–2026 仍参赛）",
+   "name": "OMG"
+  },
+  "t:ra": {
+   "desc": "Rare Atom (RA)（LPL，2021–2024；2025 年 1 月起退出 LPL）",
+   "name": "RA"
+  },
+  "t:rng": {
+   "desc": "Royal Never Give Up (RNG), originally Royal Club（RNG/皇族, historically important; name has been used since the club's early history）",
+   "name": "RNG"
+  },
+  "t:rw": {
+   "desc": "Rogue Warriors（RW），AL 的前身（LPL 2018–2021，2021 年 12 月更名 AL）",
+   "name": "RW",
+   "successor": "t:al"
+  },
+  "t:sn": {
+   "desc": "Suning，WBG 英雄联盟分部的前身（LPL 2017–2021，2021 年 11 月更名 WBG）",
+   "name": "SN",
+   "successor": "t:wbg"
+  },
+  "t:snake": {
+   "desc": "Snake Esports（Snake），LNG 的前身（LPL 2015–2019 年春，2019 年 5 月更名 LNG）",
+   "name": "SNAKE",
+   "successor": "t:lng"
+  },
+  "t:t1": {
+   "desc": "韩国职业战队T1（SK Telecom T1更名T1后；2025-2026）",
+   "name": "T1"
+  },
+  "t:tes": {
+   "desc": "Top Esports（LPL，2025-2026）",
+   "name": "TES"
+  },
+  "t:tt": {
+   "desc": "ThunderTalk Gaming (TT)（LPL，2025–2026；2021 起以 TT 参赛）",
+   "name": "TT"
+  },
+  "t:up": {
+   "desc": "Ultra Prime（UP）（LPL 2026 的冠名写法）",
+   "name": "UP"
+  },
+  "t:v5": {
+   "desc": "Victory Five (V5)，今 Ninjas in Pyjamas (NIP) LPL 分部前身（LPL，2020 夏 V5；后在 2023–2026 的 NIP 讨论中可作怀旧引用）",
+   "name": "V5",
+   "successor": "t:nip"
+  },
+  "t:wbg": {
+   "desc": "Weibo Gaming（LPL，2025-2026）",
+   "name": "WBG"
+  },
+  "t:we": {
+   "desc": "Team WE（在早期 LPL 历史语境中）（早期 WE，尤其回顾 2012–2013 及粉丝文化时）",
+   "name": "WE"
+  }
+ },
+ "forms": [
+  {
+   "entity": "t:rng",
+   "form": "royal never give up",
+   "gloss": "Royal Never Give Up (RNG), originally Royal Club；称呼：中性",
+   "needs_context": false,
+   "term": "皇族"
+  },
+  {
+   "entity": "t:blg",
+   "form": "bilibili gaming",
+   "gloss": "Bilibili Gaming；称呼：中性",
+   "needs_context": false,
+   "term": "BLG"
+  },
+  {
+   "entity": "t:fpx",
+   "form": "funplus phoenix",
+   "gloss": "FunPlus Phoenix；称呼：中性",
+   "needs_context": false,
+   "term": "FPX"
+  },
+  {
+   "entity": "t:ig",
+   "form": "invictus gaming",
+   "gloss": "Invictus Gaming；称呼：中性",
+   "needs_context": false,
+   "term": "iG"
+  },
+  {
+   "entity": null,
+   "form": "[s:a2:goodjob]",
+   "gloss": "称赞做得好；可真夸，也可以阴阳怪气地说干得漂亮。",
+   "needs_context": false,
+   "term": "[s:a2:goodjob]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:goodjob]",
+   "gloss": "称赞或点赞；通常表示觉得做得好。接在明显差评后可能是反讽。",
+   "needs_context": false,
+   "term": "[s:ac:goodjob]"
+  },
+  {
+   "entity": "t:gen",
+   "form": "samsung galaxy",
+   "gloss": "韩国职业战队Gen.G及其前身Samsung Galaxy；称呼：中性",
+   "needs_context": false,
+   "term": "Gen.G"
+  },
+  {
+   "entity": null,
+   "form": "always losing",
+   "gloss": "把 AL 的缩写读成“总是在输”，借此贬损 Anyone's Legend；赛后嘲 AL 连败。",
+   "needs_context": false,
+   "term": "Always Losing"
+  },
+  {
+   "entity": "t:edg",
+   "form": "edward gaming",
+   "gloss": "EDward Gaming；称呼：中性",
+   "needs_context": false,
+   "term": "EDG"
+  },
+  {
+   "entity": "t:t1",
+   "form": "sk telecom t1",
+   "gloss": "韩国职业战队T1；称呼：中性",
+   "needs_context": false,
+   "term": "T1"
+  },
+  {
+   "entity": null,
+   "form": "[s:a2:是在下输了]",
+   "gloss": "拱手认输；可真服气，也可夸张地表示对方的说法让人无话可接。",
+   "needs_context": false,
+   "term": "[s:a2:是在下输了]"
+  },
+  {
+   "entity": "t:wbg",
+   "form": "weibo gaming",
+   "gloss": "Weibo Gaming；称呼：中性",
+   "needs_context": false,
+   "term": "WBG"
+  },
+  {
+   "entity": "p:xiaohuangren",
+   "form": "xiaohuangren",
+   "gloss": "Xiaohuangren",
+   "needs_context": false,
+   "term": "Xiaohuangren"
+  },
+  {
+   "entity": null,
+   "form": "[s:a2:doge]",
+   "gloss": "Doge 表情；可作为玩笑、反语或冒犯前的缓冲，真赞成与否看前文。",
+   "needs_context": false,
+   "term": "[s:a2:doge]"
+  },
+  {
+   "entity": null,
+   "form": "[s:a2:不明觉厉]",
+   "gloss": "NGA smiley named 不明觉厉；Often ironic admiration or mock confusion",
+   "needs_context": false,
+   "term": "[s:a2:不明觉厉]"
+  },
+  {
+   "entity": null,
+   "form": "[s:a2:你看看你]",
+   "gloss": "NGA smiley named 你看看你；Often teasing or reproachful",
+   "needs_context": false,
+   "term": "[s:a2:你看看你]"
+  },
+  {
+   "entity": "p:morgan",
+   "form": "lord morgan",
+   "gloss": "Morgan (Park Ru-han)；称呼：梗称；带戏仿的尊称",
+   "needs_context": false,
+   "term": "Lord Morgan"
+  },
+  {
+   "entity": "t:tes",
+   "form": "top esports",
+   "gloss": "Top Esports；称呼：中性",
+   "needs_context": false,
+   "term": "TES"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "jackeylove",
+   "gloss": "JackeyLove (喻文波)",
+   "needs_context": false,
+   "term": "JackeyLove"
+  },
+  {
+   "entity": null,
+   "form": "lpl最有希望的一年",
+   "gloss": "“今年 LPL 有机会夺冠”的预期，反复落空后常被复读；赛前可能是真心看好 LPL，失利后多为调侃预期落空。",
+   "needs_context": false,
+   "term": "最有希望的一年"
+  },
+  {
+   "entity": null,
+   "form": "sweet girl",
+   "gloss": "JackeyLove / TES-associated fans, used as a pejorative fan label；称呼：侮辱",
+   "needs_context": false,
+   "term": "水鬼"
+  },
+  {
+   "entity": null,
+   "form": "[s:a2:中枪]",
+   "gloss": "躺枪，被牵连或被说中；表示话题波及自己，或调侃某人意外背锅。",
+   "needs_context": false,
+   "term": "[s:a2:中枪]"
+  },
+  {
+   "entity": null,
+   "form": "[s:a2:偷笑]",
+   "gloss": "新版表情包的偷笑；可表示窃喜或打趣，嘲不嘲讽取决于它修饰的发言。",
+   "needs_context": false,
+   "term": "[s:a2:偷笑]"
+  },
+  {
+   "entity": null,
+   "form": "[s:a2:鬼脸]",
+   "gloss": "NGA smiley named 鬼脸；Playful teasing, mockery, or a softened insult",
+   "needs_context": false,
+   "term": "[s:a2:鬼脸]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:偷笑]",
+   "gloss": "NGA smiley named 偷笑；Often conveys sly amusement or teasing",
+   "needs_context": false,
+   "term": "[s:ac:偷笑]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:哭笑]",
+   "gloss": "NGA smiley named 哭笑；Often signals awkward amusement or ironic laughter; the code itself does not determine target",
+   "needs_context": false,
+   "term": "[s:ac:哭笑]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:嘲笑]",
+   "gloss": "嘲笑；常加强对某句话或某人的讥讽，熟人间也可能是打趣。",
+   "needs_context": false,
+   "term": "[s:ac:嘲笑]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:委屈]",
+   "gloss": "受气或撒娇式委屈；可表达失望、受气，或夸张扮委屈。",
+   "needs_context": false,
+   "term": "[s:ac:委屈]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:擦汗]",
+   "gloss": "擦汗；常伴随无奈、尴尬或压力，也可吐槽局面。",
+   "needs_context": false,
+   "term": "[s:ac:擦汗]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:无语]",
+   "gloss": "无言以对；常可表示嫌弃、尴尬或无奈，站哪边仍由文字决定。",
+   "needs_context": false,
+   "term": "[s:ac:无语]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:赞同]",
+   "gloss": "同意；常可表示附和，若前文夸张则可能是反讽附和。",
+   "needs_context": false,
+   "term": "[s:ac:赞同]"
+  },
+  {
+   "entity": null,
+   "form": "[s:pg:严肃]",
+   "gloss": "企鹅摆出严肃姿态；可表示认真提示，也可能跟夸张台词搭配，故作严肃。",
+   "needs_context": false,
+   "term": "[s:pg:严肃]"
+  },
+  {
+   "entity": null,
+   "form": "[s:pg:吃瓜]",
+   "gloss": "企鹅吃瓜；常可表示旁观、等待后续，或把争端当热闹看。",
+   "needs_context": false,
+   "term": "[s:pg:吃瓜]"
+  },
+  {
+   "entity": null,
+   "form": "[s:pg:拒绝]",
+   "gloss": "NGA pg系列表情；拒绝或否定；是否玩笑取决于上下文",
+   "needs_context": false,
+   "term": "[s:pg:拒绝]"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "clearlove",
+   "gloss": "Clearlove (Ming Kai)",
+   "needs_context": false,
+   "term": "Clearlove"
+  },
+  {
+   "entity": "t:jdg",
+   "form": "jd gaming",
+   "gloss": "JD Gaming；称呼：中性",
+   "needs_context": false,
+   "term": "JDG"
+  },
+  {
+   "entity": "p:kiin",
+   "form": "kiinsante",
+   "gloss": "Kiin (Kim Gi-in)；称呼：中性；夸 Kiin 的奎桑提",
+   "needs_context": false,
+   "term": "Kiinsante"
+  },
+  {
+   "entity": null,
+   "form": "lpl也是国补赛区",
+   "gloss": "S16 瑞士轮首日 LPL 四队全败及其衍生嘲讽；称呼：梗称；将失利比为给对手送分，多为赛区调侃或自嘲。",
+   "needs_context": false,
+   "term": "国补之夜"
+  },
+  {
+   "entity": "p:maizijian",
+   "form": "maizijian",
+   "gloss": "Maizijian (Tseng Hsin-yi)（2026 NIP）",
+   "needs_context": false,
+   "term": "Maizijian"
+  },
+  {
+   "entity": "p:showmaker",
+   "form": "showmaker",
+   "gloss": "ShowMaker",
+   "needs_context": false,
+   "term": "ShowMaker"
+  },
+  {
+   "entity": "p:teacherma",
+   "form": "teacherma",
+   "gloss": "Teacherma (Jiang Chen)（2026 NIP；早年 WE）",
+   "needs_context": false,
+   "term": "Teacherma"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "theshy星期四",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：侮辱；Teasing criticism of his Chinese-language proficiency",
+   "needs_context": false,
+   "term": "星期四"
+  },
+  {
+   "entity": "p:xiaolaohu",
+   "form": "xiaolaohu",
+   "gloss": "Xiaolaohu",
+   "needs_context": false,
+   "term": "Xiaolaohu"
+  },
+  {
+   "entity": null,
+   "form": "今年是lpl的一年",
+   "gloss": "“今年 LPL 有机会夺冠”的预期，反复落空后常被复读；赛前可能是真心看好 LPL，失利后多为调侃预期落空。",
+   "needs_context": false,
+   "term": "最有希望的一年"
+  },
+  {
+   "entity": null,
+   "form": "听见你说外战看滔搏",
+   "gloss": "引用《突然的陀螺》开头，调侃 TES 外战；在 TES 外战失利或播放二创的上下文里多为反讽。",
+   "needs_context": false,
+   "term": "听见你说"
+  },
+  {
+   "entity": null,
+   "form": "啊对对对你说的都对",
+   "gloss": "Sarcastic agreement；Usually signals disbelief or dismissive irony rather than sincere agreement",
+   "needs_context": false,
+   "term": "啊对对对"
+  },
+  {
+   "entity": "p:kellin",
+   "form": "就是 kellin",
+   "gloss": "Kellin (Kim Hyeong-gyu)；称呼：中性",
+   "needs_context": false,
+   "term": "就是Kellin"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:喷]",
+   "gloss": "喷出来；可表示被逗笑或太意外；在争论中可以是嘲笑。",
+   "needs_context": false,
+   "term": "[s:ac:喷]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:怒]",
+   "gloss": "生气、愤怒；可加强责怪，也可作装生气的玩笑。",
+   "needs_context": false,
+   "term": "[s:ac:怒]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:怕]",
+   "gloss": "害怕、缩一下或表示见势不妙；可真怕，也可在有争议的话前后故作害怕。",
+   "needs_context": false,
+   "term": "[s:ac:怕]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:晕]",
+   "gloss": "发晕、无语或被说法弄糊涂；常作轻度抱怨或无奈反应。",
+   "needs_context": false,
+   "term": "[s:ac:晕]"
+  },
+  {
+   "entity": null,
+   "form": "[s:ac:茶]",
+   "gloss": "NGA smiley named 茶；Often used to watch drama or convey composed, knowing amusement",
+   "needs_context": false,
+   "term": "[s:ac:茶]"
+  },
+  {
+   "entity": "p:ambition",
+   "form": "ambition",
+   "gloss": "Ambition (Kang Chan-yong)",
+   "needs_context": false,
+   "term": "Ambition"
+  },
+  {
+   "entity": "p:beichuan",
+   "form": "beichuan",
+   "gloss": "Beichuan",
+   "needs_context": false,
+   "term": "Beichuan"
+  },
+  {
+   "entity": "p:beishang",
+   "form": "beishang",
+   "gloss": "beishang",
+   "needs_context": false,
+   "term": "beishang"
+  },
+  {
+   "entity": "p:crescent",
+   "form": "crescent",
+   "gloss": "Crescent（TES 2019，见 369 赛后复盘梗。）",
+   "needs_context": false,
+   "term": "Crescent"
+  },
+  {
+   "entity": "p:easyhoon",
+   "form": "easyhoon",
+   "gloss": "Easyhoon（2026 从 BLG 返回 T1 教练组。）",
+   "needs_context": false,
+   "term": "Easyhoon"
+  },
+  {
+   "entity": "p:gumayusi",
+   "form": "gumayusi",
+   "gloss": "Gumayusi (Lee Min-hyeong)",
+   "needs_context": false,
+   "term": "Gumayusi"
+  },
+  {
+   "entity": "p:huanfeng",
+   "form": "huanfeng",
+   "gloss": "Huanfeng",
+   "needs_context": false,
+   "term": "Huanfeng"
+  },
+  {
+   "entity": "p:loveling",
+   "form": "loveling",
+   "gloss": "Loveling (Yin Le)",
+   "needs_context": false,
+   "term": "Loveling"
+  },
+  {
+   "entity": "p:milkyway",
+   "form": "milkyway",
+   "gloss": "Milkyway",
+   "needs_context": false,
+   "term": "Milkyway"
+  },
+  {
+   "entity": "p:tangyuan",
+   "form": "tangyuan",
+   "gloss": "Tangyuan",
+   "needs_context": false,
+   "term": "Tangyuan"
+  },
+  {
+   "entity": "p:tianzhen",
+   "form": "tianzhen",
+   "gloss": "Tianzhen (Guo Qifan)",
+   "needs_context": false,
+   "term": "Tianzhen"
+  },
+  {
+   "entity": "p:warhorse",
+   "form": "warhorse",
+   "gloss": "WarHorse",
+   "needs_context": false,
+   "term": "WarHorse"
+  },
+  {
+   "entity": "p:xiaofang",
+   "form": "xiaofang",
+   "gloss": "Xiaofang",
+   "needs_context": false,
+   "term": "Xiaofang"
+  },
+  {
+   "entity": null,
+   "form": "五个中国人，能赢",
+   "gloss": "借全华班国际赛胜利应援或回怼“四个中国人不能赢”的话；通常表示为本土阵容助威，也可能在输赢反转时被反讽。",
+   "needs_context": false,
+   "term": "五个中国人能赢"
+  },
+  {
+   "entity": null,
+   "form": "内战内行外战外行",
+   "gloss": "批评在本赛区很强，对外赛却不及预期的队伍；往往借外战减损国内成绩，可由本队粉丝抱怨。",
+   "needs_context": false,
+   "term": "内战幻神"
+  },
+  {
+   "entity": null,
+   "form": "啊对对对你说得对",
+   "gloss": "Sarcastic agreement；Usually signals disbelief or dismissive irony rather than sincere agreement",
+   "needs_context": false,
+   "term": "啊对对对"
+  },
+  {
+   "entity": "p:kellin",
+   "form": "就是kellin",
+   "gloss": "Kellin (Kim Hyeong-gyu)；称呼：中性",
+   "needs_context": false,
+   "term": "就是Kellin"
+  },
+  {
+   "entity": "p:breathe",
+   "form": "breathe",
+   "gloss": "Breathe",
+   "needs_context": false,
+   "term": "Breathe"
+  },
+  {
+   "entity": "p:bulldog",
+   "form": "bulldog",
+   "gloss": "BuLLDoG (Lee Tae-young)",
+   "needs_context": false,
+   "term": "BuLLDoG"
+  },
+  {
+   "entity": "p:chashao",
+   "form": "chashao",
+   "gloss": "Chashao",
+   "needs_context": false,
+   "term": "Chashao"
+  },
+  {
+   "entity": "p:cuzz",
+   "form": "cuzzani",
+   "gloss": "Cuzz (Moon Woo-chan)；称呼：中性；用于夸 Cuzz 的瑟庄妮",
+   "needs_context": false,
+   "term": "Cuzzani"
+  },
+  {
+   "entity": "p:delight",
+   "form": "delight",
+   "gloss": "Delight (Yoo Hwan-joong)",
+   "needs_context": false,
+   "term": "Delight"
+  },
+  {
+   "entity": "p:deokdam",
+   "form": "deokdam",
+   "gloss": "Deokdam (Seo Dae-gil)",
+   "needs_context": false,
+   "term": "Deokdam"
+  },
+  {
+   "entity": "p:despa1r",
+   "form": "despa1r",
+   "gloss": "Despa1r（TES 2024；WBG 2025；AL 2026。）",
+   "needs_context": false,
+   "term": "Despa1r"
+  },
+  {
+   "entity": "p:firefox",
+   "form": "firefox",
+   "gloss": "FireFox (Wong Ting-cheung)（2017 RNG）",
+   "needs_context": false,
+   "term": "FireFox"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "flandre",
+   "gloss": "Flandre (李炫君)",
+   "needs_context": false,
+   "term": "Flandre"
+  },
+  {
+   "entity": "p:gimgoon",
+   "form": "gimgoon",
+   "gloss": "GimGoon (Kim Han-saem)",
+   "needs_context": false,
+   "term": "GimGoon"
+  },
+  {
+   "entity": "p:clozer",
+   "form": "goldzer",
+   "gloss": "Clozer (Lee Ju-hyeon)；称呼：中性；选手用来夸 Clozer 打得好",
+   "needs_context": false,
+   "term": "Goldzer"
+  },
+  {
+   "entity": "p:haichao",
+   "form": "haichao",
+   "gloss": "Haichao",
+   "needs_context": false,
+   "term": "Haichao"
+  },
+  {
+   "entity": "p:kryst4l",
+   "form": "kryst4l",
+   "gloss": "kRYST4L (Yang Fan)",
+   "needs_context": false,
+   "term": "kRYST4L"
+  },
+  {
+   "entity": "p:lehends",
+   "form": "lehends",
+   "gloss": "Lehends",
+   "needs_context": false,
+   "term": "Lehends"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "shy哥星期四",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：侮辱；Teasing criticism of his Chinese-language proficiency",
+   "needs_context": false,
+   "term": "星期四"
+  },
+  {
+   "entity": "p:taeyoon",
+   "form": "taeyoon",
+   "gloss": "Taeyoon (Kim Tae-yoon)",
+   "needs_context": false,
+   "term": "Taeyoon"
+  },
+  {
+   "entity": "p:wayward",
+   "form": "wayward",
+   "gloss": "Wayward",
+   "needs_context": false,
+   "term": "Wayward"
+  },
+  {
+   "entity": "p:weixiao",
+   "form": "weixiao",
+   "gloss": "WeiXiao (Gao Xuecheng)",
+   "needs_context": false,
+   "term": "WeiXiao"
+  },
+  {
+   "entity": "p:wh1t3zz",
+   "form": "wh1t3zz",
+   "gloss": "Wh1t3zZ",
+   "needs_context": false,
+   "term": "Wh1t3zZ"
+  },
+  {
+   "entity": "p:xiaohao",
+   "form": "xiaohao",
+   "gloss": "Xiaohao",
+   "needs_context": false,
+   "term": "Xiaohao"
+  },
+  {
+   "entity": null,
+   "form": "一号种子十六强",
+   "gloss": "讥讽赛区一号种子止步世界赛瑞士轮；强调赛前种子排名和实际赛果的落差。",
+   "needs_context": false,
+   "term": "一号种子十六强"
+  },
+  {
+   "entity": null,
+   "form": "五个中国人能赢",
+   "gloss": "借全华班国际赛胜利应援或回怼“四个中国人不能赢”的话；通常表示为本土阵容助威，也可能在输赢反转时被反讽。",
+   "needs_context": false,
+   "term": "五个中国人能赢"
+  },
+  {
+   "entity": null,
+   "form": "兄弟你什么冠军",
+   "gloss": "用冠军成就压过对手的论点，源自嘲讽 Uzi 缺少 S 赛冠军的改图梗；常用荣誉回怼或复读旧梗；需要看句子点名的是谁。",
+   "needs_context": false,
+   "term": "你什么冠军"
+  },
+  {
+   "entity": null,
+   "form": "幸福者退让原则",
+   "gloss": "A joking expression for backing down or disengaging from an argument to preserve one's peace",
+   "needs_context": false,
+   "term": "幸福者退让"
+  },
+  {
+   "entity": null,
+   "form": "早知道选ig了",
+   "gloss": "嘲 JDG 选 WBG 当首轮对手却输的事后说法；多为调侃败方败在自己的选队决定。",
+   "needs_context": false,
+   "term": "早知道选IG了"
+  },
+  {
+   "entity": null,
+   "form": "最有希望的一年",
+   "gloss": "“今年 LPL 有机会夺冠”的预期，反复落空后常被复读；赛前可能是真心看好 LPL，失利后多为调侃预期落空。",
+   "needs_context": false,
+   "term": "最有希望的一年"
+  },
+  {
+   "entity": "p:rich",
+   "form": "风暴faker",
+   "gloss": "Rich；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "风暴Faker"
+  },
+  {
+   "entity": "p:1jiang",
+   "form": "1jiang",
+   "gloss": "1Jiang（UP 2025）",
+   "needs_context": false,
+   "term": "1Jiang"
+  },
+  {
+   "entity": "p:aiming",
+   "form": "aiming",
+   "gloss": "Aiming",
+   "needs_context": false,
+   "term": "Aiming"
+  },
+  {
+   "entity": "p:baolan",
+   "form": "baolan",
+   "gloss": "Baolan (Wang Liuyi)",
+   "needs_context": false,
+   "term": "Baolan"
+  },
+  {
+   "entity": "p:bigwei",
+   "form": "bigwei",
+   "gloss": "BigWei（BLG 2025；AL 2026。）",
+   "needs_context": false,
+   "term": "BigWei"
+  },
+  {
+   "entity": "p:bin",
+   "form": "bin大小姐",
+   "gloss": "Bin (Chen Zebin)；称呼：梗称；在性转二创中使用，常为戏称",
+   "needs_context": false,
+   "term": "大小姐"
+  },
+  {
+   "entity": "p:burdol",
+   "form": "burdol",
+   "gloss": "Burdol (Noh Tae-yoon)",
+   "needs_context": false,
+   "term": "Burdol"
+  },
+  {
+   "entity": "p:canyon",
+   "form": "canyon",
+   "gloss": "Canyon",
+   "needs_context": false,
+   "term": "Canyon"
+  },
+  {
+   "entity": "p:caomei",
+   "form": "caomei",
+   "gloss": "CaoMei",
+   "needs_context": false,
+   "term": "CaoMei"
+  },
+  {
+   "entity": "p:clozer",
+   "form": "clozer",
+   "gloss": "Clozer (Lee Ju-hyeon)",
+   "needs_context": false,
+   "term": "Clozer"
+  },
+  {
+   "entity": "p:diable",
+   "form": "diable",
+   "gloss": "Diable (Nam Dae-geun)",
+   "needs_context": false,
+   "term": "Diable"
+  },
+  {
+   "entity": "p:diable",
+   "form": "diablo",
+   "gloss": "Diable (Nam Dae-geun)；称呼：中性",
+   "needs_context": false,
+   "term": "大菠萝"
+  },
+  {
+   "entity": "p:effort",
+   "form": "effort",
+   "gloss": "Effort (Lee Sang-ho)",
+   "needs_context": false,
+   "term": "Effort"
+  },
+  {
+   "entity": "p:fisher",
+   "form": "fisher",
+   "gloss": "Fisher",
+   "needs_context": false,
+   "term": "Fisher"
+  },
+  {
+   "entity": "p:h4cker",
+   "form": "h4cker",
+   "gloss": "H4cker",
+   "needs_context": false,
+   "term": "H4cker"
+  },
+  {
+   "entity": "p:jiejie",
+   "form": "jiejie",
+   "gloss": "Jiejie (赵礼杰)",
+   "needs_context": false,
+   "term": "Jiejie"
+  },
+  {
+   "entity": "p:junhao",
+   "form": "junhao",
+   "gloss": "Junhao (罗君豪)",
+   "needs_context": false,
+   "term": "Junhao"
+  },
+  {
+   "entity": "p:junjia",
+   "form": "junjia",
+   "gloss": "JunJia (余峻嘉)",
+   "needs_context": false,
+   "term": "JunJia"
+  },
+  {
+   "entity": "p:kanavi",
+   "form": "kanavi",
+   "gloss": "Kanavi",
+   "needs_context": false,
+   "term": "Kanavi"
+  },
+  {
+   "entity": "p:kellin",
+   "form": "kellin",
+   "gloss": "Kellin (Kim Hyeong-gyu)",
+   "needs_context": false,
+   "term": "Kellin"
+  },
+  {
+   "entity": "p:kenzhu",
+   "form": "kenzhu",
+   "gloss": "KenZhu (Zhu Kai)（2021 EDG；2023 EDG、中国亚运集训队）",
+   "needs_context": false,
+   "term": "KenZhu"
+  },
+  {
+   "entity": "p:kingen",
+   "form": "kingen",
+   "gloss": "Kingen",
+   "needs_context": false,
+   "term": "Kingen"
+  },
+  {
+   "entity": "p:knight",
+   "form": "knight",
+   "gloss": "Knight (Zhuo Ding)",
+   "needs_context": false,
+   "term": "Knight"
+  },
+  {
+   "entity": null,
+   "form": "lpl赛区粉",
+   "gloss": "LPL 赛区支持者；称呼：中性；自称常表示国际赛愿意支持 LPL 队伍。",
+   "needs_context": false,
+   "term": "LPL赛区粉"
+  },
+  {
+   "entity": "p:maokai",
+   "form": "maokai",
+   "gloss": "Maokai（TES 2024。）",
+   "needs_context": false,
+   "term": "Maokai"
+  },
+  {
+   "entity": "p:morgan",
+   "form": "morgan",
+   "gloss": "Morgan (Park Ru-han)",
+   "needs_context": false,
+   "term": "Morgan"
+  },
+  {
+   "entity": "p:mystic",
+   "form": "mystic",
+   "gloss": "Mystic (Jin Seong-jun)",
+   "needs_context": false,
+   "term": "Mystic"
+  },
+  {
+   "entity": "p:nuguri",
+   "form": "nuguri",
+   "gloss": "Nuguri",
+   "needs_context": false,
+   "term": "Nuguri"
+  },
+  {
+   "entity": "p:oner",
+   "form": "o-tani",
+   "gloss": "Oner (Mun Hyeon-jun)；称呼：梗称；用来夸表现或玩大谷翔平梗",
+   "needs_context": false,
+   "term": "On谷"
+  },
+  {
+   "entity": "p:paduck",
+   "form": "paduck",
+   "gloss": "Paduck (Park Seok-hyeon)",
+   "needs_context": false,
+   "term": "Paduck"
+  },
+  {
+   "entity": "p:peanut",
+   "form": "peanut",
+   "gloss": "Peanut",
+   "needs_context": false,
+   "term": "Peanut"
+  },
+  {
+   "entity": "p:photic",
+   "form": "photic",
+   "gloss": "Photic (Ying Qishen)",
+   "needs_context": false,
+   "term": "Photic"
+  },
+  {
+   "entity": "p:pyosik",
+   "form": "pyosik",
+   "gloss": "Pyosik",
+   "needs_context": false,
+   "term": "Pyosik"
+  },
+  {
+   "entity": "p:raptor",
+   "form": "raptor",
+   "gloss": "Raptor (Jeon Eo-jin)",
+   "needs_context": false,
+   "term": "Raptor"
+  },
+  {
+   "entity": "p:roamer",
+   "form": "roamer",
+   "gloss": "Roamer (Cho Woo-jin)",
+   "needs_context": false,
+   "term": "Roamer"
+  },
+  {
+   "entity": "p:rookie",
+   "form": "rookie",
+   "gloss": "Rookie (宋义进)",
+   "needs_context": false,
+   "term": "Rookie"
+  },
+  {
+   "entity": "p:shad0w",
+   "form": "shad0w",
+   "gloss": "Shad0w (Zhao Zhiqiang)",
+   "needs_context": false,
+   "term": "Shad0w"
+  },
+  {
+   "entity": "p:shanji",
+   "form": "shanji",
+   "gloss": "Shanji",
+   "needs_context": false,
+   "term": "Shanji"
+  },
+  {
+   "entity": "p:shanks",
+   "form": "shanks",
+   "gloss": "Shanks",
+   "needs_context": false,
+   "term": "Shanks"
+  },
+  {
+   "entity": "p:shaoye",
+   "form": "shaoye",
+   "gloss": "Shaoye",
+   "needs_context": false,
+   "term": "Shaoye"
+  },
+  {
+   "entity": "p:tarzan",
+   "form": "tarzan",
+   "gloss": "Tarzan",
+   "needs_context": false,
+   "term": "Tarzan"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "theshy",
+   "gloss": "TheShy (姜承録)",
+   "needs_context": false,
+   "term": "TheShy"
+  },
+  {
+   "entity": "t:tt",
+   "form": "tt语音战队",
+   "gloss": "ThunderTalk Gaming (TT)；称呼：中性",
+   "needs_context": false,
+   "term": "TT语音战队"
+  },
+  {
+   "entity": "p:viper",
+   "form": "viper3",
+   "gloss": "Viper (Park Do-hyeon)；称呼：中性",
+   "needs_context": false,
+   "term": "Viper3"
+  },
+  {
+   "entity": "p:willer",
+   "form": "willer",
+   "gloss": "Willer (Kim Jeong-hyeon)",
+   "needs_context": false,
+   "term": "Willer"
+  },
+  {
+   "entity": "p:wink",
+   "form": "wink状态",
+   "gloss": "Wink；称呼：梗称",
+   "needs_context": false,
+   "term": "Wink状态"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "xiaohu",
+   "gloss": "Xiaohu (李元浩)",
+   "needs_context": false,
+   "term": "Xiaohu"
+  },
+  {
+   "entity": "p:xiaoxu",
+   "form": "xiaoxu",
+   "gloss": "Xiaoxu",
+   "needs_context": false,
+   "term": "Xiaoxu"
+  },
+  {
+   "entity": "p:zz1tai",
+   "form": "zz1tai",
+   "gloss": "Zz1tai (Liu Zhihao)",
+   "needs_context": false,
+   "term": "Zz1tai"
+  },
+  {
+   "entity": "p:bin",
+   "form": "世界第一上路",
+   "gloss": "Bin；称呼：梗称",
+   "needs_context": false,
+   "term": "世一上"
+  },
+  {
+   "entity": null,
+   "form": "全华班赛区粉",
+   "gloss": "偏好无外援中国阵容的观众；称呼：侮辱；自称或称他人时表示偏好全华班，论战中可带讽刺。",
+   "needs_context": false,
+   "term": "华子粉"
+  },
+  {
+   "entity": null,
+   "form": "号臭了就注销",
+   "gloss": "指控对方发言后注销账号、换新号继续发言；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "注销换号"
+  },
+  {
+   "entity": "t:blg",
+   "form": "哔哩哔哩电竞",
+   "gloss": "Bilibili Gaming（BLG）；称呼：中性",
+   "needs_context": false,
+   "term": "哔哩哔哩电竞"
+  },
+  {
+   "entity": "p:tabe",
+   "form": "国产第一教练",
+   "gloss": "Tabe / BigWei；称呼：梗称；可称赞执教成绩，也可用比较或反话挖苦另一位教练。",
+   "needs_context": false,
+   "term": "国一教"
+  },
+  {
+   "entity": "p:viper",
+   "form": "巧克力 ad",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常用来调侃或批评 Viper，转述和自嘲要另判。",
+   "needs_context": false,
+   "term": "巧克力"
+  },
+  {
+   "entity": null,
+   "form": "幸福者退让了",
+   "gloss": "A joking expression for backing down or disengaging from an argument to preserve one's peace",
+   "needs_context": false,
+   "term": "幸福者退让"
+  },
+  {
+   "entity": "p:gala",
+   "form": "救救gala",
+   "gloss": "GALA (陈伟)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "舅舅Gala"
+  },
+  {
+   "entity": "p:bin",
+   "form": "旅洞 bin",
+   "gloss": "Bin (Chen Zebin)；称呼：侮辱",
+   "needs_context": false,
+   "term": "旅洞Bin"
+  },
+  {
+   "entity": null,
+   "form": "理性中立客观",
+   "gloss": "A supposedly neutral and objective poster, often accused of claiming neutrality while advancing a side",
+   "needs_context": false,
+   "term": "理中客"
+  },
+  {
+   "entity": "p:gala",
+   "form": "舅舅gala",
+   "gloss": "GALA (陈伟)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "舅舅Gala"
+  },
+  {
+   "entity": null,
+   "form": "萍乡第一中单",
+   "gloss": "Knight (Zhuo Ding) + Yagao (Zeng Qi)；常用来比较或揶揄两人",
+   "needs_context": false,
+   "term": "萍乡第一中单"
+  },
+  {
+   "entity": null,
+   "form": "虎嘎明三兄弟",
+   "gloss": "Xiaohu (Li Yuanhao) + GALA (Chen Wei) + Ming (Shi Senming)",
+   "needs_context": false,
+   "term": "虎嘎明"
+  },
+  {
+   "entity": null,
+   "form": "虎噶明三兄弟",
+   "gloss": "Xiaohu (Li Yuanhao) + GALA (Chen Wei) + Ming (Shi Senming)",
+   "needs_context": false,
+   "term": "虎嘎明"
+  },
+  {
+   "entity": "p:bin",
+   "form": "48bin",
+   "gloss": "Bin；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "48bin"
+  },
+  {
+   "entity": "p:ale",
+   "form": "50元上单",
+   "gloss": "Ale；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "50块上单"
+  },
+  {
+   "entity": "p:ale",
+   "form": "50块上单",
+   "gloss": "Ale；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "50块上单"
+  },
+  {
+   "entity": "p:aaron",
+   "form": "aaron",
+   "gloss": "Aaron",
+   "needs_context": false,
+   "term": "Aaron"
+  },
+  {
+   "entity": "t:al",
+   "form": "ag.al",
+   "gloss": "Anyone's Legend (AL)，AG 旗下的英雄联盟队伍；称呼：中性",
+   "needs_context": false,
+   "term": "AG.AL"
+  },
+  {
+   "entity": "p:angel",
+   "form": "angel",
+   "gloss": "Angel",
+   "needs_context": false,
+   "term": "Angel"
+  },
+  {
+   "entity": "p:assum",
+   "form": "assum",
+   "gloss": "Assum",
+   "needs_context": false,
+   "term": "Assum"
+  },
+  {
+   "entity": "p:beryl",
+   "form": "beryl",
+   "gloss": "BeryL",
+   "needs_context": false,
+   "term": "BeryL"
+  },
+  {
+   "entity": null,
+   "form": "bin学长",
+   "gloss": "Bin 粉丝或为 Bin 辩护者；称呼：侮辱；在互喷中常带讥讽，指对方替 Bin 站台。",
+   "needs_context": false,
+   "term": "Bin学长"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "choky",
+   "gloss": "Chovy (Jeong Ji-hoon)；称呼：侮辱；贬低大赛、关键局发挥",
+   "needs_context": false,
+   "term": "choky"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "chovy",
+   "gloss": "Chovy (Jeong Ji-hoon)",
+   "needs_context": false,
+   "term": "Chovy"
+  },
+  {
+   "entity": "p:condi",
+   "form": "condi",
+   "gloss": "Condi",
+   "needs_context": false,
+   "term": "Condi"
+  },
+  {
+   "entity": "p:creme",
+   "form": "creme",
+   "gloss": "Creme (林坚)",
+   "needs_context": false,
+   "term": "Creme"
+  },
+  {
+   "entity": "p:crisp",
+   "form": "crisp",
+   "gloss": "Crisp (Liu Qingsong)",
+   "needs_context": false,
+   "term": "Crisp"
+  },
+  {
+   "entity": "p:croco",
+   "form": "croco",
+   "gloss": "Croco (Kim Dong-beom)",
+   "needs_context": false,
+   "term": "Croco"
+  },
+  {
+   "entity": "p:cryin",
+   "form": "cryin",
+   "gloss": "Cryin",
+   "needs_context": false,
+   "term": "Cryin"
+  },
+  {
+   "entity": "p:cuzz",
+   "form": "cuz瓦妮",
+   "gloss": "Cuzz (Moon Woo-chan)；称呼：中性；用于夸 Cuzz 的瑟庄妮",
+   "needs_context": false,
+   "term": "Cuzzani"
+  },
+  {
+   "entity": "p:cvmax",
+   "form": "cvmax",
+   "gloss": "cvMax（JDG、DK 2025；DK 2026。）",
+   "needs_context": false,
+   "term": "cvMax"
+  },
+  {
+   "entity": "p:daeny",
+   "form": "daeny",
+   "gloss": "Daeny (Yang Dae-in)（iG 2025；BLG 2026。）",
+   "needs_context": false,
+   "term": "Daeny"
+  },
+  {
+   "entity": "p:doggo",
+   "form": "doggo",
+   "gloss": "Doggo (Chiu Tzu-chuan)",
+   "needs_context": false,
+   "term": "Doggo"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "doinb",
+   "gloss": "Doinb",
+   "needs_context": false,
+   "term": "Doinb"
+  },
+  {
+   "entity": "p:doran",
+   "form": "doran",
+   "gloss": "Doran (Choi Hyeon-jun)",
+   "needs_context": false,
+   "term": "Doran"
+  },
+  {
+   "entity": "p:faker",
+   "form": "faker",
+   "gloss": "Faker (Lee Sang-hyeok)",
+   "needs_context": false,
+   "term": "Faker"
+  },
+  {
+   "entity": "t:fpx",
+   "form": "fpx凤凰",
+   "gloss": "FunPlus Phoenix；称呼：中性",
+   "needs_context": false,
+   "term": "FPX"
+  },
+  {
+   "entity": "t:gen",
+   "form": "gen.g",
+   "gloss": "韩国职业战队Gen.G及其前身Samsung Galaxy；称呼：中性",
+   "needs_context": false,
+   "term": "Gen.G"
+  },
+  {
+   "entity": "p:ghost",
+   "form": "ghost",
+   "gloss": "Ghost",
+   "needs_context": false,
+   "term": "Ghost"
+  },
+  {
+   "entity": "p:homme",
+   "form": "homme",
+   "gloss": "Homme（TES 2025；HLE 2026。）",
+   "needs_context": false,
+   "term": "Homme"
+  },
+  {
+   "entity": "p:hongq",
+   "form": "hongq",
+   "gloss": "HongQ",
+   "needs_context": false,
+   "term": "HongQ"
+  },
+  {
+   "entity": "p:jiaqi",
+   "form": "jiaqi",
+   "gloss": "JiaQi (Zi Jiaqi)",
+   "needs_context": false,
+   "term": "JiaQi"
+  },
+  {
+   "entity": "p:jiwoo",
+   "form": "jiwoo",
+   "gloss": "Jiwoo",
+   "needs_context": false,
+   "term": "Jiwoo"
+  },
+  {
+   "entity": "p:juhan",
+   "form": "juhan",
+   "gloss": "Juhan (Lee Ju-han)",
+   "needs_context": false,
+   "term": "Juhan"
+  },
+  {
+   "entity": "p:karis",
+   "form": "karis",
+   "gloss": "Karis",
+   "needs_context": false,
+   "term": "Karis"
+  },
+  {
+   "entity": "p:karsa",
+   "form": "karsa",
+   "gloss": "Karsa (洪浩轩)",
+   "needs_context": false,
+   "term": "Karsa"
+  },
+  {
+   "entity": "p:keria",
+   "form": "keria",
+   "gloss": "Keria (Ryu Min-seok)",
+   "needs_context": false,
+   "term": "Keria"
+  },
+  {
+   "entity": "p:kkoma",
+   "form": "kkoma",
+   "gloss": "kkOma（T1 2025、2026。）",
+   "needs_context": false,
+   "term": "kkOma"
+  },
+  {
+   "entity": "t:kt",
+   "form": "kt过山车",
+   "gloss": "KT Rolster 比赛表现大起大落的说法；称呼：梗称；调侃或感慨 KT 高低起伏，队粉也会自用。",
+   "needs_context": false,
+   "term": "KT过山车"
+  },
+  {
+   "entity": null,
+   "form": "lck粉丝",
+   "gloss": "LCK 观众或支持者；称呼：中性；自称时可能表明赛区偏好。",
+   "needs_context": false,
+   "term": "LCK粉"
+  },
+  {
+   "entity": "p:leave",
+   "form": "leave",
+   "gloss": "Leave (Hu Hongchao)",
+   "needs_context": false,
+   "term": "Leave"
+  },
+  {
+   "entity": "p:letme",
+   "form": "letme",
+   "gloss": "Letme",
+   "needs_context": false,
+   "term": "Letme"
+  },
+  {
+   "entity": "p:leyan",
+   "form": "leyan",
+   "gloss": "Leyan (Lu Jue)",
+   "needs_context": false,
+   "term": "Leyan"
+  },
+  {
+   "entity": "p:light",
+   "form": "light",
+   "gloss": "Light",
+   "needs_context": false,
+   "term": "Light"
+  },
+  {
+   "entity": "p:lvmao",
+   "form": "lvmao",
+   "gloss": "LvMao（LNG 2026。）",
+   "needs_context": false,
+   "term": "LvMao"
+  },
+  {
+   "entity": "p:marin",
+   "form": "marin",
+   "gloss": "MaRin (Jang Gyeong-hwan)",
+   "needs_context": false,
+   "term": "MaRin"
+  },
+  {
+   "entity": "p:meiko",
+   "form": "meiko",
+   "gloss": "Meiko (田野)",
+   "needs_context": false,
+   "term": "Meiko"
+  },
+  {
+   "entity": "t:omg",
+   "form": "omg天团",
+   "gloss": "Oh My God（OMG）；称呼：中性；强调对早期 OMG 的记忆，亦可用作队伍旧称。",
+   "needs_context": false,
+   "term": "黑暗势力"
+  },
+  {
+   "entity": "p:viper",
+   "form": "piper",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "piper"
+  },
+  {
+   "entity": "p:ppgod",
+   "form": "ppgod",
+   "gloss": "Ppgod (Guo Peng)",
+   "needs_context": false,
+   "term": "Ppgod"
+  },
+  {
+   "entity": "p:ruler",
+   "form": "ruler",
+   "gloss": "Ruler (Park Jae-hyuk)",
+   "needs_context": false,
+   "term": "Ruler"
+  },
+  {
+   "entity": "p:scout",
+   "form": "scout",
+   "gloss": "Scout (李汭燦)",
+   "needs_context": false,
+   "term": "Scout"
+  },
+  {
+   "entity": "p:sheer",
+   "form": "sheer",
+   "gloss": "Sheer (Xu Wenjie)",
+   "needs_context": false,
+   "term": "Sheer"
+  },
+  {
+   "entity": "p:smash",
+   "form": "smash",
+   "gloss": "Smash",
+   "needs_context": false,
+   "term": "Smash"
+  },
+  {
+   "entity": "t:snake",
+   "form": "snake",
+   "gloss": "Snake Esports（Snake），LNG 的前身（LPL 2015–2019 年春，2019 年 5 月更名 LNG）",
+   "needs_context": false,
+   "term": "SNAKE"
+  },
+  {
+   "entity": "p:steak",
+   "form": "steak",
+   "gloss": "Steak（RW 2018；FPX 2020 年底任命。）",
+   "needs_context": false,
+   "term": "Steak"
+  },
+  {
+   "entity": "p:teddy",
+   "form": "teddy",
+   "gloss": "Teddy",
+   "needs_context": false,
+   "term": "Teddy"
+  },
+  {
+   "entity": "t:tes",
+   "form": "tes陀螺",
+   "gloss": "TES being pressured or dominated in a match, likened to a spinning top being whipped；称呼：侮辱",
+   "needs_context": false,
+   "term": "滔搏陀螺"
+  },
+  {
+   "entity": "p:viper",
+   "form": "viper",
+   "gloss": "Viper (Park Do-hyeon)",
+   "needs_context": false,
+   "term": "Viper"
+  },
+  {
+   "entity": "p:wei",
+   "form": "wei指导",
+   "gloss": "Wei (Yan Yangwei)；称呼：中性",
+   "needs_context": false,
+   "term": "Wei指导"
+  },
+  {
+   "entity": "p:yagao",
+   "form": "yagao",
+   "gloss": "Yagao",
+   "needs_context": false,
+   "term": "Yagao"
+  },
+  {
+   "entity": "p:zuian",
+   "form": "zuian",
+   "gloss": "ZUIAN",
+   "needs_context": false,
+   "term": "ZUIAN"
+  },
+  {
+   "entity": "p:zuian",
+   "form": "zui神王",
+   "gloss": "ZUIAN；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "最安"
+  },
+  {
+   "entity": "p:beishang",
+   "form": "一万次悲伤",
+   "gloss": "beishang；称呼：中性",
+   "needs_context": false,
+   "term": "悲伤"
+  },
+  {
+   "entity": "p:faker",
+   "form": "不死大魔王",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "大魔王"
+  },
+  {
+   "entity": "p:ale",
+   "form": "五十块上单",
+   "gloss": "Ale；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "50块上单"
+  },
+  {
+   "entity": "p:xiye",
+   "form": "五杀专业户",
+   "gloss": "Xiye；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "五杀专业户"
+  },
+  {
+   "entity": null,
+   "form": "你什么冠军",
+   "gloss": "用冠军成就压过对手的论点，源自嘲讽 Uzi 缺少 S 赛冠军的改图梗；常用荣誉回怼或复读旧梗；需要看句子点名的是谁。",
+   "needs_context": false,
+   "term": "你什么冠军"
+  },
+  {
+   "entity": null,
+   "form": "俯冲涅槃组",
+   "gloss": "A team rapidly losing places or sliding toward the bottom of a standings/group",
+   "needs_context": false,
+   "term": "俯冲"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "养猪厂厂长",
+   "gloss": "Clearlove (明凯)；称呼：梗称",
+   "needs_context": false,
+   "term": "厂长"
+  },
+  {
+   "entity": "p:gala",
+   "form": "冒泡赛之王",
+   "gloss": "GALA (陈伟)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "冒泡赛之神"
+  },
+  {
+   "entity": "p:gala",
+   "form": "冒泡赛之神",
+   "gloss": "GALA (陈伟)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "冒泡赛之神"
+  },
+  {
+   "entity": "t:ns",
+   "form": "农心红力军",
+   "gloss": "Nongshim RedForce（NS）；称呼：中性",
+   "needs_context": false,
+   "term": "农心"
+  },
+  {
+   "entity": "p:kingen",
+   "form": "剑魔绝活哥",
+   "gloss": "Kingen (Hwang Seong-hoon)；称呼：梗称；可称赞剑魔表现，也有人借此嘲讽英雄池",
+   "needs_context": false,
+   "term": "剑魔绝活哥"
+  },
+  {
+   "entity": null,
+   "form": "半场开香槟",
+   "gloss": "胜负未定时便庆祝或放话，尤其随后被翻盘；批评盲目乐观或嘲对手高兴太早。",
+   "needs_context": false,
+   "term": "半场开香槟"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "及时雨宋江",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：侮辱；嘲讽容易被抓、给对手送优势",
+   "needs_context": false,
+   "term": "宋江"
+  },
+  {
+   "entity": "t:al",
+   "form": "史莱克学院",
+   "gloss": "Anyone's Legend（AL）；称呼：梗称；借《斗罗大陆》梗调侃或夸 AL 的阵容。",
+   "needs_context": false,
+   "term": "史莱克学院"
+  },
+  {
+   "entity": "p:shanks",
+   "form": "四皇香克斯",
+   "gloss": "Shanks；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "四皇香克斯"
+  },
+  {
+   "entity": null,
+   "form": "外战看滔博",
+   "gloss": "引用《突然的陀螺》开头，调侃 TES 外战；在 TES 外战失利或播放二创的上下文里多为反讽。",
+   "needs_context": false,
+   "term": "听见你说"
+  },
+  {
+   "entity": null,
+   "form": "外战看滔搏",
+   "gloss": "引用《突然的陀螺》开头，调侃 TES 外战；在 TES 外战失利或播放二创的上下文里多为反讽。",
+   "needs_context": false,
+   "term": "听见你说"
+  },
+  {
+   "entity": null,
+   "form": "大国补时代",
+   "gloss": "S16 瑞士轮首日 LPL 四队全败及其衍生嘲讽；称呼：梗称；将失利比为给对手送分，多为赛区调侃或自嘲。",
+   "needs_context": false,
+   "term": "国补之夜"
+  },
+  {
+   "entity": "p:jiwoo",
+   "form": "宝可梦大师",
+   "gloss": "Jiwoo；称呼：中性",
+   "needs_context": false,
+   "term": "宝可梦大师"
+  },
+  {
+   "entity": "p:elk",
+   "form": "小人国国王",
+   "gloss": "Elk (Zhao Jiahao)；称呼：梗称；起初是黑称，后来成梗，Elk 本人也自嘲",
+   "needs_context": false,
+   "term": "小人国国王"
+  },
+  {
+   "entity": "p:elk",
+   "form": "小人國國王",
+   "gloss": "Elk (Zhao Jiahao)；称呼：梗称；起初是黑称，后来成梗，Elk 本人也自嘲",
+   "needs_context": false,
+   "term": "小人国国王"
+  },
+  {
+   "entity": "p:bdd",
+   "form": "峡谷表演者",
+   "gloss": "Bdd (Gwak Bo-seong)；称呼：中性；称赞其阿兹尔操作",
+   "needs_context": false,
+   "term": "峡谷表演者"
+  },
+  {
+   "entity": "p:viper",
+   "form": "巧克力ad",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常用来调侃或批评 Viper，转述和自嘲要另判。",
+   "needs_context": false,
+   "term": "巧克力"
+  },
+  {
+   "entity": "p:hope",
+   "form": "希望皇霍普",
+   "gloss": "Hope；称呼：侮辱",
+   "needs_context": false,
+   "term": "希望皇"
+  },
+  {
+   "entity": null,
+   "form": "幸福者退让",
+   "gloss": "A joking expression for backing down or disengaging from an argument to preserve one's peace",
+   "needs_context": false,
+   "term": "幸福者退让"
+  },
+  {
+   "entity": "t:blg",
+   "form": "惊天五条区",
+   "gloss": "Bilibili Gaming（BLG）；称呼：侮辱；集中嘲讽 BLG 全队的表现。",
+   "needs_context": false,
+   "term": "惊天五条区"
+  },
+  {
+   "entity": "p:wei",
+   "form": "惊天大涅槃",
+   "gloss": "Wei (闫扬威)；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "惊天大涅槃"
+  },
+  {
+   "entity": null,
+   "form": "提前开香槟",
+   "gloss": "胜负未定时便庆祝或放话，尤其随后被翻盘；批评盲目乐观或嘲对手高兴太早。",
+   "needs_context": false,
+   "term": "半场开香槟"
+  },
+  {
+   "entity": "p:crisp",
+   "form": "撕破伤口丶",
+   "gloss": "Crisp；称呼：中性",
+   "needs_context": false,
+   "term": "撕破伤口"
+  },
+  {
+   "entity": "p:bin",
+   "form": "旅洞bin",
+   "gloss": "Bin (Chen Zebin)；称呼：侮辱",
+   "needs_context": false,
+   "term": "旅洞Bin"
+  },
+  {
+   "entity": "t:ig",
+   "form": "暴疯神人队",
+   "gloss": "Invictus Gaming（iG）；称呼：侮辱；玩梗取笑 iG。",
+   "needs_context": false,
+   "term": "暴疯神人队"
+  },
+  {
+   "entity": "p:deft",
+   "form": "朝鲜飞行员",
+   "gloss": "Deft；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "飞行员"
+  },
+  {
+   "entity": null,
+   "form": "本质4-0",
+   "gloss": "戏称实际以 3–1 等比分结束的 BO5 内容远比比分更一边倒；贬低败方竞争力或夸胜方打得碾压。",
+   "needs_context": false,
+   "term": "本质4-0"
+  },
+  {
+   "entity": null,
+   "form": "本质4比0",
+   "gloss": "戏称实际以 3–1 等比分结束的 BO5 内容远比比分更一边倒；贬低败方竞争力或夸胜方打得碾压。",
+   "needs_context": false,
+   "term": "本质4-0"
+  },
+  {
+   "entity": "t:wbg",
+   "form": "极地蠕动者",
+   "gloss": "Weibo Gaming（WBG）；称呼：侮辱；玩梗取笑 WBG。",
+   "needs_context": false,
+   "term": "极地蠕动者"
+  },
+  {
+   "entity": null,
+   "form": "氧望三头犬",
+   "gloss": "氧望体育，选手经纪公司；「氧望狗」「氧望三头犬」「氧望水军」骂被认为替氧望放消息、带节奏的爆料号和营销号，不是骂某个选手或战队",
+   "needs_context": false,
+   "term": "氧望"
+  },
+  {
+   "entity": "p:wei",
+   "form": "涅槃组打野",
+   "gloss": "Wei (闫扬威)；称呼：梗称；原先多用于批评 Wei。iG 2026 的用例中也可能为自嘲、庆祝或替他辩护。",
+   "needs_context": false,
+   "term": "涅槃打野"
+  },
+  {
+   "entity": null,
+   "form": "点赞团出动",
+   "gloss": "被怀疑有组织地给某方的回复集中点赞的一群人；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "点赞团"
+  },
+  {
+   "entity": "p:deft",
+   "form": "电竞小羊驼",
+   "gloss": "Deft；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "羊驼"
+  },
+  {
+   "entity": "p:bin",
+   "form": "电竞李鸿章",
+   "gloss": "Bin；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "电竞李鸿章"
+  },
+  {
+   "entity": "p:elk",
+   "form": "电竞薛之谦",
+   "gloss": "Elk (Zhao Jiahao)；称呼：中性",
+   "needs_context": false,
+   "term": "电竞薛之谦"
+  },
+  {
+   "entity": "p:bin",
+   "form": "电竞钢背兽",
+   "gloss": "Bin；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "钢背兽"
+  },
+  {
+   "entity": "t:rng",
+   "form": "皇族rng",
+   "gloss": "Royal Never Give Up (RNG), originally Royal Club；称呼：中性",
+   "needs_context": false,
+   "term": "皇族"
+  },
+  {
+   "entity": "t:ig",
+   "form": "破窟神人班",
+   "gloss": "Invictus Gaming（iG）；称呼：侮辱；调侃 iG，常在队伍梗图中出现。",
+   "needs_context": false,
+   "term": "破窟神人班"
+  },
+  {
+   "entity": null,
+   "form": "碧螺春粉丝",
+   "gloss": "BLG 粉丝；称呼：侮辱；常用于嘲讽 BLG 粉丝，也有中性、戏谑或自称用法。",
+   "needs_context": false,
+   "term": "碧螺春"
+  },
+  {
+   "entity": "t:jdg",
+   "form": "绝地魔盗团",
+   "gloss": "JD Gaming（JDG）；称呼：侮辱；用梗图的绰号调侃 JDG。",
+   "needs_context": false,
+   "term": "绝地魔盗团"
+  },
+  {
+   "entity": "p:mlxg",
+   "form": "绝食型打野",
+   "gloss": "Mlxg (Liu Shiyu)；称呼：中性；通常描述主动抓人、少吃野区发育的打法",
+   "needs_context": false,
+   "term": "绝食型打野"
+  },
+  {
+   "entity": null,
+   "form": "职业发帖员",
+   "gloss": "被怀疑受雇或有组织、专门为某一方带节奏或灌水的账号；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "发帖员"
+  },
+  {
+   "entity": "p:hope",
+   "form": "西安积分王",
+   "gloss": "Hope；称呼：梗称",
+   "needs_context": false,
+   "term": "积分王"
+  },
+  {
+   "entity": "p:hope",
+   "form": "西安积分魔",
+   "gloss": "Hope；称呼：梗称",
+   "needs_context": false,
+   "term": "积分王"
+  },
+  {
+   "entity": "p:breathe",
+   "form": "解散局的神",
+   "gloss": "Breathe；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "解散局的神"
+  },
+  {
+   "entity": null,
+   "form": "赛前开香槟",
+   "gloss": "胜负未定时便庆祝或放话，尤其随后被翻盘；批评盲目乐观或嘲对手高兴太早。",
+   "needs_context": false,
+   "term": "半场开香槟"
+  },
+  {
+   "entity": null,
+   "form": "通讯社大战",
+   "gloss": "T1／SKT 对 KT Rolster 的比赛",
+   "needs_context": false,
+   "term": "通讯社大战"
+  },
+  {
+   "entity": "p:hang",
+   "form": "锤石绝活哥",
+   "gloss": "Hang；称呼：中性",
+   "needs_context": false,
+   "term": "锤石绝活哥"
+  },
+  {
+   "entity": "t:tes",
+   "form": "闪电陀螺王",
+   "gloss": "Top Esports（TES）；称呼：侮辱；嘲笑 TES 外战受挫。",
+   "needs_context": false,
+   "term": "陀螺"
+  },
+  {
+   "entity": "t:tes",
+   "form": "陀螺大满败",
+   "gloss": "Top Esports（TES）；称呼：侮辱；嘲笑 TES 外战受挫。",
+   "needs_context": false,
+   "term": "陀螺"
+  },
+  {
+   "entity": "t:al",
+   "form": "雷霆打满冠",
+   "gloss": "Anyone's Legend（AL）；称呼：侮辱；调侃 AL 爱打满或临场表现，输比赛时可反讽。",
+   "needs_context": false,
+   "term": "雷霆打满冠"
+  },
+  {
+   "entity": "p:kiin",
+   "form": "非洲台院长",
+   "gloss": "Kiin；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "非洲台院长"
+  },
+  {
+   "entity": null,
+   "form": "韩国人的狗",
+   "gloss": "被指偏袒韩国队或 LCK 的观众；称呼：侮辱；通常用来攻击被指为亲 LCK 的对方。",
+   "needs_context": false,
+   "term": "krd"
+  },
+  {
+   "entity": "t:bro",
+   "form": "韩进布里昂",
+   "gloss": "BRION（BRO）；称呼：中性",
+   "needs_context": false,
+   "term": "布里昂"
+  },
+  {
+   "entity": "p:h4cker",
+   "form": "骇客奥特曼",
+   "gloss": "H4cker；称呼：侮辱",
+   "needs_context": false,
+   "term": "骇客奥特曼"
+  },
+  {
+   "entity": null,
+   "form": "20:1",
+   "gloss": "指 AL 在 2026 LPL 总决赛第二局对 BLG 的悬殊击杀比；常用于复读 AL 打崩 BLG 的一局，或回敬之前对 AL 被零封的调侃。",
+   "needs_context": false,
+   "term": "20比1"
+  },
+  {
+   "entity": null,
+   "form": "20比1",
+   "gloss": "指 AL 在 2026 LPL 总决赛第二局对 BLG 的悬殊击杀比；常用于复读 AL 打崩 BLG 的一局，或回敬之前对 AL 被零封的调侃。",
+   "needs_context": false,
+   "term": "20比1"
+  },
+  {
+   "entity": "p:369",
+   "form": "369哥",
+   "gloss": "369 (Bai Jiahao)；称呼：梗称",
+   "needs_context": false,
+   "term": "69"
+  },
+  {
+   "entity": "p:bin",
+   "form": "48上单",
+   "gloss": "Bin；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "48bin"
+  },
+  {
+   "entity": null,
+   "form": "ac15",
+   "gloss": "NGA smiley named 哭笑；Often signals awkward amusement or ironic laughter; the code itself does not determine target",
+   "needs_context": false,
+   "term": "[s:ac:哭笑]"
+  },
+  {
+   "entity": "p:bin",
+   "form": "bin哥",
+   "gloss": "Bin (Chen Zebin)；称呼：中性；常作粉丝称呼或尊称，也可反讽",
+   "needs_context": false,
+   "term": "Bin哥"
+  },
+  {
+   "entity": "p:bin",
+   "form": "bin妹",
+   "gloss": "Bin (Chen Zebin)；称呼：梗称；在性转二创中使用，常为戏称",
+   "needs_context": false,
+   "term": "大小姐"
+  },
+  {
+   "entity": "p:gala",
+   "form": "buga",
+   "gloss": "GALA (陈伟)；称呼：侮辱",
+   "needs_context": false,
+   "term": "BuGA"
+  },
+  {
+   "entity": "p:cool",
+   "form": "cool",
+   "gloss": "Cool (Yu Jiajun)",
+   "needs_context": false,
+   "term": "Cool"
+  },
+  {
+   "entity": "p:cube",
+   "form": "cube",
+   "gloss": "Cube",
+   "needs_context": false,
+   "term": "Cube"
+  },
+  {
+   "entity": "p:cuzz",
+   "form": "cuzz",
+   "gloss": "Cuzz (Moon Woo-chan)",
+   "needs_context": false,
+   "term": "Cuzz"
+  },
+  {
+   "entity": "p:deft",
+   "form": "deft",
+   "gloss": "Deft",
+   "needs_context": false,
+   "term": "Deft"
+  },
+  {
+   "entity": "p:dudu",
+   "form": "dudu",
+   "gloss": "DuDu",
+   "needs_context": false,
+   "term": "DuDu"
+  },
+  {
+   "entity": "p:erha",
+   "form": "erha",
+   "gloss": "Erha",
+   "needs_context": false,
+   "term": "Erha"
+  },
+  {
+   "entity": "p:fofo",
+   "form": "fofo",
+   "gloss": "FoFo (Chu Chun-lan)",
+   "needs_context": false,
+   "term": "FoFo"
+  },
+  {
+   "entity": "p:gala",
+   "form": "gala",
+   "gloss": "GALA (Chen Wei)",
+   "needs_context": false,
+   "term": "GALA"
+  },
+  {
+   "entity": "p:hang",
+   "form": "hang",
+   "gloss": "Hang",
+   "needs_context": false,
+   "term": "Hang"
+  },
+  {
+   "entity": "p:hena",
+   "form": "hena",
+   "gloss": "Hena (Park Jeung-hwan)",
+   "needs_context": false,
+   "term": "Hena"
+  },
+  {
+   "entity": "p:heru",
+   "form": "heru",
+   "gloss": "Heru (Kim Min-seong) / PYL (Chen Bo)",
+   "needs_context": false,
+   "term": "Heru"
+  },
+  {
+   "entity": "p:hope",
+   "form": "hope",
+   "gloss": "Hope",
+   "needs_context": false,
+   "term": "Hope"
+  },
+  {
+   "entity": "p:hoya",
+   "form": "hoya",
+   "gloss": "HOYA (Yun Yong-ho)",
+   "needs_context": false,
+   "term": "HOYA"
+  },
+  {
+   "entity": "p:iboy",
+   "form": "iboy",
+   "gloss": "iBoy",
+   "needs_context": false,
+   "term": "iBoy"
+  },
+  {
+   "entity": "p:icon",
+   "form": "icon",
+   "gloss": "Icon (Xie Tianyu)",
+   "needs_context": false,
+   "term": "Icon"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "inb哥",
+   "gloss": "Doinb (Kim Tae-sang)；称呼：梗称",
+   "needs_context": false,
+   "term": "大B"
+  },
+  {
+   "entity": "p:kiin",
+   "form": "kiin",
+   "gloss": "Kiin (Kim Gi-in)",
+   "needs_context": false,
+   "term": "Kiin"
+  },
+  {
+   "entity": null,
+   "form": "lck粉",
+   "gloss": "LCK 观众或支持者；称呼：中性；自称时可能表明赛区偏好。",
+   "needs_context": false,
+   "term": "LCK粉"
+  },
+  {
+   "entity": null,
+   "form": "lpl粉",
+   "gloss": "LPL 赛区支持者；称呼：中性；自称常表示国际赛愿意支持 LPL 队伍。",
+   "needs_context": false,
+   "term": "LPL赛区粉"
+  },
+  {
+   "entity": "p:ming",
+   "form": "ming",
+   "gloss": "Ming (史森明)",
+   "needs_context": false,
+   "term": "Ming"
+  },
+  {
+   "entity": "p:mlxg",
+   "form": "mlxg",
+   "gloss": "Mlxg",
+   "needs_context": false,
+   "term": "Mlxg"
+  },
+  {
+   "entity": "p:ning",
+   "form": "ning",
+   "gloss": "Ning",
+   "needs_context": false,
+   "term": "Ning"
+  },
+  {
+   "entity": "p:oner",
+   "form": "oner",
+   "gloss": "Oner (Mun Hyeon-jun)",
+   "needs_context": false,
+   "term": "Oner"
+  },
+  {
+   "entity": "p:peyz",
+   "form": "peyz",
+   "gloss": "Peyz (Kim Su-hwan)",
+   "needs_context": false,
+   "term": "Peyz"
+  },
+  {
+   "entity": "p:rich",
+   "form": "rich",
+   "gloss": "Rich",
+   "needs_context": false,
+   "term": "Rich"
+  },
+  {
+   "entity": "p:sask",
+   "form": "sask",
+   "gloss": "Sask (Zhou Yixiang)（前 WE 教练）",
+   "needs_context": false,
+   "term": "Sask"
+  },
+  {
+   "entity": null,
+   "form": "sgjj",
+   "gloss": "JackeyLove 粉丝；称呼：侮辱；多用来嘲讽 JackeyLove 的拥护者或批评饭圈行为。",
+   "needs_context": false,
+   "term": "sgjj"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "shy哥",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：中性；常作尊称，也可反讽",
+   "needs_context": false,
+   "term": "Shy哥"
+  },
+  {
+   "entity": null,
+   "form": "shy黑",
+   "gloss": "TheShy 的黑粉或经常攻击他的人；称呼：侮辱；常用来指责对方把讨论导向攻击 TheShy。",
+   "needs_context": false,
+   "term": "shy黑"
+  },
+  {
+   "entity": "p:smlz",
+   "form": "smlz",
+   "gloss": "Smlz",
+   "needs_context": false,
+   "term": "Smlz"
+  },
+  {
+   "entity": "p:tabe",
+   "form": "tabe",
+   "gloss": "Tabe / BigWei（Tabe：AL 2025；JDG 2026。BigWei：BLG 2025；AL 2026。）",
+   "needs_context": false,
+   "term": "Tabe"
+  },
+  {
+   "entity": "p:tian",
+   "form": "tian",
+   "gloss": "Tian (高天亮)",
+   "needs_context": false,
+   "term": "Tian"
+  },
+  {
+   "entity": "t:up",
+   "form": "up翰宇",
+   "gloss": "Ultra Prime（UP）；称呼：中性",
+   "needs_context": false,
+   "term": "UP翰宇"
+  },
+  {
+   "entity": "p:wako",
+   "form": "wako",
+   "gloss": "Wako",
+   "needs_context": false,
+   "term": "Wako"
+  },
+  {
+   "entity": "p:wink",
+   "form": "wink",
+   "gloss": "Wink",
+   "needs_context": false,
+   "term": "Wink"
+  },
+  {
+   "entity": "p:xiye",
+   "form": "xiye",
+   "gloss": "Xiye",
+   "needs_context": false,
+   "term": "Xiye"
+  },
+  {
+   "entity": "p:xun",
+   "form": "xun导",
+   "gloss": "Xun (Peng Lixun)；称呼：侮辱；常调侃打野决策或表现",
+   "needs_context": false,
+   "term": "Xun导"
+  },
+  {
+   "entity": "p:zeka",
+   "form": "zeka",
+   "gloss": "Zeka (Kim Geon-woo)",
+   "needs_context": false,
+   "term": "Zeka"
+  },
+  {
+   "entity": "p:zeus",
+   "form": "zeus",
+   "gloss": "Zeus (Choi Woo-je)",
+   "needs_context": false,
+   "term": "Zeus"
+  },
+  {
+   "entity": "p:zhuo",
+   "form": "zhuo",
+   "gloss": "Zhuo",
+   "needs_context": false,
+   "term": "Zhuo"
+  },
+  {
+   "entity": "p:zika",
+   "form": "zika",
+   "gloss": "Zika",
+   "needs_context": false,
+   "term": "Zika"
+  },
+  {
+   "entity": "p:zoom",
+   "form": "zoom",
+   "gloss": "Zoom (Zhang Xingran)",
+   "needs_context": false,
+   "term": "Zoom"
+  },
+  {
+   "entity": null,
+   "form": "一场不胜",
+   "gloss": "嘲讽 AL 作为 LPL 一号种子在 S16 瑞士轮大场与小局全败出局；拿零胜和种子排名的落差揶揄 AL。",
+   "needs_context": false,
+   "term": "一把不胜"
+  },
+  {
+   "entity": null,
+   "form": "一把不胜",
+   "gloss": "嘲讽 AL 作为 LPL 一号种子在 S16 瑞士轮大场与小局全败出局；拿零胜和种子排名的落差揶揄 AL。",
+   "needs_context": false,
+   "term": "一把不胜"
+  },
+  {
+   "entity": null,
+   "form": "三圣一帝",
+   "gloss": "Rookie + Doinb + Scout + Xiaohu；可认可几人的资历，也可反讽",
+   "needs_context": false,
+   "term": "三圣一帝"
+  },
+  {
+   "entity": "t:edg",
+   "form": "中国电竞",
+   "gloss": "EDward Gaming（EDG）；称呼：梗称",
+   "needs_context": false,
+   "term": "国电"
+  },
+  {
+   "entity": "p:ruler",
+   "form": "中華有尺",
+   "gloss": "Ruler (朴载赫)；称呼：梗称；常为赞扬 Ruler 的表达",
+   "needs_context": false,
+   "term": "中華有尺"
+  },
+  {
+   "entity": null,
+   "form": "乐观家族",
+   "gloss": "LGD 粉丝及围绕 LGD 形成的乐观应援文化；称呼：梗称；常见于自嘲或延续应援，也可被他人拿来调侃。",
+   "needs_context": false,
+   "term": "乐观家族"
+  },
+  {
+   "entity": null,
+   "form": "五十九亿",
+   "gloss": "OMG 粉丝；称呼：梗称；可自称或戏称 OMG 粉丝。",
+   "needs_context": false,
+   "term": "59e"
+  },
+  {
+   "entity": "p:gala",
+   "form": "五杀大王",
+   "gloss": "GALA (陈伟)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "五杀大王"
+  },
+  {
+   "entity": "p:letme",
+   "form": "众生平等",
+   "gloss": "Letme；称呼：梗称",
+   "needs_context": false,
+   "term": "众生平等"
+  },
+  {
+   "entity": "t:rw",
+   "form": "侠盗勇士",
+   "gloss": "Rogue Warriors（RW），AL 的前身；称呼：中性",
+   "needs_context": false,
+   "term": "侠盗勇士"
+  },
+  {
+   "entity": null,
+   "form": "内战幻神",
+   "gloss": "批评在本赛区很强，对外赛却不及预期的队伍；往往借外战减损国内成绩，可由本队粉丝抱怨。",
+   "needs_context": false,
+   "term": "内战幻神"
+  },
+  {
+   "entity": null,
+   "form": "冲塔小号",
+   "gloss": "被怀疑用新注册或不常用账号专门引战的账号；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "冲塔小号"
+  },
+  {
+   "entity": null,
+   "form": "北美捞比",
+   "gloss": "用来贬低北美 LoL 战队或赛区整体竞争力的称呼；称呼：侮辱；通常嘲讽北美在国际赛事表现欠佳。",
+   "needs_context": false,
+   "term": "北美捞比"
+  },
+  {
+   "entity": "t:we",
+   "form": "卖票小子",
+   "gloss": "WE, later generalized to teams that lose after holding a qualification opportunity；称呼：侮辱",
+   "needs_context": false,
+   "term": "卖票小子"
+  },
+  {
+   "entity": "p:369",
+   "form": "压力小子",
+   "gloss": "369 (白家浩)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "压力小子"
+  },
+  {
+   "entity": "p:smlz",
+   "form": "司马老贼",
+   "gloss": "Smlz；称呼：梗称",
+   "needs_context": false,
+   "term": "司马老贼"
+  },
+  {
+   "entity": null,
+   "form": "吃瓜群众",
+   "gloss": "A spectator who enjoys the argument or drama without a strong declared allegiance",
+   "needs_context": false,
+   "term": "乐子人"
+  },
+  {
+   "entity": null,
+   "form": "听见你说",
+   "gloss": "引用《突然的陀螺》开头，调侃 TES 外战；在 TES 外战失利或播放二创的上下文里多为反讽。",
+   "needs_context": false,
+   "term": "听见你说"
+  },
+  {
+   "entity": "p:viper",
+   "form": "吸氧ad",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "吸氧AD"
+  },
+  {
+   "entity": null,
+   "form": "啊对对对",
+   "gloss": "Sarcastic agreement；Usually signals disbelief or dismissive irony rather than sincere agreement",
+   "needs_context": false,
+   "term": "啊对对对"
+  },
+  {
+   "entity": "p:tabe",
+   "form": "国一教练",
+   "gloss": "Tabe / BigWei；称呼：梗称；可称赞执教成绩，也可用比较或反话挖苦另一位教练。",
+   "needs_context": false,
+   "term": "国一教"
+  },
+  {
+   "entity": null,
+   "form": "国补之夜",
+   "gloss": "S16 瑞士轮首日 LPL 四队全败及其衍生嘲讽；称呼：梗称；将失利比为给对手送分，多为赛区调侃或自嘲。",
+   "needs_context": false,
+   "term": "国补之夜"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "圣杯上单",
+   "gloss": "Flandre (李炫君)；称呼：中性",
+   "needs_context": false,
+   "term": "圣杯上单"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "夏之虎弟",
+   "gloss": "Xiaohu (李元浩)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "夏之虎弟"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "大b老师",
+   "gloss": "Doinb；称呼：梗称",
+   "needs_context": false,
+   "term": "大B老师"
+  },
+  {
+   "entity": "p:oner",
+   "form": "大o老师",
+   "gloss": "Oner (Mun Hyeon-jun)；称呼：中性",
+   "needs_context": false,
+   "term": "大O"
+  },
+  {
+   "entity": "t:v5",
+   "form": "大v天龙",
+   "gloss": "Victory Five (V5)，今 Ninjas in Pyjamas (NIP) LPL 分部前身；称呼：中性；回顾 V5 崛起，或期待 NIP 重现旧成绩。",
+   "needs_context": false,
+   "term": "大V天龙"
+  },
+  {
+   "entity": "t:v5",
+   "form": "大威天龙",
+   "gloss": "Victory Five（V5），LPL 的 NIP 分部前身；称呼：中性；常用于怀旧或引用当年成绩。",
+   "needs_context": false,
+   "term": "大威天龙"
+  },
+  {
+   "entity": "p:angel",
+   "form": "大安老师",
+   "gloss": "Angel；称呼：梗称",
+   "needs_context": false,
+   "term": "大安老师"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "大超老师",
+   "gloss": "Chovy (Jeong Ji-hoon)；称呼：中性",
+   "needs_context": false,
+   "term": "大超"
+  },
+  {
+   "entity": "p:faker",
+   "form": "大飞老师",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：梗称；可带嘲讽，也有中性代称和反讽。结合上下文。",
+   "needs_context": false,
+   "term": "大飞老师"
+  },
+  {
+   "entity": "p:gumayusi",
+   "form": "姑妈有希",
+   "gloss": "Gumayusi (Lee Min-hyeong)；称呼：中性",
+   "needs_context": false,
+   "term": "姑妈"
+  },
+  {
+   "entity": "p:gumayusi",
+   "form": "姑妈游戏",
+   "gloss": "Gumayusi (Lee Min-hyeong)；称呼：中性",
+   "needs_context": false,
+   "term": "姑妈"
+  },
+  {
+   "entity": null,
+   "form": "定制冠军",
+   "gloss": "指控版本、规则或赛程照顾了冠军得主；通常试图削弱对方冠军含金量，也可能是引用他人的黑话来反驳。",
+   "needs_context": false,
+   "term": "定制冠军"
+  },
+  {
+   "entity": "p:wei",
+   "form": "小wei",
+   "gloss": "Wei (Yan Yangwei)；称呼：中性",
+   "needs_context": false,
+   "term": "小Wei"
+  },
+  {
+   "entity": "p:shaoye",
+   "form": "少爷ad",
+   "gloss": "Shaoye；称呼：中性",
+   "needs_context": false,
+   "term": "少爷AD"
+  },
+  {
+   "entity": null,
+   "form": "岁月史书",
+   "gloss": "Rewriting or selectively retelling past events to favor one's side",
+   "needs_context": false,
+   "term": "岁月史书"
+  },
+  {
+   "entity": null,
+   "form": "底座赛区",
+   "gloss": "LPL 的外战贬称；称呼：侮辱；嘲讽 LPL 国际赛成绩，也可以自嘲或引用旧论调。",
+   "needs_context": false,
+   "term": "底座赛区"
+  },
+  {
+   "entity": null,
+   "form": "彳亍口巴",
+   "gloss": "A deliberately altered form of 行吧, roughly conceding or accepting with a joking/ironic tone",
+   "needs_context": false,
+   "term": "彳亍"
+  },
+  {
+   "entity": null,
+   "form": "忍界大战",
+   "gloss": "iG 对 TES 的对阵及相关粉丝争论，用《火影忍者》角色作二创；指明在看两队比赛或粉丝互怼，常带看热闹的语气。",
+   "needs_context": false,
+   "term": "忍界大战"
+  },
+  {
+   "entity": "p:knight",
+   "form": "成功人士",
+   "gloss": "Knight (卓定)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "成功人士"
+  },
+  {
+   "entity": null,
+   "form": "捧一踩一",
+   "gloss": "通过贬低一方来抬高另一方；指责他人拉踩通常表达对比较方式不满。注意是谁被踩、谁被抬。",
+   "needs_context": false,
+   "term": "拉踩"
+  },
+  {
+   "entity": "p:crisp",
+   "form": "撕破伤口",
+   "gloss": "Crisp；称呼：中性",
+   "needs_context": false,
+   "term": "撕破伤口"
+  },
+  {
+   "entity": "p:gala",
+   "form": "救救嘎啦",
+   "gloss": "GALA (陈伟)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "舅舅Gala"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "断手上单",
+   "gloss": "TheShy (姜承録)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "断手"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "春之虎帝",
+   "gloss": "Xiaohu (李元浩)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "春之虎帝"
+  },
+  {
+   "entity": "p:tangyuan",
+   "form": "末代太子",
+   "gloss": "Tangyuan；称呼：侮辱；用来揶揄 RNG 时期对他的期待",
+   "needs_context": false,
+   "term": "末代太子"
+  },
+  {
+   "entity": null,
+   "form": "杂交赛区",
+   "gloss": "被攻击使用外援的赛区，中文 LoL 骂战常指有韩援的 LPL；称呼：侮辱；通常贬低赛区或韩援贡献，常见于中韩立场争论。",
+   "needs_context": false,
+   "term": "杂交赛区"
+  },
+  {
+   "entity": null,
+   "form": "氧望体育",
+   "gloss": "氧望体育，选手经纪公司；「氧望狗」「氧望三头犬」「氧望水军」骂被认为替氧望放消息、带节奏的爆料号和营销号，不是骂某个选手或战队",
+   "needs_context": false,
+   "term": "氧望"
+  },
+  {
+   "entity": null,
+   "form": "水鬼姐姐",
+   "gloss": "JackeyLove / TES-associated fans, used as a pejorative fan label；称呼：侮辱",
+   "needs_context": false,
+   "term": "水鬼"
+  },
+  {
+   "entity": null,
+   "form": "没收国籍",
+   "gloss": "用是否支持本赛区、全华班或某队来质疑对方的国家认同；指责某些粉丝用爱国议题排挤不站同一边的人。",
+   "needs_context": false,
+   "term": "没收国籍"
+  },
+  {
+   "entity": null,
+   "form": "注销换号",
+   "gloss": "指控对方发言后注销账号、换新号继续发言；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "注销换号"
+  },
+  {
+   "entity": "p:huanfeng",
+   "form": "海边少年",
+   "gloss": "Huanfeng；称呼：中性",
+   "needs_context": false,
+   "term": "海边少年"
+  },
+  {
+   "entity": "p:huanfeng",
+   "form": "海鞭少年",
+   "gloss": "Huanfeng；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "海鞭少年"
+  },
+  {
+   "entity": "p:wei",
+   "form": "涅槃打野",
+   "gloss": "Wei (闫扬威)；称呼：梗称；原先多用于批评 Wei。iG 2026 的用例中也可能为自嘲、庆祝或替他辩护。",
+   "needs_context": false,
+   "term": "涅槃打野"
+  },
+  {
+   "entity": null,
+   "form": "涅槃翻山",
+   "gloss": "iG 从涅槃组打进 2026 全球总决赛的梗；常用来庆祝逆势晋级或回顾 iG 的起伏。",
+   "needs_context": false,
+   "term": "涅槃翻山"
+  },
+  {
+   "entity": "p:elk",
+   "form": "清者自清",
+   "gloss": "Elk (Zhao Jiahao)；称呼：侮辱；2025-10 BLG 商K事件里 Elk 自证微博的结尾，之后被刷来嘲讽他切割队友；本身是常用成语，要看上下文",
+   "needs_context": true,
+   "term": "清者自清"
+  },
+  {
+   "entity": "t:tes",
+   "form": "滔搏陀螺",
+   "gloss": "TES being pressured or dominated in a match, likened to a spinning top being whipped；称呼：侮辱",
+   "needs_context": false,
+   "term": "滔搏陀螺"
+  },
+  {
+   "entity": "p:wei",
+   "form": "火箭少年",
+   "gloss": "Wei (Yan Yangwei)；称呼：侮辱；嘲讽：2025-07-11 BLG 0:3 负 AL 出局时，已离队的 Wei 在姿态直播间送出千元礼物",
+   "needs_context": false,
+   "term": "火箭少年"
+  },
+  {
+   "entity": "p:369",
+   "form": "状态骰子",
+   "gloss": "369 (白家浩)；称呼：侮辱",
+   "needs_context": false,
+   "term": "骰子哥"
+  },
+  {
+   "entity": null,
+   "form": "猪狗大战",
+   "gloss": "EDG与RNG对决；怀旧赛事称呼，通常不单独表明站队",
+   "needs_context": false,
+   "term": "猪狗大战"
+  },
+  {
+   "entity": null,
+   "form": "猴子猴孙",
+   "gloss": "Doinb 粉丝；称呼：侮辱；用来讽刺 Doinb 的拥护者。",
+   "needs_context": false,
+   "term": "猴孙"
+  },
+  {
+   "entity": "p:faker",
+   "form": "瓜皮中单",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：梗称",
+   "needs_context": false,
+   "term": "瓜皮"
+  },
+  {
+   "entity": null,
+   "form": "电信大战",
+   "gloss": "SKT／T1 对 KT Rolster 的对决",
+   "needs_context": false,
+   "term": "电信大战"
+  },
+  {
+   "entity": null,
+   "form": "电商大战",
+   "gloss": "京东 JDG 对苏宁 SN 的比赛梗",
+   "needs_context": false,
+   "term": "电商大战"
+  },
+  {
+   "entity": null,
+   "form": "电竞春晚",
+   "gloss": "经典用法指 iG 对 RNG 的高关注度比赛；通常感叹关注度或期待看两边交锋。",
+   "needs_context": false,
+   "term": "电竞春晚"
+  },
+  {
+   "entity": "p:photic",
+   "form": "电竞萧炎",
+   "gloss": "Photic；称呼：中性",
+   "needs_context": false,
+   "term": "电竞萧炎"
+  },
+  {
+   "entity": "p:crescent",
+   "form": "白色月牙",
+   "gloss": "Crescent；称呼：中性",
+   "needs_context": false,
+   "term": "白色月牙"
+  },
+  {
+   "entity": "t:rng",
+   "form": "皇族战队",
+   "gloss": "Royal Never Give Up (RNG), originally Royal Club；称呼：中性",
+   "needs_context": false,
+   "term": "皇族"
+  },
+  {
+   "entity": null,
+   "form": "看乐子的",
+   "gloss": "A spectator who enjoys the argument or drama without a strong declared allegiance",
+   "needs_context": false,
+   "term": "乐子人"
+  },
+  {
+   "entity": "t:nip",
+   "form": "睡衣忍者",
+   "gloss": "Ninjas in Pyjamas（NIP）的英雄联盟分部；称呼：中性",
+   "needs_context": false,
+   "term": "睡衣忍者"
+  },
+  {
+   "entity": "t:ra",
+   "form": "稀有原子",
+   "gloss": "Rare Atom (RA)；称呼：中性",
+   "needs_context": false,
+   "term": "稀有原子"
+  },
+  {
+   "entity": null,
+   "form": "粉丝孝子",
+   "gloss": "被指无条件维护某选手或战队的粉丝；贬指护主、替其辩护的粉丝",
+   "needs_context": false,
+   "term": "孝子"
+  },
+  {
+   "entity": "p:hope",
+   "form": "线杀人魔",
+   "gloss": "Hope；称呼：梗称",
+   "needs_context": false,
+   "term": "线杀人魔"
+  },
+  {
+   "entity": null,
+   "form": "绝贷双c",
+   "gloss": "Scout (Lee Ye-chan) + GALA (Chen Wei)；用来调侃两人 2024 世界赛前的事件，也见夸两人发挥的反向复读",
+   "needs_context": false,
+   "term": "绝贷双骄"
+  },
+  {
+   "entity": null,
+   "form": "绝贷双骄",
+   "gloss": "Scout (Lee Ye-chan) + GALA (Chen Wei)；用来调侃两人 2024 世界赛前的事件，也见夸两人发挥的反向复读",
+   "needs_context": false,
+   "term": "绝贷双骄"
+  },
+  {
+   "entity": "p:croco",
+   "form": "肉食之王",
+   "gloss": "Croco (Kim Dong-beom)；称呼：中性；用于讲他偏爱主动入侵的英雄",
+   "needs_context": false,
+   "term": "肉食之王"
+  },
+  {
+   "entity": "p:viper",
+   "form": "肺癌ad",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "肺癌AD"
+  },
+  {
+   "entity": "p:loveling",
+   "form": "腹黑军师",
+   "gloss": "Loveling (Yin Le)；称呼：中性",
+   "needs_context": false,
+   "term": "灵药"
+  },
+  {
+   "entity": "p:gala",
+   "form": "舅舅嘎啦",
+   "gloss": "GALA (陈伟)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "舅舅Gala"
+  },
+  {
+   "entity": "p:juhan",
+   "form": "草食之王",
+   "gloss": "Juhan (Lee Ju-han)；称呼：中性；用于讲他青睐偏发育的英雄",
+   "needs_context": false,
+   "term": "草食之王"
+  },
+  {
+   "entity": "p:paduck",
+   "form": "葱丝炸鸡",
+   "gloss": "Paduck (Park Seok-hyeon)；称呼：侮辱；队友取的音近玩笑",
+   "needs_context": false,
+   "term": "葱丝炸鸡"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "虎大将军",
+   "gloss": "Xiaohu (李元浩)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "虎大将军"
+  },
+  {
+   "entity": null,
+   "form": "虎牙战队",
+   "gloss": "HUYA／GE／KOO Tigers，2016 年更名 ROX Tigers；称呼：中性",
+   "needs_context": false,
+   "term": "虎牙战队"
+  },
+  {
+   "entity": null,
+   "form": "表哥团队",
+   "gloss": "被怀疑为某选手或俱乐部组织控评、点赞点踩的团队；常被用来解释对自己不利的票数；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "表哥团队"
+  },
+  {
+   "entity": null,
+   "form": "被通马桶",
+   "gloss": "To be dominated or badly outperformed in a matchup；Mocks the losing player as being thoroughly outclassed",
+   "needs_context": false,
+   "term": "通马桶"
+  },
+  {
+   "entity": null,
+   "form": "许哥是区",
+   "gloss": "ShowMaker (Heo Su)；称呼：侮辱",
+   "needs_context": false,
+   "term": "许哥是区"
+  },
+  {
+   "entity": "p:mlxg",
+   "form": "贵族打野",
+   "gloss": "Mlxg；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "贵族打野"
+  },
+  {
+   "entity": null,
+   "form": "费拉不堪",
+   "gloss": "Used in a polemical claim that LPL competitiveness contrasts with perceived weakness in society; not a stable team/player label",
+   "needs_context": false,
+   "term": "费拉不堪"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "超威蓝猫",
+   "gloss": "Chovy (Jeong Ji-hoon)；称呼：梗称；通常是谐音式打趣",
+   "needs_context": false,
+   "term": "超威蓝猫"
+  },
+  {
+   "entity": null,
+   "form": "越南俘虏",
+   "gloss": "被越南赛区队伍击败的一方或其粉丝；嘲讽失利方，单独出现时不一定能确定对象",
+   "needs_context": false,
+   "term": "越南腐乳"
+  },
+  {
+   "entity": null,
+   "form": "越南腐乳",
+   "gloss": "被越南赛区队伍击败的一方或其粉丝；嘲讽失利方，单独出现时不一定能确定对象",
+   "needs_context": false,
+   "term": "越南腐乳"
+  },
+  {
+   "entity": null,
+   "form": "踩一捧一",
+   "gloss": "通过贬低一方来抬高另一方；指责他人拉踩通常表达对比较方式不满。注意是谁被踩、谁被抬。",
+   "needs_context": false,
+   "term": "拉踩"
+  },
+  {
+   "entity": null,
+   "form": "银河战舰",
+   "gloss": "由多名明星组成、被寄予厚望的队伍；2023 LPL 常指 JDG；组队时抬高预期，失利后可能反讽。",
+   "needs_context": false,
+   "term": "银河战舰"
+  },
+  {
+   "entity": "p:bin",
+   "form": "阿bin",
+   "gloss": "Bin；称呼：中性",
+   "needs_context": false,
+   "term": "阿Bin"
+  },
+  {
+   "entity": "t:hle",
+   "form": "韩华人寿",
+   "gloss": "Hanwha Life Esports（HLE）；称呼：中性",
+   "needs_context": false,
+   "term": "韩华"
+  },
+  {
+   "entity": "p:rich",
+   "form": "风暴乔丹",
+   "gloss": "Rich (Lee Jae-won)；称呼：中性；称赞其《风暴英雄》时期的统治力，或借来夸 LoL 发挥",
+   "needs_context": false,
+   "term": "风暴乔丹"
+  },
+  {
+   "entity": "p:kenzhu",
+   "form": "鸡汤大师",
+   "gloss": "KenZhu (Zhu Kai)；称呼：梗称；常揶揄教练以动员和鼓励见长，也见善意玩梗",
+   "needs_context": false,
+   "term": "世一汤"
+  },
+  {
+   "entity": "p:mlxg",
+   "form": "麻辣香锅",
+   "gloss": "Mlxg；称呼：中性",
+   "needs_context": false,
+   "term": "麻辣香锅"
+  },
+  {
+   "entity": "p:knight",
+   "form": "黄金左手",
+   "gloss": "Knight (卓定)；称呼：中性",
+   "needs_context": false,
+   "term": "左手"
+  },
+  {
+   "entity": "p:viper",
+   "form": "黑巧克力",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常用来调侃或批评 Viper，转述和自嘲要另判。",
+   "needs_context": false,
+   "term": "巧克力"
+  },
+  {
+   "entity": "t:omg",
+   "form": "黑暗势力",
+   "gloss": "Oh My God（OMG）；称呼：中性；强调对早期 OMG 的记忆，亦可用作队伍旧称。",
+   "needs_context": false,
+   "term": "黑暗势力"
+  },
+  {
+   "entity": "t:lz",
+   "form": "龙珠战队",
+   "gloss": "Longzhu Gaming (LZ)，今 DRX 的历史前身；称呼：中性",
+   "needs_context": false,
+   "term": "龙珠"
+  },
+  {
+   "entity": null,
+   "form": "17强",
+   "gloss": "揶揄 iG 在 17 队参赛的 2025 世界赛入围赛中出局；强调入围赛即出局，通常在嘲讽该赛果。",
+   "needs_context": false,
+   "term": "17强"
+  },
+  {
+   "entity": "p:369",
+   "form": "369",
+   "gloss": "369 (Bai Jiahao)（2025–2026 TES）",
+   "needs_context": false,
+   "term": "369"
+  },
+  {
+   "entity": null,
+   "form": "59e",
+   "gloss": "OMG 粉丝；称呼：梗称；可自称或戏称 OMG 粉丝。",
+   "needs_context": false,
+   "term": "59e"
+  },
+  {
+   "entity": null,
+   "form": "60e",
+   "gloss": "Team WE 粉丝；称呼：梗称；可由 WE 粉丝自称，也可戏称 WE 老粉。",
+   "needs_context": false,
+   "term": "60e"
+  },
+  {
+   "entity": "p:369",
+   "form": "69哥",
+   "gloss": "369 (Bai Jiahao)；称呼：梗称",
+   "needs_context": false,
+   "term": "69"
+  },
+  {
+   "entity": "p:957",
+   "form": "957",
+   "gloss": "957 (Ke Changyu)（WE）",
+   "needs_context": false,
+   "term": "957"
+  },
+  {
+   "entity": null,
+   "form": "ac4",
+   "gloss": "NGA smiley named 偷笑；Often conveys sly amusement or teasing",
+   "needs_context": false,
+   "term": "[s:ac:偷笑]"
+  },
+  {
+   "entity": "p:aki",
+   "form": "aki",
+   "gloss": "Aki (Mao An)",
+   "needs_context": false,
+   "term": "Aki"
+  },
+  {
+   "entity": "p:ale",
+   "form": "ale",
+   "gloss": "Ale",
+   "needs_context": false,
+   "term": "Ale"
+  },
+  {
+   "entity": "p:bdd",
+   "form": "bdd",
+   "gloss": "Bdd (Gwak Bo-seong)",
+   "needs_context": false,
+   "term": "Bdd"
+  },
+  {
+   "entity": "t:bfx",
+   "form": "bfx",
+   "gloss": "BNK FEARX（BFX）（2023 年底启用 FearX 名称，LCK 2025–2026）",
+   "needs_context": false,
+   "term": "BFX"
+  },
+  {
+   "entity": "p:bin",
+   "form": "bin",
+   "gloss": "Bin",
+   "needs_context": false,
+   "term": "Bin"
+  },
+  {
+   "entity": null,
+   "form": "blc",
+   "gloss": "BLG fans；称呼：侮辱；Can be a neutral shorthand in contentious threads, but commonly functions as a derisive fan label",
+   "needs_context": false,
+   "term": "blc"
+  },
+  {
+   "entity": "t:blg",
+   "form": "blg",
+   "gloss": "Bilibili Gaming",
+   "needs_context": false,
+   "term": "BLG"
+  },
+  {
+   "entity": "t:bro",
+   "form": "bro",
+   "gloss": "BRION（BRO）（LCK 2026 使用 HANJIN BRION，历史赛季冠名有变化）",
+   "needs_context": false,
+   "term": "BRO"
+  },
+  {
+   "entity": null,
+   "form": "byt",
+   "gloss": "BLG 粉丝；称呼：侮辱；以侮辱性外号揶揄 BLG 粉丝。",
+   "needs_context": false,
+   "term": "避孕套"
+  },
+  {
+   "entity": "t:blg",
+   "form": "b站队",
+   "gloss": "Bilibili Gaming (BLG)；称呼：中性",
+   "needs_context": false,
+   "term": "哔站队"
+  },
+  {
+   "entity": "p:cat",
+   "form": "cat",
+   "gloss": "Cat (Wu Yao)",
+   "needs_context": false,
+   "term": "Cat"
+  },
+  {
+   "entity": "t:drx",
+   "form": "drx",
+   "gloss": "DRX（2026 以 Kiwoom DRX／KRX 出赛）（DRX 2020–2025，KRX 2026）",
+   "needs_context": false,
+   "term": "DRX"
+  },
+  {
+   "entity": "t:edg",
+   "form": "edg",
+   "gloss": "EDward Gaming",
+   "needs_context": false,
+   "term": "EDG"
+  },
+  {
+   "entity": "p:elk",
+   "form": "elk",
+   "gloss": "Elk (Zhao Jiahao)",
+   "needs_context": false,
+   "term": "Elk"
+  },
+  {
+   "entity": "t:fpx",
+   "form": "fpx",
+   "gloss": "FunPlus Phoenix",
+   "needs_context": false,
+   "term": "FPX"
+  },
+  {
+   "entity": "t:gen",
+   "form": "gen",
+   "gloss": "Gen.G（GEN）；历史语境可指 Samsung Galaxy 或其队伍（LCK 2025–2026 指 GEN；2017 年以前常指三星当时的战队，2018 年由 KSV 更名 Gen.G）",
+   "needs_context": false,
+   "term": "GEN"
+  },
+  {
+   "entity": null,
+   "form": "gsl",
+   "gloss": "Uzi fans, from the initials of 狗斯林；称呼：侮辱；Usually hostile shorthand used by rival fans",
+   "needs_context": false,
+   "term": "gsl"
+  },
+  {
+   "entity": "t:hle",
+   "form": "hle",
+   "gloss": "Hanwha Life Esports（HLE）（LCK 2018–2026）",
+   "needs_context": false,
+   "term": "HLE"
+  },
+  {
+   "entity": null,
+   "form": "hyz",
+   "gloss": "RNG／皇族粉丝（更强烈的贬称）；称呼：侮辱；常用来辱骂 RNG 粉丝或怀疑他人在替旧 RNG 成员说话。",
+   "needs_context": false,
+   "term": "hyz"
+  },
+  {
+   "entity": "t:jag",
+   "form": "jag",
+   "gloss": "Jin Air Green Wings (JAG)（LCK，历史用法，2013–2019 顶级赛事）",
+   "needs_context": false,
+   "term": "JAG"
+  },
+  {
+   "entity": "t:jdg",
+   "form": "jdg",
+   "gloss": "JD Gaming",
+   "needs_context": false,
+   "term": "JDG"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "jkl",
+   "gloss": "JackeyLove (喻文波)；称呼：中性",
+   "needs_context": false,
+   "term": "JKL"
+  },
+  {
+   "entity": "p:kid",
+   "form": "kid",
+   "gloss": "Kid",
+   "needs_context": false,
+   "term": "Kid"
+  },
+  {
+   "entity": null,
+   "form": "krd",
+   "gloss": "被指偏袒韩国队或 LCK 的观众；称呼：侮辱；通常用来攻击被指为亲 LCK 的对方。",
+   "needs_context": false,
+   "term": "krd"
+  },
+  {
+   "entity": "p:keria",
+   "form": "k中专",
+   "gloss": "Keria (Ryu Min-seok)；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "K中专"
+  },
+  {
+   "entity": "p:keria",
+   "form": "k博士",
+   "gloss": "Keria (Ryu Min-seok)；称呼：中性",
+   "needs_context": false,
+   "term": "K博士"
+  },
+  {
+   "entity": "t:lgd",
+   "form": "lgd",
+   "gloss": "LGD Gaming（LGD）（LPL 2025–2026）",
+   "needs_context": false,
+   "term": "LGD"
+  },
+  {
+   "entity": "t:lng",
+   "form": "lng",
+   "gloss": "LNG Esports（LNG）（LPL，自 2019 年 5 月更名，2025–2026 沿用）",
+   "needs_context": false,
+   "term": "LNG"
+  },
+  {
+   "entity": null,
+   "form": "lsb",
+   "gloss": "Sandbox Gaming／Liiv SANDBOX，BNK FEARX（BFX）的前身；称呼：中性",
+   "needs_context": false,
+   "term": "沙盒"
+  },
+  {
+   "entity": "p:lwx",
+   "form": "lwx",
+   "gloss": "Lwx",
+   "needs_context": false,
+   "term": "Lwx"
+  },
+  {
+   "entity": "t:nip",
+   "form": "nip",
+   "gloss": "Ninjas in Pyjamas（NIP）的英雄联盟分部（LPL 2023–2026）",
+   "needs_context": false,
+   "term": "NIP"
+  },
+  {
+   "entity": "t:omg",
+   "form": "omg",
+   "gloss": "Oh My God（OMG）（源于 2013 LPL，OMG 于 2025–2026 仍参赛）",
+   "needs_context": false,
+   "term": "OMG"
+  },
+  {
+   "entity": "p:oner",
+   "form": "on谷",
+   "gloss": "Oner (Mun Hyeon-jun)；称呼：梗称；用来夸表现或玩大谷翔平梗",
+   "needs_context": false,
+   "term": "On谷"
+  },
+  {
+   "entity": "p:pdd",
+   "form": "pdd",
+   "gloss": "PDD (Liu Mou)",
+   "needs_context": false,
+   "term": "PDD"
+  },
+  {
+   "entity": "p:pyl",
+   "form": "pyl",
+   "gloss": "PYL (Chen Bo)",
+   "needs_context": false,
+   "term": "PYL"
+  },
+  {
+   "entity": "p:pyosik",
+   "form": "p小将",
+   "gloss": "Pyosik；称呼：中性",
+   "needs_context": false,
+   "term": "P小将"
+  },
+  {
+   "entity": "t:rng",
+   "form": "rng",
+   "gloss": "Royal Never Give Up (RNG), originally Royal Club；Neutral team reference; context may instead target the fan group 皇杂",
+   "needs_context": false,
+   "term": "皇族"
+  },
+  {
+   "entity": "p:san",
+   "form": "san",
+   "gloss": "San",
+   "needs_context": false,
+   "term": "San"
+  },
+  {
+   "entity": "t:t1",
+   "form": "skt",
+   "gloss": "韩国职业战队T1；称呼：中性",
+   "needs_context": false,
+   "term": "T1"
+  },
+  {
+   "entity": "t:sn",
+   "form": "sng",
+   "gloss": "Suning，WBG 英雄联盟分部的前身；称呼：中性",
+   "needs_context": false,
+   "term": "苏宁"
+  },
+  {
+   "entity": "t:gen",
+   "form": "ssg",
+   "gloss": "韩国职业战队Gen.G及其前身Samsung Galaxy；称呼：中性",
+   "needs_context": false,
+   "term": "Gen.G"
+  },
+  {
+   "entity": "t:tes",
+   "form": "tes",
+   "gloss": "Top Esports",
+   "needs_context": false,
+   "term": "TES"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "uzi",
+   "gloss": "Uzi (简自豪)",
+   "needs_context": false,
+   "term": "Uzi"
+  },
+  {
+   "entity": "t:wbg",
+   "form": "wbg",
+   "gloss": "Weibo Gaming",
+   "needs_context": false,
+   "term": "WBG"
+  },
+  {
+   "entity": "p:wei",
+   "form": "wei",
+   "gloss": "Wei (Yan Yangwei)",
+   "needs_context": false,
+   "term": "Wei"
+  },
+  {
+   "entity": null,
+   "form": "xmm",
+   "gloss": "Scout 粉丝；称呼：梗称；自称可表示支持 Scout，外部也会讽刺其粉丝护短。",
+   "needs_context": false,
+   "term": "学妈妈"
+  },
+  {
+   "entity": "p:xqw",
+   "form": "xqw",
+   "gloss": "xqw",
+   "needs_context": false,
+   "term": "xqw"
+  },
+  {
+   "entity": "p:xun",
+   "form": "xun",
+   "gloss": "Xun (Peng Lixun)",
+   "needs_context": false,
+   "term": "Xun"
+  },
+  {
+   "entity": null,
+   "form": "ylg",
+   "gloss": "通过争议话题吸引流量、带动引战的发帖者；指责发帖者为流量制造争端",
+   "needs_context": false,
+   "term": "引流狗"
+  },
+  {
+   "entity": "p:caomei",
+   "form": "一血莓",
+   "gloss": "CaoMei；称呼：梗称",
+   "needs_context": false,
+   "term": "一血莓"
+  },
+  {
+   "entity": "p:canyon",
+   "form": "三慕斯",
+   "gloss": "Canyon (Kim Geon-bu)；称呼：侮辱；有贬低加盟强队或吃资源的意味",
+   "needs_context": false,
+   "term": "三慕斯"
+  },
+  {
+   "entity": "p:jiejie",
+   "form": "三皇子",
+   "gloss": "Jiejie (赵礼杰)；称呼：梗称",
+   "needs_context": false,
+   "term": "三皇子"
+  },
+  {
+   "entity": null,
+   "form": "上嘴脸",
+   "gloss": "占上风后主动用言语、表情或动作挑衅对方；可讽刺对手赢了就跳脸，也可自述赢后去挖苦对手。",
+   "needs_context": false,
+   "term": "上嘴脸"
+  },
+  {
+   "entity": null,
+   "form": "上野中",
+   "gloss": "BLG 官号把「上中野」写成「上野中」，被读成「上，野种」；Bin 粉认为是在骂 Bin；多用来指责 BLG 运营偏心，不是骂 BLG 战队或某个选手",
+   "needs_context": false,
+   "term": "上野中"
+  },
+  {
+   "entity": "p:bin",
+   "form": "世一上",
+   "gloss": "Bin；称呼：梗称",
+   "needs_context": false,
+   "term": "世一上"
+  },
+  {
+   "entity": "p:kenzhu",
+   "form": "世一汤",
+   "gloss": "KenZhu (Zhu Kai)；称呼：梗称；常揶揄教练以动员和鼓励见长，也见善意玩梗",
+   "needs_context": false,
+   "term": "世一汤"
+  },
+  {
+   "entity": null,
+   "form": "乐子人",
+   "gloss": "A spectator who enjoys the argument or drama without a strong declared allegiance",
+   "needs_context": false,
+   "term": "乐子人"
+  },
+  {
+   "entity": "p:wh1t3zz",
+   "form": "五五开",
+   "gloss": "Wh1t3zZ；称呼：梗称",
+   "needs_context": false,
+   "term": "五五开"
+  },
+  {
+   "entity": "t:jdg",
+   "form": "京东队",
+   "gloss": "JD Gaming（JDG）；称呼：中性",
+   "needs_context": false,
+   "term": "京东"
+  },
+  {
+   "entity": null,
+   "form": "仁川人",
+   "gloss": "iG 粉丝，尤其怀念 2018 夺冠阵容的人；称呼：梗称；自称多表示喜欢 iG 旧阵容或怀念夺冠。",
+   "needs_context": false,
+   "term": "仁川人"
+  },
+  {
+   "entity": null,
+   "form": "仁川粉",
+   "gloss": "iG 粉丝，尤其怀念 2018 夺冠阵容的人；称呼：梗称；自称多表示喜欢 iG 旧阵容或怀念夺冠。",
+   "needs_context": false,
+   "term": "仁川人"
+  },
+  {
+   "entity": "p:elk",
+   "form": "伊拉克",
+   "gloss": "Elk (赵嘉豪)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": true,
+   "term": "伊拉克"
+  },
+  {
+   "entity": null,
+   "form": "入涅槃",
+   "gloss": "In current LPL usage, the lower competitive group in the league's split format; in older usage it may metaphorically mean revival after decline",
+   "needs_context": false,
+   "term": "涅槃"
+  },
+  {
+   "entity": "p:haichao",
+   "form": "全力超",
+   "gloss": "Haichao (Zhang Haichao)；称呼：中性",
+   "needs_context": false,
+   "term": "全力超"
+  },
+  {
+   "entity": null,
+   "form": "全华班",
+   "gloss": "五名中国选手组成的出赛阵容，在 LPL 常用于谈论无外援阵容；有‘抗韩’或本土阵容自豪的语境，也可仅陈述阵容。",
+   "needs_context": false,
+   "term": "全华班"
+  },
+  {
+   "entity": "t:ig",
+   "form": "全神班",
+   "gloss": "Invictus Gaming (iG) 2025 开季阵容，2026 部分重组也被如此称呼；称呼：侮辱；组队时抬高明星阵容预期，输比赛时也会反讽。",
+   "needs_context": false,
+   "term": "全神班"
+  },
+  {
+   "entity": "p:faker",
+   "form": "六冠王",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "六冠王"
+  },
+  {
+   "entity": null,
+   "form": "六十亿",
+   "gloss": "Team WE 粉丝；称呼：梗称；可由 WE 粉丝自称，也可戏称 WE 老粉。",
+   "needs_context": false,
+   "term": "60e"
+  },
+  {
+   "entity": null,
+   "form": "冠军粉",
+   "gloss": "受夺冠或强势成绩吸引而加入的粉丝；他称常讽刺只在获胜后支持的粉丝。",
+   "needs_context": false,
+   "term": "冠军粉"
+  },
+  {
+   "entity": null,
+   "form": "冰岛人",
+   "gloss": "RNG 或 EDG 的 2021 队粉与对应夺冠阵容；称呼：梗称；多是自称或怀旧。MSI 和世界赛指向的队伍不同。",
+   "needs_context": false,
+   "term": "冰岛人"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "冲击波",
+   "gloss": "Uzi (Jian Zihao)；称呼：侮辱；在 Uzi 语境中通常讥讽队伍对明星 ADC 的依赖或对其承诺反讽",
+   "needs_context": true,
+   "term": "冲击波"
+  },
+  {
+   "entity": null,
+   "form": "冷知识",
+   "gloss": "A phrase introducing an obscure or surprising fact, sometimes ironically",
+   "needs_context": false,
+   "term": "冷知识"
+  },
+  {
+   "entity": "p:kingen",
+   "form": "剑魔王",
+   "gloss": "Kingen；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "剑魔王"
+  },
+  {
+   "entity": "p:canyon",
+   "form": "北极熊",
+   "gloss": "Canyon (Kim Geon-bu)；称呼：中性；队友昵称",
+   "needs_context": true,
+   "term": "北极熊"
+  },
+  {
+   "entity": null,
+   "form": "十七强",
+   "gloss": "揶揄 iG 在 17 队参赛的 2025 世界赛入围赛中出局；强调入围赛即出局，通常在嘲讽该赛果。",
+   "needs_context": false,
+   "term": "17强"
+  },
+  {
+   "entity": null,
+   "form": "华子粉",
+   "gloss": "偏好无外援中国阵容的观众；称呼：侮辱；自称或称他人时表示偏好全华班，论战中可带讽刺。",
+   "needs_context": false,
+   "term": "华子粉"
+  },
+  {
+   "entity": "p:diable",
+   "form": "南大根",
+   "gloss": "Diable (Nam Dae-geun)；称呼：中性",
+   "needs_context": false,
+   "term": "南大根"
+  },
+  {
+   "entity": "p:diable",
+   "form": "南小鸟",
+   "gloss": "Diable (Nam Dae-geun)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "南小鸟"
+  },
+  {
+   "entity": "t:fpx",
+   "form": "南极队",
+   "gloss": "FunPlus Phoenix（FPX，在 2023 年末转会语境）；称呼：侮辱；嘲讽队伍排名靠后。",
+   "needs_context": false,
+   "term": "南极队"
+  },
+  {
+   "entity": "p:kanavi",
+   "form": "卡纳威",
+   "gloss": "Kanavi (Seo Jin-hyeok)；称呼：中性",
+   "needs_context": false,
+   "term": "卡纳威"
+  },
+  {
+   "entity": "p:wh1t3zz",
+   "form": "卢老爷",
+   "gloss": "Wh1t3zZ；称呼：中性",
+   "needs_context": false,
+   "term": "卢老爷"
+  },
+  {
+   "entity": "p:keria",
+   "form": "历天怪",
+   "gloss": "Keria (Ryu Min-seok)；称呼：中性",
+   "needs_context": false,
+   "term": "K博士"
+  },
+  {
+   "entity": "p:beryl",
+   "form": "原神哥",
+   "gloss": "BeryL；称呼：梗称",
+   "needs_context": false,
+   "term": "原神哥"
+  },
+  {
+   "entity": null,
+   "form": "反串者",
+   "gloss": "A poster pretending to support a side in order to provoke, bait, or make that side look bad",
+   "needs_context": false,
+   "term": "串子"
+  },
+  {
+   "entity": null,
+   "form": "发国补",
+   "gloss": "S16 瑞士轮首日 LPL 四队全败及其衍生嘲讽；称呼：梗称；将失利比为给对手送分，多为赛区调侃或自嘲。",
+   "needs_context": false,
+   "term": "国补之夜"
+  },
+  {
+   "entity": null,
+   "form": "发帖员",
+   "gloss": "被怀疑受雇或有组织、专门为某一方带节奏或灌水的账号；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "发帖员"
+  },
+  {
+   "entity": "t:blg",
+   "form": "叔叔队",
+   "gloss": "Bilibili Gaming (BLG)；称呼：侮辱；调侃俱乐部与 Bilibili 管理层、品牌的关系。",
+   "needs_context": false,
+   "term": "叔叔队"
+  },
+  {
+   "entity": "p:viper",
+   "form": "可可粉",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "可可粉"
+  },
+  {
+   "entity": "p:smash",
+   "form": "司马师",
+   "gloss": "Smash；称呼：中性",
+   "needs_context": false,
+   "term": "司马师"
+  },
+  {
+   "entity": "t:rng",
+   "form": "合同队",
+   "gloss": "Royal Never Give Up (RNG)，常见指向之一；称呼：侮辱；借合同争议骂队伍或管理层。",
+   "needs_context": false,
+   "term": "合同队"
+  },
+  {
+   "entity": "p:oner",
+   "form": "吴昌燮",
+   "gloss": "Oner (Mun Hyeon-jun)；称呼：中性；选手称打得好时会被这样叫",
+   "needs_context": false,
+   "term": "吴昌燮"
+  },
+  {
+   "entity": "p:breathe",
+   "form": "呼吸哥",
+   "gloss": "Breathe；称呼：中性",
+   "needs_context": false,
+   "term": "呼吸哥"
+  },
+  {
+   "entity": "t:blg",
+   "form": "哔站队",
+   "gloss": "Bilibili Gaming (BLG)；称呼：中性",
+   "needs_context": false,
+   "term": "哔站队"
+  },
+  {
+   "entity": null,
+   "form": "哥斯拉",
+   "gloss": "Uzi 粉丝，尤其被批评为激进的支持者；称呼：侮辱；对他人使用多为嘲讽 Uzi 的激进粉丝。",
+   "needs_context": false,
+   "term": "哥斯拉"
+  },
+  {
+   "entity": "t:we",
+   "form": "售票员",
+   "gloss": "WE, later generalized to teams that lose after holding a qualification opportunity；称呼：侮辱",
+   "needs_context": true,
+   "term": "卖票小子"
+  },
+  {
+   "entity": null,
+   "form": "回旋镖",
+   "gloss": "先前的预言、嘲讽或褒贬被后来的结果反打；常拿某方过去说的话嘲笑现在，也可能自嘲。",
+   "needs_context": false,
+   "term": "回旋镖"
+  },
+  {
+   "entity": "p:tabe",
+   "form": "国一教",
+   "gloss": "Tabe / BigWei；称呼：梗称；可称赞执教成绩，也可用比较或反话挖苦另一位教练。",
+   "needs_context": false,
+   "term": "国一教"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "圣枪哥",
+   "gloss": "Flandre (李炫君)；称呼：中性",
+   "needs_context": false,
+   "term": "圣枪"
+  },
+  {
+   "entity": "p:aiming",
+   "form": "夏兰神",
+   "gloss": "Aiming (Kim Ha-ram)；称呼：中性；打得好时的队友称呼",
+   "needs_context": false,
+   "term": "夏兰神"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "大b哥",
+   "gloss": "Doinb (Kim Tae-sang)；称呼：梗称",
+   "needs_context": false,
+   "term": "大B"
+  },
+  {
+   "entity": "t:dk",
+   "form": "大乌龟",
+   "gloss": "Dplus KIA（DK），沿自 DAMWON Gaming（DWG）；称呼：梗称；有怀旧、调侃或称赞旧日实力的用法。",
+   "needs_context": false,
+   "term": "大乌龟"
+  },
+  {
+   "entity": "p:zeka",
+   "form": "大奶油",
+   "gloss": "Zeka (Kim Geon-woo)；称呼：侮辱；较早指 Zeka（英雄池像 Creme 小奶油），多为调侃或贬义；2025 年底起也指 TES 打野 Naiyou，按语境区分",
+   "needs_context": false,
+   "term": "大奶油"
+  },
+  {
+   "entity": "p:bin",
+   "form": "大小姐",
+   "gloss": "Bin (Chen Zebin)；称呼：梗称；在性转二创中使用，常为戏称",
+   "needs_context": false,
+   "term": "大小姐"
+  },
+  {
+   "entity": "t:dk",
+   "form": "大烏龜",
+   "gloss": "Dplus KIA（DK），沿自 DAMWON Gaming（DWG）；称呼：梗称；有怀旧、调侃或称赞旧日实力的用法。",
+   "needs_context": false,
+   "term": "大乌龟"
+  },
+  {
+   "entity": "p:doran",
+   "form": "大皇兰",
+   "gloss": "Doran (Choi Hyeon-jun)；称呼：中性",
+   "needs_context": false,
+   "term": "多兰"
+  },
+  {
+   "entity": "p:lwx",
+   "form": "大聪明",
+   "gloss": "Lwx；称呼：侮辱",
+   "needs_context": false,
+   "term": "大聪明"
+  },
+  {
+   "entity": "p:mystic",
+   "form": "大舅子",
+   "gloss": "Mystic (Jin Seong-jun)；称呼：梗称；称呼本身常是亲昵、玩梗",
+   "needs_context": false,
+   "term": "大舅子"
+  },
+  {
+   "entity": "p:diable",
+   "form": "大菠萝",
+   "gloss": "Diable (Nam Dae-geun)；称呼：中性",
+   "needs_context": false,
+   "term": "大菠萝"
+  },
+  {
+   "entity": "p:diable",
+   "form": "大菠蘿",
+   "gloss": "Diable (Nam Dae-geun)；称呼：中性",
+   "needs_context": false,
+   "term": "大菠萝"
+  },
+  {
+   "entity": "p:viper",
+   "form": "大蛇头",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "大蛇头"
+  },
+  {
+   "entity": "p:faker",
+   "form": "大魔王",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "大魔王"
+  },
+  {
+   "entity": "p:gumayusi",
+   "form": "大鸡蛋",
+   "gloss": "Gumayusi (Lee Min-hyeong)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "大鸡蛋"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "姜武圣",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：中性；通常是赞誉或引用辈分梗",
+   "needs_context": false,
+   "term": "姜武圣"
+  },
+  {
+   "entity": null,
+   "form": "学妈妈",
+   "gloss": "Scout 粉丝；称呼：梗称；自称可表示支持 Scout，外部也会讽刺其粉丝护短。",
+   "needs_context": false,
+   "term": "学妈妈"
+  },
+  {
+   "entity": "t:we",
+   "form": "宇宙队",
+   "gloss": "Team WE（在早期 LPL 历史语境中）；称呼：中性；可怀旧，也可拿早期人气与当下做对比。",
+   "needs_context": false,
+   "term": "宇宙队"
+  },
+  {
+   "entity": "p:ambition",
+   "form": "安必信",
+   "gloss": "Ambition (Kang Chan-yong)；称呼：中性",
+   "needs_context": false,
+   "term": "安掌门"
+  },
+  {
+   "entity": "p:ambition",
+   "form": "安掌门",
+   "gloss": "Ambition (Kang Chan-yong)；称呼：中性",
+   "needs_context": false,
+   "term": "安掌门"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "害羞哥",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "害羞哥"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "害羞男",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "羞男"
+  },
+  {
+   "entity": "t:fpx",
+   "form": "小凤凰",
+   "gloss": "FunPlus Phoenix（FPX）；称呼：中性；爱称和怀旧称呼，在批评句中也可中性指队。",
+   "needs_context": false,
+   "term": "小凤凰"
+  },
+  {
+   "entity": "p:peanut",
+   "form": "小刷生",
+   "gloss": "Peanut (Han Wang-ho)；称呼：侮辱；讥讽偏发育、刷野，尤其早期比赛讨论",
+   "needs_context": false,
+   "term": "小刷生"
+  },
+  {
+   "entity": "p:hoya",
+   "form": "小厚哥",
+   "gloss": "HOYA (Yun Yong-ho)；称呼：中性；NIP 队内和俱乐部的亲昵称呼",
+   "needs_context": false,
+   "term": "小厚哥"
+  },
+  {
+   "entity": "p:gumayusi",
+   "form": "小吕布",
+   "gloss": "Gumayusi (Lee Min-hyeong)；称呼：中性",
+   "needs_context": false,
+   "term": "小吕布"
+  },
+  {
+   "entity": "p:creme",
+   "form": "小奶油",
+   "gloss": "Creme (林坚)；称呼：中性",
+   "needs_context": false,
+   "term": "小奶油"
+  },
+  {
+   "entity": "p:scout",
+   "form": "小学弟",
+   "gloss": "Scout (李汭燦)；称呼：中性",
+   "needs_context": false,
+   "term": "小学弟"
+  },
+  {
+   "entity": "p:teddy",
+   "form": "小机长",
+   "gloss": "Teddy；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "机长"
+  },
+  {
+   "entity": "p:doggo",
+   "form": "小柴犬",
+   "gloss": "Doggo (Chiu Tzu-chuan)；称呼：中性；早期爱称，亦为自用 ID",
+   "needs_context": false,
+   "term": "小柴犬"
+  },
+  {
+   "entity": null,
+   "form": "小水母",
+   "gloss": "JackeyLove 粉丝；称呼：侮辱；可调侃或讥讽；需要查看说话人是否在自称。",
+   "needs_context": false,
+   "term": "水母"
+  },
+  {
+   "entity": "p:tangyuan",
+   "form": "小汤圆",
+   "gloss": "Tangyuan；称呼：中性",
+   "needs_context": false,
+   "term": "小汤圆"
+  },
+  {
+   "entity": "p:xiaohao",
+   "form": "小浩子",
+   "gloss": "Xiaohao；称呼：中性",
+   "needs_context": false,
+   "term": "小浩子"
+  },
+  {
+   "entity": "t:sn",
+   "form": "小狮子",
+   "gloss": "Suning (SN)，今 WBG 的前身；称呼：中性；队标和官方超话衍生的亲昵称呼。",
+   "needs_context": false,
+   "term": "小狮子"
+  },
+  {
+   "entity": null,
+   "form": "小猪仔",
+   "gloss": "EDG 粉丝；称呼：梗称；见于粉丝自称和戏称。",
+   "needs_context": false,
+   "term": "猪仔"
+  },
+  {
+   "entity": "t:blg",
+   "form": "小电视",
+   "gloss": "Bilibili Gaming；称呼：中性",
+   "needs_context": false,
+   "term": "BLG"
+  },
+  {
+   "entity": "t:rw",
+   "form": "小竹排",
+   "gloss": "Rogue Warriors（RW），AL 的前身；称呼：中性",
+   "needs_context": false,
+   "term": "侠盗勇士"
+  },
+  {
+   "entity": "p:deft",
+   "form": "小羊驼",
+   "gloss": "Deft；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "羊驼"
+  },
+  {
+   "entity": "p:xiaolaohu",
+   "form": "小老虎",
+   "gloss": "Xiaolaohu；称呼：中性",
+   "needs_context": false,
+   "term": "小老虎"
+  },
+  {
+   "entity": "p:peanut",
+   "form": "小花生",
+   "gloss": "Peanut；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "小花生"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "小虎鲨",
+   "gloss": "Xiaohu (李元浩)；称呼：梗称",
+   "needs_context": false,
+   "term": "小虎鲨"
+  },
+  {
+   "entity": "p:xqw",
+   "form": "小青蛙",
+   "gloss": "xqw；称呼：中性",
+   "needs_context": false,
+   "term": "小青蛙"
+  },
+  {
+   "entity": "p:smash",
+   "form": "小鸡蛋",
+   "gloss": "Smash；称呼：梗称",
+   "needs_context": false,
+   "term": "小鸡蛋"
+  },
+  {
+   "entity": "p:xiaohuangren",
+   "form": "小黄人",
+   "gloss": "Xiaohuangren；称呼：中性",
+   "needs_context": false,
+   "term": "小黄人"
+  },
+  {
+   "entity": null,
+   "form": "小🐯🦈",
+   "gloss": "Xiaohu (Li Yuanhao)",
+   "needs_context": false,
+   "term": "小🐯🦈"
+  },
+  {
+   "entity": "p:ruler",
+   "form": "尺老狗",
+   "gloss": "Ruler (Park Jae-hyuk)；称呼：梗称；Insulting form used by anti-fans",
+   "needs_context": false,
+   "term": "尺老狗"
+  },
+  {
+   "entity": null,
+   "form": "尿罐子",
+   "gloss": "JackeyLove 粉丝；称呼：侮辱；强烈嘲讽阿水支持者。",
+   "needs_context": false,
+   "term": "尿罐子"
+  },
+  {
+   "entity": "p:shanji",
+   "form": "山鸡哥",
+   "gloss": "Shanji；称呼：中性",
+   "needs_context": false,
+   "term": "山鸡哥"
+  },
+  {
+   "entity": "p:viper",
+   "form": "巧克力",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常用来调侃或批评 Viper，转述和自嘲要另判。",
+   "needs_context": false,
+   "term": "巧克力"
+  },
+  {
+   "entity": null,
+   "form": "巴黎人",
+   "gloss": "FPX 粉丝，尤其怀念 2019 夺冠阵容的人；称呼：中性；常是在为 FPX 助威或怀念夺冠。",
+   "needs_context": false,
+   "term": "巴黎人"
+  },
+  {
+   "entity": "t:bro",
+   "form": "布里昂",
+   "gloss": "BRION（BRO）；称呼：中性",
+   "needs_context": false,
+   "term": "布里昂"
+  },
+  {
+   "entity": "p:breathe",
+   "form": "布雷泽",
+   "gloss": "Breathe (Chen Chen)；称呼：中性",
+   "needs_context": false,
+   "term": "布雷泽"
+  },
+  {
+   "entity": "p:hope",
+   "form": "希望皇",
+   "gloss": "Hope；称呼：侮辱",
+   "needs_context": false,
+   "term": "希望皇"
+  },
+  {
+   "entity": "p:pyl",
+   "form": "平野绫",
+   "gloss": "PYL (Chen Bo)；称呼：中性",
+   "needs_context": false,
+   "term": "平野绫"
+  },
+  {
+   "entity": "p:condi",
+   "form": "康先生",
+   "gloss": "Condi；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "康先生"
+  },
+  {
+   "entity": "p:tian",
+   "form": "开朗天",
+   "gloss": "Tian (高天亮)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "开朗天"
+  },
+  {
+   "entity": null,
+   "form": "引流狗",
+   "gloss": "通过争议话题吸引流量、带动引战的发帖者；指责发帖者为流量制造争端",
+   "needs_context": false,
+   "term": "引流狗"
+  },
+  {
+   "entity": null,
+   "form": "御三家",
+   "gloss": "WE、RNG、EDG 三支老牌 LPL 队伍；称呼：中性",
+   "needs_context": false,
+   "term": "御三家"
+  },
+  {
+   "entity": "t:wbg",
+   "form": "微博队",
+   "gloss": "Weibo Gaming（WBG）；称呼：中性",
+   "needs_context": false,
+   "term": "微博"
+  },
+  {
+   "entity": "p:roamer",
+   "form": "快递员",
+   "gloss": "Roamer (Cho Woo-jin)；称呼：中性",
+   "needs_context": false,
+   "term": "快递员"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "惹晒哥",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "惹晒"
+  },
+  {
+   "entity": null,
+   "form": "战狼粉",
+   "gloss": "被指把支持 LPL／全华班与国家身份绑定的粉丝；称呼：侮辱；多是批评赛区民族主义、夸张应援或排斥韩援。",
+   "needs_context": false,
+   "term": "战狼粉"
+  },
+  {
+   "entity": "p:deft",
+   "form": "戴先生",
+   "gloss": "Deft (Kim Hyeok-gyu)；称呼：中性；常作亲昵称呼",
+   "needs_context": false,
+   "term": "戴先生"
+  },
+  {
+   "entity": "p:knight",
+   "form": "手子哥",
+   "gloss": "Knight (Zhuo Ding)；称呼：中性；通常是熟人语气或粉丝昵称",
+   "needs_context": false,
+   "term": "手子哥"
+  },
+  {
+   "entity": null,
+   "form": "手孝子",
+   "gloss": "Knight 粉丝，尤其指被说成过度护 Knight 的人；称呼：侮辱；批评对 Knight 的捧吹、护短或归咎队友。",
+   "needs_context": false,
+   "term": "胎孝子"
+  },
+  {
+   "entity": null,
+   "form": "打满冠",
+   "gloss": "系列赛反复拖到决胜局并最终赢下，2025 年常用于 AL；可夸 AL 硬仗最后能赢，也有调侃反复打到最后一局的意思。",
+   "needs_context": false,
+   "term": "打满冠"
+  },
+  {
+   "entity": null,
+   "form": "打满败",
+   "gloss": "系列赛拖到决胜局后输，常被用于概括 WE 的赛果；可能是调侃、难过或抱怨最后关头掉链子。",
+   "needs_context": false,
+   "term": "打满败"
+  },
+  {
+   "entity": "p:caomei",
+   "form": "抗压王",
+   "gloss": "CaoMei；称呼：梗称",
+   "needs_context": false,
+   "term": "抗压王"
+  },
+  {
+   "entity": null,
+   "form": "披皮黑",
+   "gloss": "假装拥护某方、实际意在抹黑或挑起对立的人；指控对方的公开身份和真实立场相反。",
+   "needs_context": false,
+   "term": "披皮黑"
+  },
+  {
+   "entity": "p:karsa",
+   "form": "披萨哥",
+   "gloss": "Karsa (洪浩轩)；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "披萨"
+  },
+  {
+   "entity": "t:tes",
+   "form": "抽陀螺",
+   "gloss": "TES being pressured or dominated in a match, likened to a spinning top being whipped；称呼：侮辱",
+   "needs_context": false,
+   "term": "滔搏陀螺"
+  },
+  {
+   "entity": null,
+   "form": "捞p捞",
+   "gloss": "LPL 的嘲讽性谐写；称呼：梗称；往往讽刺 LPL 的水平、赛制或运营，可由 LPL 观众自嘲。",
+   "needs_context": false,
+   "term": "捞批捞"
+  },
+  {
+   "entity": null,
+   "form": "捞批捞",
+   "gloss": "LPL 的嘲讽性谐写；称呼：梗称；往往讽刺 LPL 的水平、赛制或运营，可由 LPL 观众自嘲。",
+   "needs_context": false,
+   "term": "捞批捞"
+  },
+  {
+   "entity": "p:bulldog",
+   "form": "斗牛犬",
+   "gloss": "BuLLDoG (Lee Tae-young)；称呼：中性",
+   "needs_context": false,
+   "term": "牛头犬"
+  },
+  {
+   "entity": "p:cool",
+   "form": "无状态",
+   "gloss": "Cool (Yu Jiajun)；称呼：中性",
+   "needs_context": false,
+   "term": "无状态"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "星期五",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：侮辱；嘲讽 TheShy 在 LPL 多年后仍说不好中文",
+   "needs_context": true,
+   "term": "星期五"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "星期四",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：侮辱；Teasing criticism of his Chinese-language proficiency",
+   "needs_context": true,
+   "term": "星期四"
+  },
+  {
+   "entity": null,
+   "form": "本质上",
+   "gloss": "用于声称某种解释才是事情核心的表达；可能是认真归因，也常用于粉圈争论中的立场总结，单词本身不揭示立场",
+   "needs_context": false,
+   "term": "本质"
+  },
+  {
+   "entity": "p:elk",
+   "form": "朱自清",
+   "gloss": "Elk (Zhao Jiahao)；称呼：侮辱；由「清者自清」谐音而来的黑称：2025-10 BLG 商K事件后 Elk 发微博自证并写「清者自清」，被认为急着和队友切割",
+   "needs_context": false,
+   "term": "朱自清"
+  },
+  {
+   "entity": "t:lng",
+   "form": "李宁队",
+   "gloss": "LNG Esports（LNG）；称呼：中性",
+   "needs_context": false,
+   "term": "李宁"
+  },
+  {
+   "entity": "p:jiejie",
+   "form": "杰四叔",
+   "gloss": "Jiejie (Zhao Lijie)；称呼：中性",
+   "needs_context": false,
+   "term": "赵四叔"
+  },
+  {
+   "entity": "p:cryin",
+   "form": "果子哥",
+   "gloss": "Cryin (Yuan Chengwei)；称呼：梗称；常用来玩误碰爆裂球果的梗，可亲昵或嘲讽",
+   "needs_context": false,
+   "term": "果子哥"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "枣子哥",
+   "gloss": "Uzi (简自豪)；称呼：梗称",
+   "needs_context": false,
+   "term": "枣子哥"
+  },
+  {
+   "entity": null,
+   "form": "查成分",
+   "gloss": "通过发言、发帖历史或主页判断对方支持或反对谁；常在质疑对方表面立场，或批评有人用粉籍替代对话。",
+   "needs_context": false,
+   "term": "查成分"
+  },
+  {
+   "entity": "p:wei",
+   "form": "楚雨荨",
+   "gloss": "Wei (Yan Yangwei)；称呼：梗称；旧梗式打趣",
+   "needs_context": false,
+   "term": "楚雨荨"
+  },
+  {
+   "entity": "p:burdol",
+   "form": "正面人",
+   "gloss": "Burdol (Noh Tae-yoon)；称呼：中性；肯定选手想法积极",
+   "needs_context": false,
+   "term": "正面人"
+  },
+  {
+   "entity": "p:delight",
+   "form": "死胖子",
+   "gloss": "Delight (Yoo Hwan-joong)；称呼：侮辱",
+   "needs_context": false,
+   "term": "死胖子"
+  },
+  {
+   "entity": "p:karis",
+   "form": "死鱼眼",
+   "gloss": "Karis；称呼：梗称；队友的外貌调侃",
+   "needs_context": false,
+   "term": "死鱼眼"
+  },
+  {
+   "entity": null,
+   "form": "氧望犬",
+   "gloss": "氧望体育，选手经纪公司；「氧望狗」「氧望三头犬」「氧望水军」骂被认为替氧望放消息、带节奏的爆料号和营销号，不是骂某个选手或战队",
+   "needs_context": false,
+   "term": "氧望"
+  },
+  {
+   "entity": null,
+   "form": "氧望狗",
+   "gloss": "氧望体育，选手经纪公司；「氧望狗」「氧望三头犬」「氧望水军」骂被认为替氧望放消息、带节奏的爆料号和营销号，不是骂某个选手或战队",
+   "needs_context": false,
+   "term": "氧望"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "水子哥",
+   "gloss": "JackeyLove (喻文波)；称呼：中性",
+   "needs_context": false,
+   "term": "水子哥"
+  },
+  {
+   "entity": "p:kryst4l",
+   "form": "水晶哥",
+   "gloss": "kRYST4L (Yang Fan)；称呼：中性；常用选手、直播称呼",
+   "needs_context": false,
+   "term": "水晶哥"
+  },
+  {
+   "entity": "p:kenzhu",
+   "form": "汤达人",
+   "gloss": "KenZhu (Zhu Kai)；称呼：梗称；常揶揄教练以动员和鼓励见长，也见善意玩梗",
+   "needs_context": false,
+   "term": "世一汤"
+  },
+  {
+   "entity": "p:wei",
+   "form": "沙威玛",
+   "gloss": "Wei (闫扬威)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "沙威玛"
+  },
+  {
+   "entity": "p:teddy",
+   "form": "泰上皇",
+   "gloss": "Teddy (Park Jin-seong)；称呼：中性",
+   "needs_context": false,
+   "term": "泰迪熊"
+  },
+  {
+   "entity": "p:teddy",
+   "form": "泰迪熊",
+   "gloss": "Teddy (Park Jin-seong)；称呼：中性",
+   "needs_context": false,
+   "term": "泰迪熊"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "洗澡狗",
+   "gloss": "Uzi (简自豪)；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "洗澡狗"
+  },
+  {
+   "entity": "p:delight",
+   "form": "活瘦子",
+   "gloss": "Delight (Yoo Hwan-joong)；称呼：侮辱",
+   "needs_context": false,
+   "term": "死胖子"
+  },
+  {
+   "entity": null,
+   "form": "涅槃了",
+   "gloss": "In current LPL usage, the lower competitive group in the league's split format; in older usage it may metaphorically mean revival after decline",
+   "needs_context": false,
+   "term": "涅槃"
+  },
+  {
+   "entity": null,
+   "form": "涅槃组",
+   "gloss": "LPL 赛制中的低位分组，通常关系到晋级或提前结束赛季",
+   "needs_context": false,
+   "term": "涅槃组"
+  },
+  {
+   "entity": "t:tes",
+   "form": "滔搏哥",
+   "gloss": "Top Esports (TES)；称呼：中性；可亲昵，也可揶揄。",
+   "needs_context": false,
+   "term": "滔搏哥"
+  },
+  {
+   "entity": "t:tes",
+   "form": "滔搏队",
+   "gloss": "Top Esports (TES)；称呼：中性",
+   "needs_context": false,
+   "term": "滔搏"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "澡子哥",
+   "gloss": "Uzi (Jian Zihao)；称呼：梗称；原为嘲讽，也有本人和粉丝自嘲用法",
+   "needs_context": false,
+   "term": "澡子哥"
+  },
+  {
+   "entity": null,
+   "form": "点赞团",
+   "gloss": "被怀疑有组织地给某方的回复集中点赞的一群人；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "点赞团"
+  },
+  {
+   "entity": "t:t1",
+   "form": "烧烤摊",
+   "gloss": "T1（历史队名 SK Telecom T1／SKT）；称呼：梗称；带戏谑色彩，也可由 T1 粉丝自称‘我摊’。",
+   "needs_context": false,
+   "term": "烧烤摊"
+  },
+  {
+   "entity": "t:t1",
+   "form": "烧烤攤",
+   "gloss": "T1（历史队名 SK Telecom T1／SKT）；称呼：梗称；带戏谑色彩，也可由 T1 粉丝自称‘我摊’。",
+   "needs_context": false,
+   "term": "烧烤摊"
+  },
+  {
+   "entity": "p:willer",
+   "form": "热情人",
+   "gloss": "Willer (Kim Jeong-hyeon)；称呼：中性；选手用来夸 Willer 认真",
+   "needs_context": false,
+   "term": "热情人"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "热晒哥",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "惹晒"
+  },
+  {
+   "entity": null,
+   "form": "热知识",
+   "gloss": "A phrase introducing a supposedly well-known fact, often used ironically",
+   "needs_context": false,
+   "term": "热知识"
+  },
+  {
+   "entity": "p:nuguri",
+   "form": "牛古力",
+   "gloss": "Nuguri；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "牛古力"
+  },
+  {
+   "entity": "p:bulldog",
+   "form": "牛头犬",
+   "gloss": "BuLLDoG (Lee Tae-young)；称呼：中性",
+   "needs_context": false,
+   "term": "牛头犬"
+  },
+  {
+   "entity": "p:nuguri",
+   "form": "牛窒哥",
+   "gloss": "Nuguri；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "牛窒哥"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "狂小狗",
+   "gloss": "Uzi (简自豪)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "狂小狗"
+  },
+  {
+   "entity": "t:bfx",
+   "form": "狐狸队",
+   "gloss": "BNK FEARX（BFX）；称呼：中性",
+   "needs_context": false,
+   "term": "狐狸队"
+  },
+  {
+   "entity": "t:bfx",
+   "form": "狐狸隊",
+   "gloss": "BNK FEARX（BFX）；称呼：中性",
+   "needs_context": false,
+   "term": "狐狸队"
+  },
+  {
+   "entity": null,
+   "form": "狗儿子",
+   "gloss": "iG 粉丝（历史称呼）；称呼：梗称；历史对线或怀旧时出现，可能是引用旧称。",
+   "needs_context": false,
+   "term": "狗儿子"
+  },
+  {
+   "entity": null,
+   "form": "狗斯林",
+   "gloss": "Uzi 粉丝，尤其指被说成极端的 Uzi 粉丝；称呼：侮辱；多为批评 Uzi 粉丝，见过自嘲自称。",
+   "needs_context": false,
+   "term": "狗斯林"
+  },
+  {
+   "entity": null,
+   "form": "猪za",
+   "gloss": "EDG 粉丝，有时也泛指 Clearlove 粉丝；称呼：侮辱；常用于攻击 EDG 粉丝或指其护短。",
+   "needs_context": false,
+   "term": "猪杂"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "玉小刚",
+   "gloss": "Flandre (李炫君)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "玉小刚"
+  },
+  {
+   "entity": "p:tian",
+   "form": "玉玉天",
+   "gloss": "Tian (高天亮)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "玉玉"
+  },
+  {
+   "entity": null,
+   "form": "理中客",
+   "gloss": "A supposedly neutral and objective poster, often accused of claiming neutrality while advancing a side",
+   "needs_context": false,
+   "term": "理中客"
+  },
+  {
+   "entity": null,
+   "form": "理客中",
+   "gloss": "A supposedly neutral and objective poster, often accused of claiming neutrality while advancing a side",
+   "needs_context": false,
+   "term": "理中客"
+  },
+  {
+   "entity": "p:xqw",
+   "form": "男妹妹",
+   "gloss": "Xqw (Zheng Xiajian)；称呼：侮辱；可能带性别化揶揄",
+   "needs_context": false,
+   "term": "男妹妹"
+  },
+  {
+   "entity": "p:xiaoxu",
+   "form": "界徐盛",
+   "gloss": "Xiaoxu (Xu Xingzu)；称呼：中性",
+   "needs_context": false,
+   "term": "界徐盛"
+  },
+  {
+   "entity": "p:meiko",
+   "form": "白莲花",
+   "gloss": "Meiko (田野)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "白莲花"
+  },
+  {
+   "entity": null,
+   "form": "皇野中",
+   "gloss": "RNG 粉丝的加强版黑称；称呼：侮辱；通常比 hz 更敌对，用来骂 RNG 粉丝或被认为带有 RNG 立场的人。",
+   "needs_context": false,
+   "term": "皇野中"
+  },
+  {
+   "entity": "p:faker",
+   "form": "相赫哥",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "相赫哥"
+  },
+  {
+   "entity": "p:kanavi",
+   "form": "看片哥",
+   "gloss": "Kanavi；称呼：侮辱",
+   "needs_context": false,
+   "term": "看片哥"
+  },
+  {
+   "entity": "p:zhuo",
+   "form": "破舰者",
+   "gloss": "Zhuo；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "破舰者"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "硬币哥",
+   "gloss": "Doinb；称呼：中性",
+   "needs_context": false,
+   "term": "硬币哥"
+  },
+  {
+   "entity": null,
+   "form": "碧斯林",
+   "gloss": "BLG粉丝；称呼：侮辱；常被对立粉丝用来贬称 BLG 粉丝",
+   "needs_context": false,
+   "term": "碧斯林"
+  },
+  {
+   "entity": null,
+   "form": "碧螺春",
+   "gloss": "BLG 粉丝；称呼：侮辱；常用于嘲讽 BLG 粉丝，也有中性、戏谑或自称用法。",
+   "needs_context": false,
+   "term": "碧螺春"
+  },
+  {
+   "entity": "p:faker",
+   "form": "科也中",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "科也中"
+  },
+  {
+   "entity": "p:faker",
+   "form": "科加斯",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：侮辱；若出现在 Faker 黑称串或与‘科目四’并提，通常为攻击或引用攻击。英雄、阵容、技能语境按正常英雄名读。",
+   "needs_context": true,
+   "term": "科加斯"
+  },
+  {
+   "entity": "p:faker",
+   "form": "科目四",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：侮辱；在骂战中通常用来攻击或挑衅 Faker／T1 粉丝。遇到学车话题可按字面义。",
+   "needs_context": false,
+   "term": "科目四"
+  },
+  {
+   "entity": "p:hope",
+   "form": "积分王",
+   "gloss": "Hope；称呼：梗称",
+   "needs_context": false,
+   "term": "积分王"
+  },
+  {
+   "entity": "p:breathe",
+   "form": "窒息哥",
+   "gloss": "Breathe；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "窒息哥"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "简二八",
+   "gloss": "Uzi (Jian Zihao)；称呼：侮辱；常讥讽 Uzi 在一局比赛中的低输出",
+   "needs_context": false,
+   "term": "简二八"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "简灯笼",
+   "gloss": "Uzi (简自豪)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "简灯笼"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "简自豪",
+   "gloss": "Uzi (简自豪)；称呼：中性",
+   "needs_context": false,
+   "term": "Uzi"
+  },
+  {
+   "entity": "p:cube",
+   "form": "粗神王",
+   "gloss": "Cube (Dai Yi)；称呼：梗称；新闻赛后戏称，可真夸也可反讽",
+   "needs_context": false,
+   "term": "粗神王"
+  },
+  {
+   "entity": null,
+   "form": "结晶粉",
+   "gloss": "被指即使遭遇争议或失利也死忠护主的粉丝；批评该粉丝群护短，这个词偶尔也被用来自嘲。",
+   "needs_context": false,
+   "term": "结晶粉"
+  },
+  {
+   "entity": "t:lgd",
+   "form": "老干爹",
+   "gloss": "LGD Gaming（LGD）；称呼：中性",
+   "needs_context": false,
+   "term": "老干爹"
+  },
+  {
+   "entity": "t:rng",
+   "form": "老赖队",
+   "gloss": "Royal Never Give Up (RNG)，一个常见指向；称呼：侮辱；以债务、欠薪等场外话题攻击战队或其管理层。",
+   "needs_context": false,
+   "term": "老赖队"
+  },
+  {
+   "entity": null,
+   "form": "胎孝子",
+   "gloss": "Knight 粉丝，尤其指被说成过度护 Knight 的人；称呼：侮辱；批评对 Knight 的捧吹、护短或归咎队友。",
+   "needs_context": false,
+   "term": "胎孝子"
+  },
+  {
+   "entity": "p:tian",
+   "form": "至高天",
+   "gloss": "Tian (高天亮)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "至高天"
+  },
+  {
+   "entity": "p:san",
+   "form": "良小伞",
+   "gloss": "San；称呼：中性",
+   "needs_context": false,
+   "term": "伞皇"
+  },
+  {
+   "entity": null,
+   "form": "荒野中",
+   "gloss": "RNG 粉丝的加强版黑称；称呼：侮辱；通常比 hz 更敌对，用来骂 RNG 粉丝或被认为带有 RNG 立场的人。",
+   "needs_context": false,
+   "term": "皇野中"
+  },
+  {
+   "entity": "p:wayward",
+   "form": "荒野种",
+   "gloss": "Wayward；称呼：侮辱；Wayward 的黑称",
+   "needs_context": false,
+   "term": "荒野种"
+  },
+  {
+   "entity": "p:showmaker",
+   "form": "荣光哥",
+   "gloss": "ShowMaker (Heo Su)；称呼：中性",
+   "needs_context": false,
+   "term": "秀妹"
+  },
+  {
+   "entity": "p:lehends",
+   "form": "莲子哥",
+   "gloss": "Lehends；称呼：中性",
+   "needs_context": false,
+   "term": "莲子"
+  },
+  {
+   "entity": "p:baolan",
+   "form": "蓝公主",
+   "gloss": "Baolan；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "蓝公主"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "虎九万",
+   "gloss": "Xiaohu (李元浩)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "虎九万"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "虎哀帝",
+   "gloss": "Xiaohu (李元浩)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "虎哀帝"
+  },
+  {
+   "entity": null,
+   "form": "虎嘎明",
+   "gloss": "Xiaohu (Li Yuanhao) + GALA (Chen Wei) + Ming (Shi Senming)",
+   "needs_context": false,
+   "term": "虎嘎明"
+  },
+  {
+   "entity": null,
+   "form": "虎噶明",
+   "gloss": "Xiaohu (Li Yuanhao) + GALA (Chen Wei) + Ming (Shi Senming)",
+   "needs_context": false,
+   "term": "虎嘎明"
+  },
+  {
+   "entity": null,
+   "form": "虎明嘎",
+   "gloss": "Xiaohu (Li Yuanhao) + GALA (Chen Wei) + Ming (Shi Senming)",
+   "needs_context": false,
+   "term": "虎嘎明"
+  },
+  {
+   "entity": "p:gimgoon",
+   "form": "贡子哥",
+   "gloss": "GimGoon (Kim Han-saem)；称呼：中性；亲昵称呼",
+   "needs_context": false,
+   "term": "贡子哥"
+  },
+  {
+   "entity": null,
+   "form": "赛区粉",
+   "gloss": "优先支持某一赛区整体的观众；称呼：中性；作者自称时表示更看重本赛区表现，具体赛区由上下文确定。",
+   "needs_context": false,
+   "term": "赛区粉"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "赛文哥",
+   "gloss": "Clearlove (Ming Kai)；称呼：中性",
+   "needs_context": false,
+   "term": "七酱"
+  },
+  {
+   "entity": "p:jiejie",
+   "form": "赵四叔",
+   "gloss": "Jiejie (Zhao Lijie)；称呼：中性",
+   "needs_context": false,
+   "term": "赵四叔"
+  },
+  {
+   "entity": "p:elk",
+   "form": "赵大哥",
+   "gloss": "Elk (Zhao Jiahao)；称呼：中性；亲昵；同队的 Jiejie 被称赵二哥",
+   "needs_context": false,
+   "term": "赵大哥"
+  },
+  {
+   "entity": "p:jiejie",
+   "form": "赵惩熊",
+   "gloss": "Jiejie (赵礼杰)；称呼：侮辱；2023 LPL 春季赛 EDG 对 WBG 拼大龙时，Jiejie 把惩戒交在安妮的提伯斯上；接续 EDG 早年「赵传熊」的熊系失误梗",
+   "needs_context": false,
+   "term": "赵惩熊"
+  },
+  {
+   "entity": null,
+   "form": "超孝子",
+   "gloss": "Chovy 粉丝，尤其指被说成过度护 Chovy 的人；称呼：侮辱；反击抬高 Chovy 或为其开脱的说法。",
+   "needs_context": false,
+   "term": "超孝子"
+  },
+  {
+   "entity": "p:elk",
+   "form": "趙大哥",
+   "gloss": "Elk (Zhao Jiahao)；称呼：中性；亲昵；同队的 Jiejie 被称赵二哥",
+   "needs_context": false,
+   "term": "赵大哥"
+  },
+  {
+   "entity": null,
+   "form": "路人粉",
+   "gloss": "对某队或选手有好感、投入较少的粉丝；自称一般表达弱支持。其他楼层可能质疑自述。",
+   "needs_context": false,
+   "term": "路人粉"
+  },
+  {
+   "entity": null,
+   "form": "软泥怪",
+   "gloss": "RNG粉丝；称呼：梗称；常作粉丝自称",
+   "needs_context": false,
+   "term": "软泥怪"
+  },
+  {
+   "entity": "t:kt",
+   "form": "过山车",
+   "gloss": "KT Rolster（KT），也形容队伍状态忽好忽坏；称呼：侮辱；取笑 KT 的发挥波动，可能出自本队粉丝。",
+   "needs_context": false,
+   "term": "过山车"
+  },
+  {
+   "entity": null,
+   "form": "通马桶",
+   "gloss": "To be dominated or badly outperformed in a matchup；Mocks the losing player as being thoroughly outclassed",
+   "needs_context": false,
+   "term": "通马桶"
+  },
+  {
+   "entity": null,
+   "form": "避孕套",
+   "gloss": "BLG 粉丝；称呼：侮辱；以侮辱性外号揶揄 BLG 粉丝。",
+   "needs_context": true,
+   "term": "避孕套"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "金初圣",
+   "gloss": "Doinb (Kim Tae-sang)；称呼：侮辱；多为反 Doinb 用语",
+   "needs_context": false,
+   "term": "金初圣"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "金咕咕",
+   "gloss": "Doinb (Kim Tae-sang)；称呼：中性；常见粉丝称呼",
+   "needs_context": false,
+   "term": "金咕咕"
+  },
+  {
+   "entity": "p:knight",
+   "form": "金左手",
+   "gloss": "Knight (卓定)；称呼：中性",
+   "needs_context": false,
+   "term": "左手"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "金拉夫",
+   "gloss": "Doinb (Kim Tae-sang)；称呼：侮辱；用来指责他的公开立场或表态方式",
+   "needs_context": false,
+   "term": "金拉夫"
+  },
+  {
+   "entity": "p:bin",
+   "form": "钢背兽",
+   "gloss": "Bin；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "钢背兽"
+  },
+  {
+   "entity": "p:milkyway",
+   "form": "银河哥",
+   "gloss": "Milkyway (Cai Zijun)；称呼：中性",
+   "needs_context": false,
+   "term": "银河哥"
+  },
+  {
+   "entity": null,
+   "form": "队孝子",
+   "gloss": "被指无条件维护某选手或战队的粉丝；贬指护主、替其辩护的粉丝",
+   "needs_context": false,
+   "term": "孝子"
+  },
+  {
+   "entity": "p:assum",
+   "form": "阿萨姆",
+   "gloss": "Assum；称呼：中性",
+   "needs_context": false,
+   "term": "阿萨姆"
+  },
+  {
+   "entity": "t:tes",
+   "form": "陀螺队",
+   "gloss": "TES being pressured or dominated in a match, likened to a spinning top being whipped；称呼：侮辱",
+   "needs_context": false,
+   "term": "滔搏陀螺"
+  },
+  {
+   "entity": "p:karsa",
+   "form": "雷达哥",
+   "gloss": "Karsa (洪浩轩)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "雷达哥"
+  },
+  {
+   "entity": "t:af",
+   "form": "非洲队",
+   "gloss": "Afreeca Freecs（AF／AFS），DN SOOPers（DNS）的前身；称呼：中性",
+   "needs_context": false,
+   "term": "非洲队"
+  },
+  {
+   "entity": "t:af",
+   "form": "非洲隊",
+   "gloss": "Afreeca Freecs（AF／AFS），DN SOOPers（DNS）的前身；称呼：中性",
+   "needs_context": false,
+   "term": "非洲队"
+  },
+  {
+   "entity": null,
+   "form": "韩孝子",
+   "gloss": "被指无条件偏袒 LCK 或韩国选手的人；称呼：侮辱；挑起赛区对立，指责对方护韩国队或韩籍选手。",
+   "needs_context": false,
+   "term": "韩孝子"
+  },
+  {
+   "entity": "t:jag",
+   "form": "飛機隊",
+   "gloss": "Jin Air Green Wings (JAG)；称呼：中性",
+   "needs_context": false,
+   "term": "飞机队"
+  },
+  {
+   "entity": "t:jag",
+   "form": "飞机队",
+   "gloss": "Jin Air Green Wings (JAG)；称呼：中性",
+   "needs_context": false,
+   "term": "飞机队"
+  },
+  {
+   "entity": "p:deft",
+   "form": "飞行员",
+   "gloss": "Deft；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": true,
+   "term": "飞行员"
+  },
+  {
+   "entity": "p:shanks",
+   "form": "香克斯",
+   "gloss": "Shanks；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "香克斯"
+  },
+  {
+   "entity": "p:marin",
+   "form": "马大头",
+   "gloss": "MaRin (Jang Gyeong-hwan)；称呼：梗称",
+   "needs_context": false,
+   "term": "马大头"
+  },
+  {
+   "entity": "p:teacherma",
+   "form": "马老师",
+   "gloss": "Teacherma (Jiang Chen)；称呼：中性",
+   "needs_context": false,
+   "term": "马老师"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "马马头",
+   "gloss": "TheShy (姜承録)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "马头"
+  },
+  {
+   "entity": "p:369",
+   "form": "骰子哥",
+   "gloss": "369 (白家浩)；称呼：侮辱",
+   "needs_context": false,
+   "term": "骰子哥"
+  },
+  {
+   "entity": "p:viper",
+   "form": "高丽代",
+   "gloss": "Viper (Park Do-hyeon)；称呼：梗称；夸他在 LPL 的 Carry 表现时可用，也可反讽",
+   "needs_context": false,
+   "term": "高丽代"
+  },
+  {
+   "entity": "p:viper",
+   "form": "高利贷",
+   "gloss": "Viper (Park Do-hyeon)；称呼：梗称；夸他在 LPL 的 Carry 表现时可用，也可反讽",
+   "needs_context": true,
+   "term": "高丽代"
+  },
+  {
+   "entity": "p:ning",
+   "form": "高大叔",
+   "gloss": "Ning (Gao Zhenning)；称呼：侮辱；常调侃用旧荣誉回应表现质疑",
+   "needs_context": false,
+   "term": "高大叔"
+  },
+  {
+   "entity": "p:kid",
+   "form": "鲟将军",
+   "gloss": "Kid；称呼：中性",
+   "needs_context": false,
+   "term": "鲟将军"
+  },
+  {
+   "entity": "p:rookie",
+   "form": "鸡真主",
+   "gloss": "Rookie (宋义进)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "鸡真主"
+  },
+  {
+   "entity": "p:smash",
+   "form": "鹌鹑蛋",
+   "gloss": "Smash (Shin Geum-jae)；称呼：侮辱；比赛讨论中的戏称",
+   "needs_context": false,
+   "term": "鹌鹑蛋"
+  },
+  {
+   "entity": "p:maizijian",
+   "form": "麦子尖",
+   "gloss": "Maizijian (Tseng Hsin-yi)；称呼：中性",
+   "needs_context": false,
+   "term": "麦子尖"
+  },
+  {
+   "entity": "p:angel",
+   "form": "黑天使",
+   "gloss": "Angel；称呼：中性",
+   "needs_context": false,
+   "term": "黑天使"
+  },
+  {
+   "entity": "p:zhuo",
+   "form": "齿轮哥",
+   "gloss": "Zhuo；称呼：中性",
+   "needs_context": false,
+   "term": "卓哥"
+  },
+  {
+   "entity": null,
+   "form": "🐶儿子",
+   "gloss": "iG 粉丝（历史称呼）；称呼：梗称；历史对线或怀旧时出现，可能是引用旧称。",
+   "needs_context": false,
+   "term": "狗儿子"
+  },
+  {
+   "entity": "p:369",
+   "form": "3皇",
+   "gloss": "369 (Bai Jiahao)；称呼：梗称；早期 TES 队内称呼，可戏谑",
+   "needs_context": false,
+   "term": "3皇"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "7酱",
+   "gloss": "Clearlove (Ming Kai)；称呼：中性",
+   "needs_context": false,
+   "term": "七酱"
+  },
+  {
+   "entity": "p:369",
+   "form": "9哥",
+   "gloss": "369 (白家浩)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "9哥"
+  },
+  {
+   "entity": "t:af",
+   "form": "af",
+   "gloss": "Afreeca Freecs（AF／AFS），DN SOOPers（DNS）的前身（2016–2021 Afreeca Freecs；2022–2024 KDF；2025 DNF；2026 DNS）",
+   "needs_context": false,
+   "term": "AF"
+  },
+  {
+   "entity": "p:effort",
+   "form": "ai",
+   "gloss": "Effort (Lee Sang-ho)；称呼：中性；队友用它称赞他面对困境很镇定",
+   "needs_context": true,
+   "term": "AI"
+  },
+  {
+   "entity": "t:al",
+   "form": "al",
+   "gloss": "Anyone's Legend (AL)，AG 旗下的英雄联盟队伍（LPL，2025–2026；2025–2026 电竞世界杯用名）",
+   "needs_context": true,
+   "term": "AL"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "b哥",
+   "gloss": "Doinb (Kim Tae-sang)；称呼：梗称",
+   "needs_context": false,
+   "term": "大B"
+  },
+  {
+   "entity": "t:dk",
+   "form": "dk",
+   "gloss": "Dplus KIA（DK），沿自 DAMWON Gaming（DWG）（DWG 2020；2025–2026 的 DK 仍有人沿用）",
+   "needs_context": false,
+   "term": "DK"
+  },
+  {
+   "entity": null,
+   "form": "hz",
+   "gloss": "RNG／皇族粉丝；称呼：梗称；RNG 粉丝简称：自称或中性指代很常见，也有人拿它当「皇杂」用来骂，要看上下文",
+   "needs_context": false,
+   "term": "hz"
+  },
+  {
+   "entity": "t:ig",
+   "form": "ig",
+   "gloss": "Invictus Gaming",
+   "needs_context": false,
+   "term": "iG"
+  },
+  {
+   "entity": null,
+   "form": "js",
+   "gloss": "TheShy 粉丝，部分用例宽泛指 iG 粉丝；称呼：梗称；常用来嘲讽 TheShy 粉丝，也常被泛化为 iG 粉丝。",
+   "needs_context": false,
+   "term": "js"
+  },
+  {
+   "entity": "t:kt",
+   "form": "kt",
+   "gloss": "KT Rolster 比赛表现大起大落的说法（LCK，KT 2024、2026 用例）",
+   "needs_context": false,
+   "term": "KT"
+  },
+  {
+   "entity": "p:knight",
+   "form": "k皇",
+   "gloss": "Knight (卓定)；称呼：中性",
+   "needs_context": false,
+   "term": "K皇"
+  },
+  {
+   "entity": "t:lz",
+   "form": "lz",
+   "gloss": "Longzhu Gaming (LZ)，今 DRX 的历史前身（LCK，主要是 2016–2017 队名）",
+   "needs_context": false,
+   "term": "LZ"
+  },
+  {
+   "entity": "t:ns",
+   "form": "ns",
+   "gloss": "Nongshim RedForce（NS）（LCK 2025–2026）",
+   "needs_context": false,
+   "term": "NS"
+  },
+  {
+   "entity": "p:on",
+   "form": "on",
+   "gloss": "ON (Luo Wenjun)",
+   "needs_context": true,
+   "term": "ON"
+  },
+  {
+   "entity": "p:peyz",
+   "form": "p子",
+   "gloss": "Peyz (Kim Su-hwan)；称呼：侮辱",
+   "needs_context": false,
+   "term": "皮蛋"
+  },
+  {
+   "entity": "t:ra",
+   "form": "ra",
+   "gloss": "Rare Atom (RA)（LPL，2021–2024；2025 年 1 月起退出 LPL）",
+   "needs_context": false,
+   "term": "RA"
+  },
+  {
+   "entity": "t:rw",
+   "form": "rw",
+   "gloss": "Rogue Warriors（RW），AL 的前身",
+   "needs_context": false,
+   "term": "侠盗勇士"
+  },
+  {
+   "entity": null,
+   "form": "sg",
+   "gloss": "JackeyLove fans；称呼：侮辱；Usually a hostile shorthand in team-fan disputes",
+   "needs_context": false,
+   "term": "sg"
+  },
+  {
+   "entity": "t:sn",
+   "form": "sn",
+   "gloss": "Suning，WBG 英雄联盟分部的前身",
+   "needs_context": false,
+   "term": "苏宁"
+  },
+  {
+   "entity": "t:t1",
+   "form": "t1",
+   "gloss": "韩国职业战队T1",
+   "needs_context": false,
+   "term": "T1"
+  },
+  {
+   "entity": "t:tt",
+   "form": "tt",
+   "gloss": "ThunderTalk Gaming (TT)（LPL，2025–2026；2021 起以 TT 参赛）",
+   "needs_context": false,
+   "term": "TT"
+  },
+  {
+   "entity": "t:up",
+   "form": "up",
+   "gloss": "Ultra Prime（UP）（LPL 2026 的冠名写法）",
+   "needs_context": true,
+   "term": "UP"
+  },
+  {
+   "entity": "t:v5",
+   "form": "v5",
+   "gloss": "Victory Five（V5），LPL 的 NIP 分部前身；常用于怀旧或引用当年成绩。",
+   "needs_context": false,
+   "term": "大威天龙"
+  },
+  {
+   "entity": "t:we",
+   "form": "we",
+   "gloss": "Team WE（在早期 LPL 历史语境中）（早期 WE，尤其回顾 2012–2013 及粉丝文化时）",
+   "needs_context": true,
+   "term": "WE"
+  },
+  {
+   "entity": null,
+   "form": "yz",
+   "gloss": "「野种」的谐音或缩写，骂人；称呼：侮辱；hyz、皇野中骂 RNG 粉丝；「上野中」另见该条",
+   "needs_context": false,
+   "term": "野中"
+  },
+  {
+   "entity": "p:1jiang",
+   "form": "一件",
+   "gloss": "1Jiang；称呼：中性",
+   "needs_context": true,
+   "term": "一件"
+  },
+  {
+   "entity": "t:t1",
+   "form": "一摊",
+   "gloss": "T1（历史队名 SK Telecom T1／SKT）；称呼：梗称；带戏谑色彩，也可由 T1 粉丝自称‘我摊’。",
+   "needs_context": true,
+   "term": "烧烤摊"
+  },
+  {
+   "entity": "p:tianzhen",
+   "form": "丁真",
+   "gloss": "Tianzhen (Guo Qifan)；称呼：侮辱；通常是近音调侃",
+   "needs_context": false,
+   "term": "丁真"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "七酱",
+   "gloss": "Clearlove (Ming Kai)；称呼：中性",
+   "needs_context": false,
+   "term": "七酱"
+  },
+  {
+   "entity": "p:canyon",
+   "form": "三叔",
+   "gloss": "Canyon；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "三叔"
+  },
+  {
+   "entity": "t:gen",
+   "form": "三星",
+   "gloss": "Gen.G（GEN）；历史语境可指 Samsung Galaxy 或其队伍；称呼：中性",
+   "needs_context": false,
+   "term": "三星"
+  },
+  {
+   "entity": "t:we",
+   "form": "世电",
+   "gloss": "Team WE；称呼：侮辱；带调侃，尤其在回顾 WE 早期世界赛成绩时。",
+   "needs_context": false,
+   "term": "世电"
+  },
+  {
+   "entity": null,
+   "form": "串子",
+   "gloss": "A poster pretending to support a side in order to provoke, bait, or make that side look bad",
+   "needs_context": false,
+   "term": "串子"
+  },
+  {
+   "entity": "p:daeny",
+   "form": "丹÷",
+   "gloss": "Daeny (Yang Dae-in)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "丹÷"
+  },
+  {
+   "entity": "p:daeny",
+   "form": "丹妮",
+   "gloss": "Daeny (Yang Dae-in)；称呼：中性",
+   "needs_context": false,
+   "term": "丹妮"
+  },
+  {
+   "entity": "p:daeny",
+   "form": "丹尼",
+   "gloss": "Daeny (Yang Dae-in)；称呼：中性",
+   "needs_context": false,
+   "term": "丹妮"
+  },
+  {
+   "entity": "p:daeny",
+   "form": "丹神",
+   "gloss": "Daeny (Yang Dae-in)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "丹神"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "乌兹",
+   "gloss": "Uzi (Jian Zihao)；称呼：中性；常见音译，有时用于称赞",
+   "needs_context": false,
+   "term": "乌兹"
+  },
+  {
+   "entity": "p:leyan",
+   "form": "乐爷",
+   "gloss": "Leyan (Lu Jue)；称呼：侮辱；可为称呼，也可讽刺姿态和表现",
+   "needs_context": false,
+   "term": "乐爷"
+  },
+  {
+   "entity": "t:tes",
+   "form": "乐队",
+   "gloss": "Top Esports (TES)，在 TES 外战二创语境；称呼：侮辱；接滔搏的赛后改歌梗，常带调侃。",
+   "needs_context": false,
+   "term": "乐队"
+  },
+  {
+   "entity": "p:369",
+   "form": "九哥",
+   "gloss": "369 (白家浩)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "9哥"
+  },
+  {
+   "entity": "p:tian",
+   "form": "二叔",
+   "gloss": "Tian (高天亮)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "二叔"
+  },
+  {
+   "entity": "p:erha",
+   "form": "二哈",
+   "gloss": "Erha；称呼：中性",
+   "needs_context": false,
+   "term": "二哈"
+  },
+  {
+   "entity": "p:despa1r",
+   "form": "井盖",
+   "gloss": "Despa1r；称呼：中性",
+   "needs_context": false,
+   "term": "井盖"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "亚圣",
+   "gloss": "Doinb (Kim Tae-sang)；称呼：梗称；“三圣一帝”语境里表示认可，也可反讽",
+   "needs_context": false,
+   "term": "亚圣"
+  },
+  {
+   "entity": "t:jdg",
+   "form": "京东",
+   "gloss": "JD Gaming（JDG）；称呼：中性",
+   "needs_context": false,
+   "term": "京东"
+  },
+  {
+   "entity": "p:369",
+   "form": "亮皇",
+   "gloss": "369 (Bai Jiahao)；称呼：侮辱；多调侃在资源优势下表现不够出色",
+   "needs_context": false,
+   "term": "亮皇"
+  },
+  {
+   "entity": "p:san",
+   "form": "伞爷",
+   "gloss": "San；称呼：中性",
+   "needs_context": false,
+   "term": "伞皇"
+  },
+  {
+   "entity": "p:san",
+   "form": "伞皇",
+   "gloss": "San；称呼：中性",
+   "needs_context": false,
+   "term": "伞皇"
+  },
+  {
+   "entity": "p:jiaqi",
+   "form": "佳琪",
+   "gloss": "JiaQi (Zi Jiaqi)；称呼：中性",
+   "needs_context": false,
+   "term": "佳琪"
+  },
+  {
+   "entity": "p:easyhoon",
+   "form": "侯爷",
+   "gloss": "Easyhoon；称呼：中性",
+   "needs_context": false,
+   "term": "侯爷"
+  },
+  {
+   "entity": "p:junjia",
+   "form": "俊佳",
+   "gloss": "JunJia (余峻嘉)；称呼：中性",
+   "needs_context": false,
+   "term": "俊嘉"
+  },
+  {
+   "entity": "p:junjia",
+   "form": "俊嘉",
+   "gloss": "JunJia (余峻嘉)；称呼：中性",
+   "needs_context": false,
+   "term": "俊嘉"
+  },
+  {
+   "entity": null,
+   "form": "俘虏",
+   "gloss": "A team or player repeatedly defeated by another, i.e. the latter's 'victim'",
+   "needs_context": false,
+   "term": "腐乳"
+  },
+  {
+   "entity": null,
+   "form": "俯冲",
+   "gloss": "A team rapidly losing places or sliding toward the bottom of a standings/group",
+   "needs_context": false,
+   "term": "俯冲"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "傑克",
+   "gloss": "JackeyLove (喻文波)；称呼：中性",
+   "needs_context": false,
+   "term": "杰克"
+  },
+  {
+   "entity": "p:shad0w",
+   "form": "傻豆",
+   "gloss": "Shad0w (Zhao Zhiqiang)；称呼：梗称；是谐音式打趣，也见当作亲昵称呼或复读",
+   "needs_context": false,
+   "term": "傻豆"
+  },
+  {
+   "entity": null,
+   "form": "僵尸",
+   "gloss": "TheShy 粉丝；称呼：梗称；通常是在骂 TheShy 粉丝，少数语境是粉丝玩梗自嘲。",
+   "needs_context": false,
+   "term": "僵尸"
+  },
+  {
+   "entity": "p:zoom",
+   "form": "公爵",
+   "gloss": "Zoom (Zhang Xingran)；称呼：中性；常见戏称，老 JDG 话题里也作代称",
+   "needs_context": false,
+   "term": "公爵"
+  },
+  {
+   "entity": "p:xiye",
+   "form": "兮垃",
+   "gloss": "Xiye；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "兮垃"
+  },
+  {
+   "entity": "p:doran",
+   "form": "兰多",
+   "gloss": "Doran (Choi Hyeon-jun)；称呼：中性",
+   "needs_context": false,
+   "term": "多兰"
+  },
+  {
+   "entity": "p:doran",
+   "form": "兰子",
+   "gloss": "Doran (Choi Hyeon-jun)；称呼：中性",
+   "needs_context": false,
+   "term": "兰子"
+  },
+  {
+   "entity": "t:ns",
+   "form": "农心",
+   "gloss": "Nongshim RedForce（NS）；称呼：中性",
+   "needs_context": false,
+   "term": "农心"
+  },
+  {
+   "entity": "p:ming",
+   "form": "冥王",
+   "gloss": "Ming (史森明)；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "冥王"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "冰冰",
+   "gloss": "JackeyLove (喻文波)；称呼：梗称",
+   "needs_context": false,
+   "term": "阿冰"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "冰皇",
+   "gloss": "JackeyLove (喻文波)；称呼：侮辱；从「阿水」到「冰」，调侃 JackeyLove 体型变化；弹幕也刷「冰冰冰」，按用户规则调侃算侮辱",
+   "needs_context": false,
+   "term": "冰皇"
+  },
+  {
+   "entity": "p:icon",
+   "form": "冷少",
+   "gloss": "Icon (Xie Tianyu)；称呼：中性",
+   "needs_context": false,
+   "term": "冷少"
+  },
+  {
+   "entity": null,
+   "form": "凤杂",
+   "gloss": "FPX 粉丝；称呼：梗称；队际争论时常是黑称，也有队粉自嘲。",
+   "needs_context": false,
+   "term": "凤杂"
+  },
+  {
+   "entity": null,
+   "form": "凰杂",
+   "gloss": "FPX 粉丝；称呼：侮辱；调侃或攻击 FPX 粉丝群。",
+   "needs_context": false,
+   "term": "凰杂"
+  },
+  {
+   "entity": "p:crisp",
+   "form": "刘少",
+   "gloss": "Crisp (Liu Qingsong)；称呼：中性；通常是亲昵或调侃称呼",
+   "needs_context": false,
+   "term": "刘少"
+  },
+  {
+   "entity": "p:crisp",
+   "form": "刘神",
+   "gloss": "Crisp；称呼：中性",
+   "needs_context": false,
+   "term": "刘神"
+  },
+  {
+   "entity": null,
+   "form": "北伐",
+   "gloss": "从联赛排名靠后连续赢比赛，向更高排名追赶；通常在夸或期待连胜翻身，也可在连胜中断时反讽。",
+   "needs_context": false,
+   "term": "北伐"
+  },
+  {
+   "entity": "p:beichuan",
+   "form": "北川",
+   "gloss": "Beichuan；称呼：中性",
+   "needs_context": false,
+   "term": "北川"
+  },
+  {
+   "entity": "p:showmaker",
+   "form": "区哥",
+   "gloss": "ShowMaker；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "区哥"
+  },
+  {
+   "entity": "p:zhuo",
+   "form": "卓哥",
+   "gloss": "Zhuo；称呼：中性",
+   "needs_context": false,
+   "term": "卓哥"
+  },
+  {
+   "entity": "t:we",
+   "form": "卖票",
+   "gloss": "WE, later generalized to teams that lose after holding a qualification opportunity；称呼：侮辱",
+   "needs_context": false,
+   "term": "卖票小子"
+  },
+  {
+   "entity": "p:wei",
+   "form": "卷饼",
+   "gloss": "Wei (Yan Yangwei)；称呼：侮辱；多见于调侃或贬损 Wei",
+   "needs_context": false,
+   "term": "卷饼"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "厂长",
+   "gloss": "Clearlove (明凯)；称呼：梗称",
+   "needs_context": false,
+   "term": "厂长"
+  },
+  {
+   "entity": "p:chashao",
+   "form": "叉烧",
+   "gloss": "Chashao；称呼：中性",
+   "needs_context": false,
+   "term": "叉烧"
+  },
+  {
+   "entity": null,
+   "form": "反串",
+   "gloss": "A poster pretending to support a side in order to provoke, bait, or make that side look bad",
+   "needs_context": false,
+   "term": "串子"
+  },
+  {
+   "entity": null,
+   "form": "史书",
+   "gloss": "Rewriting or selectively retelling past events to favor one's side",
+   "needs_context": false,
+   "term": "岁月史书"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "右手",
+   "gloss": "Chovy (Jeong Ji-hoon)；称呼：中性",
+   "needs_context": true,
+   "term": "右手"
+  },
+  {
+   "entity": "p:ppgod",
+   "form": "吊神",
+   "gloss": "Ppgod (Guo Peng)；称呼：梗称；一般作戏称或谐音称呼",
+   "needs_context": false,
+   "term": "吊神"
+  },
+  {
+   "entity": "p:junhao",
+   "form": "君豪",
+   "gloss": "Junhao (罗君豪)；称呼：中性",
+   "needs_context": false,
+   "term": "君豪"
+  },
+  {
+   "entity": "p:faker",
+   "form": "吨哥",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：梗称",
+   "needs_context": false,
+   "term": "吨哥"
+  },
+  {
+   "entity": "p:wako",
+   "form": "哇口",
+   "gloss": "Wako；称呼：中性",
+   "needs_context": false,
+   "term": "挖口"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "哥哥",
+   "gloss": "JackeyLove (喻文波)；称呼：梗称；可用于调侃 JackeyLove 或其粉丝，也有真诚应援用法。",
+   "needs_context": false,
+   "term": "哥哥"
+  },
+  {
+   "entity": "p:jiaqi",
+   "form": "嘉琪",
+   "gloss": "JiaQi；称呼：中性",
+   "needs_context": false,
+   "term": "嘉琪"
+  },
+  {
+   "entity": "p:gala",
+   "form": "嘎啦",
+   "gloss": "GALA (陈伟)；称呼：中性",
+   "needs_context": false,
+   "term": "嘎啦"
+  },
+  {
+   "entity": "p:gala",
+   "form": "嘎子",
+   "gloss": "GALA (Chen Wei)；称呼：中性；通常是熟人或粉丝昵称",
+   "needs_context": false,
+   "term": "嘎子"
+  },
+  {
+   "entity": "p:dudu",
+   "form": "嘟嘟",
+   "gloss": "DuDu；称呼：中性",
+   "needs_context": true,
+   "term": "嘟嘟"
+  },
+  {
+   "entity": null,
+   "form": "团建",
+   "gloss": "戏称一群粉丝集中到评论区发言，或泛指真团体活动；“某家团建”常在质疑该群体集中刷评、投票或对线。",
+   "needs_context": false,
+   "term": "团建"
+  },
+  {
+   "entity": "t:edg",
+   "form": "国电",
+   "gloss": "EDward Gaming（EDG）；称呼：梗称",
+   "needs_context": false,
+   "term": "国电"
+  },
+  {
+   "entity": "p:tangyuan",
+   "form": "圆神",
+   "gloss": "Tangyuan；称呼：中性",
+   "needs_context": false,
+   "term": "圆神"
+  },
+  {
+   "entity": "p:on",
+   "form": "圈恩",
+   "gloss": "ON (Luo Wenjun)；称呼：中性",
+   "needs_context": false,
+   "term": "欧恩"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "圣枪",
+   "gloss": "Flandre (李炫君)；称呼：中性",
+   "needs_context": false,
+   "term": "圣枪"
+  },
+  {
+   "entity": "t:ig",
+   "form": "埃及",
+   "gloss": "Invictus Gaming（iG）；称呼：中性",
+   "needs_context": true,
+   "term": "埃及"
+  },
+  {
+   "entity": "p:tarzan",
+   "form": "塔赞",
+   "gloss": "Tarzan；称呼：中性",
+   "needs_context": false,
+   "term": "塔赞"
+  },
+  {
+   "entity": "p:viper",
+   "form": "外婆",
+   "gloss": "Viper (Park Do-hyeon)；称呼：中性",
+   "needs_context": true,
+   "term": "外婆"
+  },
+  {
+   "entity": "p:doran",
+   "form": "多伦",
+   "gloss": "Doran (Choi Hyeon-jun)；称呼：中性",
+   "needs_context": false,
+   "term": "多兰"
+  },
+  {
+   "entity": "p:doran",
+   "form": "多兰",
+   "gloss": "Doran (Choi Hyeon-jun)；称呼：中性",
+   "needs_context": false,
+   "term": "多兰"
+  },
+  {
+   "entity": "p:viper",
+   "form": "够巧",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；多在比赛发挥不佳时嘲讽",
+   "needs_context": false,
+   "term": "够巧"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "大b",
+   "gloss": "Doinb (Kim Tae-sang)；称呼：梗称",
+   "needs_context": false,
+   "term": "大B"
+  },
+  {
+   "entity": "p:oner",
+   "form": "大o",
+   "gloss": "Oner (Mun Hyeon-jun)；称呼：中性",
+   "needs_context": false,
+   "term": "大O"
+  },
+  {
+   "entity": "p:bigwei",
+   "form": "大伟",
+   "gloss": "BigWei；称呼：中性",
+   "needs_context": false,
+   "term": "大伟"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "大哥",
+   "gloss": "TheShy (姜承録)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": true,
+   "term": "大哥"
+  },
+  {
+   "entity": "p:angel",
+   "form": "大安",
+   "gloss": "Angel；称呼：梗称",
+   "needs_context": true,
+   "term": "大安老师"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "大师",
+   "gloss": "Flandre (Li Xuanjun)；称呼：中性；见于称赞或调侃",
+   "needs_context": true,
+   "term": "大师"
+  },
+  {
+   "entity": "p:maokai",
+   "form": "大树",
+   "gloss": "Maokai；称呼：中性",
+   "needs_context": true,
+   "term": "大树"
+  },
+  {
+   "entity": "p:diable",
+   "form": "大根",
+   "gloss": "Diable (Nam Dae-geun)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "大根"
+  },
+  {
+   "entity": "p:doggo",
+   "form": "大狗",
+   "gloss": "Doggo (Chiu Tzu-chuan)；称呼：中性；早期爱称，亦为自用 ID",
+   "needs_context": false,
+   "term": "小柴犬"
+  },
+  {
+   "entity": "p:weixiao",
+   "form": "大王",
+   "gloss": "WeiXiao (Gao Xuecheng)；称呼：中性；通常是亲昵或尊称",
+   "needs_context": true,
+   "term": "大王"
+  },
+  {
+   "entity": "p:gumayusi",
+   "form": "大蛋",
+   "gloss": "Gumayusi (Lee Min-hyeong)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "大鸡蛋"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "大超",
+   "gloss": "Chovy (Jeong Ji-hoon)；称呼：中性",
+   "needs_context": false,
+   "term": "大超"
+  },
+  {
+   "entity": "p:faker",
+   "form": "大飞",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：梗称；可带嘲讽，也有中性代称和反讽。结合上下文。",
+   "needs_context": false,
+   "term": "大飞"
+  },
+  {
+   "entity": "p:wayward",
+   "form": "大黄",
+   "gloss": "Wayward；称呼：中性",
+   "needs_context": false,
+   "term": "大黄"
+  },
+  {
+   "entity": "p:tian",
+   "form": "天哥",
+   "gloss": "Tian (高天亮)；称呼：中性",
+   "needs_context": false,
+   "term": "天哥"
+  },
+  {
+   "entity": "p:tian",
+   "form": "天帝",
+   "gloss": "Tian (Gao Tianliang)；称呼：梗称；既可用来赞状态回升，也保留了早期嘲讽用法",
+   "needs_context": false,
+   "term": "天帝"
+  },
+  {
+   "entity": "p:tian",
+   "form": "天补",
+   "gloss": "Tian (Gao Tianliang)；称呼：侮辱；通常用于揶揄或给打野归责",
+   "needs_context": false,
+   "term": "天补"
+  },
+  {
+   "entity": "p:taeyoon",
+   "form": "太勇",
+   "gloss": "Taeyoon (Kim Tae-yoon)；称呼：梗称",
+   "needs_context": false,
+   "term": "太勇"
+  },
+  {
+   "entity": "p:peyz",
+   "form": "太子",
+   "gloss": "Peyz (Kim Su-hwan)；称呼：中性；可用于亲昵或强调资源待遇",
+   "needs_context": true,
+   "term": "太子"
+  },
+  {
+   "entity": "p:knight",
+   "form": "太守",
+   "gloss": "Knight (Zhuo Ding)；称呼：侮辱；用于讥讽 Knight",
+   "needs_context": false,
+   "term": "太守"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "头选",
+   "gloss": "TheShy (姜承録)；称呼：侮辱；讽刺 TheShy 时可见，单句复读难以单独确定立场。",
+   "needs_context": false,
+   "term": "头选"
+  },
+  {
+   "entity": "p:creme",
+   "form": "奶油",
+   "gloss": "Creme (林坚) / naiyou；称呼：中性；常作中文 ID 或简称。",
+   "needs_context": false,
+   "term": "奶油"
+  },
+  {
+   "entity": "p:meiko",
+   "form": "妹扣",
+   "gloss": "Meiko (田野)；称呼：梗称",
+   "needs_context": false,
+   "term": "妹扣"
+  },
+  {
+   "entity": "p:meiko",
+   "form": "妹控",
+   "gloss": "Meiko (田野)；称呼：梗称",
+   "needs_context": false,
+   "term": "妹扣"
+  },
+  {
+   "entity": "p:gumayusi",
+   "form": "姑妈",
+   "gloss": "Gumayusi (Lee Min-hyeong)；称呼：中性",
+   "needs_context": false,
+   "term": "姑妈"
+  },
+  {
+   "entity": null,
+   "form": "姜丝",
+   "gloss": "TheShy 粉丝；称呼：梗称；自称时多指 TheShy 粉籍，被他人使用时也可借‘僵尸’谐音带讽刺。",
+   "needs_context": false,
+   "term": "姜丝"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "姜爷",
+   "gloss": "TheShy (姜承録)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "姜爷"
+  },
+  {
+   "entity": "p:wei",
+   "form": "威少",
+   "gloss": "Wei (闫扬威)；称呼：中性",
+   "needs_context": false,
+   "term": "威少"
+  },
+  {
+   "entity": null,
+   "form": "孝子",
+   "gloss": "被指无条件维护某选手或战队的粉丝；贬指护主、替其辩护的粉丝",
+   "needs_context": false,
+   "term": "孝子"
+  },
+  {
+   "entity": "p:scout",
+   "form": "学圣",
+   "gloss": "Scout (Lee Ye-chan)；称呼：中性；“三圣一帝”语境常见，褒贬看用法",
+   "needs_context": false,
+   "term": "学圣"
+  },
+  {
+   "entity": "p:scout",
+   "form": "学弟",
+   "gloss": "Scout (李汭燦)；称呼：中性",
+   "needs_context": false,
+   "term": "小学弟"
+  },
+  {
+   "entity": "p:scout",
+   "form": "学男",
+   "gloss": "Scout (Lee Ye-chan)；称呼：中性",
+   "needs_context": false,
+   "term": "学男"
+  },
+  {
+   "entity": "p:ning",
+   "form": "宁王",
+   "gloss": "Ning；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "宁王"
+  },
+  {
+   "entity": "p:rookie",
+   "form": "宋圣",
+   "gloss": "Rookie (宋义进)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "宋圣"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "宋江",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：侮辱；嘲讽容易被抓、给对手送优势",
+   "needs_context": true,
+   "term": "宋江"
+  },
+  {
+   "entity": "p:zeus",
+   "form": "宙斯",
+   "gloss": "Zeus (Choi Woo-je)；称呼：中性",
+   "needs_context": false,
+   "term": "宙斯"
+  },
+  {
+   "entity": "p:zeus",
+   "form": "宙活",
+   "gloss": "Zeus (Choi Woo-je)；称呼：侮辱；用于取笑 Zeus，也可只是复读直播梗。",
+   "needs_context": false,
+   "term": "宙活"
+  },
+  {
+   "entity": "p:beryl",
+   "form": "宝绿",
+   "gloss": "BeryL (Cho Geon-hee)；称呼：中性",
+   "needs_context": false,
+   "term": "宝绿"
+  },
+  {
+   "entity": null,
+   "form": "宫人",
+   "gloss": "Internal factional infighting, especially between fans of teammates；Usually frames fan conflict as factional drama",
+   "needs_context": false,
+   "term": "宫斗"
+  },
+  {
+   "entity": null,
+   "form": "宫斗",
+   "gloss": "Internal factional infighting, especially between fans of teammates；Usually frames fan conflict as factional drama",
+   "needs_context": false,
+   "term": "宫斗"
+  },
+  {
+   "entity": "p:zeus",
+   "form": "寿司",
+   "gloss": "Zeus (Choi Woo-je)；称呼：中性",
+   "needs_context": false,
+   "term": "寿司"
+  },
+  {
+   "entity": "p:keria",
+   "form": "小k",
+   "gloss": "Keria (Ryu Min-seok)；称呼：中性；常为粉丝亲昵或中性代称",
+   "needs_context": false,
+   "term": "小K"
+  },
+  {
+   "entity": "p:photic",
+   "form": "小p",
+   "gloss": "Photic (Ying Qishen)；称呼：中性；官方旧称，通常亲昵",
+   "needs_context": false,
+   "term": "小P"
+  },
+  {
+   "entity": "p:san",
+   "form": "小伞",
+   "gloss": "San；称呼：中性",
+   "needs_context": false,
+   "term": "伞皇"
+  },
+  {
+   "entity": null,
+   "form": "小号",
+   "gloss": "被怀疑用新注册或不常用账号专门引战的账号；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "冲塔小号"
+  },
+  {
+   "entity": "p:tian",
+   "form": "小天",
+   "gloss": "Tian (高天亮)；称呼：中性",
+   "needs_context": false,
+   "term": "小天"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "小姜",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：中性",
+   "needs_context": false,
+   "term": "小姜"
+  },
+  {
+   "entity": "p:wei",
+   "form": "小威",
+   "gloss": "Wei (闫扬威)；称呼：中性",
+   "needs_context": false,
+   "term": "小威"
+  },
+  {
+   "entity": "p:xiaoxu",
+   "form": "小徐",
+   "gloss": "Xiaoxu；称呼：中性",
+   "needs_context": false,
+   "term": "小徐"
+  },
+  {
+   "entity": "p:xiaofang",
+   "form": "小方",
+   "gloss": "Xiaofang；称呼：中性",
+   "needs_context": false,
+   "term": "小方"
+  },
+  {
+   "entity": "p:ming",
+   "form": "小明",
+   "gloss": "Ming (史森明)；称呼：中性",
+   "needs_context": false,
+   "term": "小明"
+  },
+  {
+   "entity": "p:xiaohao",
+   "form": "小浩",
+   "gloss": "Xiaohao；称呼：中性",
+   "needs_context": false,
+   "term": "小浩"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "小狗",
+   "gloss": "Uzi (简自豪)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": true,
+   "term": "小狗"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "小禄",
+   "gloss": "TheShy (Kang Seung-lok)；称呼：中性",
+   "needs_context": false,
+   "term": "小姜"
+  },
+  {
+   "entity": "p:hang",
+   "form": "小航",
+   "gloss": "Hang；称呼：中性",
+   "needs_context": false,
+   "term": "小航"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "小虎",
+   "gloss": "Xiaohu (李元浩)；称呼：中性",
+   "needs_context": false,
+   "term": "小虎"
+  },
+  {
+   "entity": "p:baolan",
+   "form": "小饱",
+   "gloss": "Baolan (Wang Liuyi)；称呼：梗称；原用于调侃操作“下饭”，也见亲昵复用",
+   "needs_context": false,
+   "term": "小饱"
+  },
+  {
+   "entity": "p:diable",
+   "form": "小鸟",
+   "gloss": "Diable (Nam Dae-geun)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "小鸟"
+  },
+  {
+   "entity": "p:shaoye",
+   "form": "少爷",
+   "gloss": "Shaoye；称呼：中性",
+   "needs_context": true,
+   "term": "少爷"
+  },
+  {
+   "entity": "p:ruler",
+   "form": "尺子",
+   "gloss": "Ruler (Park Jae-hyuk)；称呼：中性",
+   "needs_context": false,
+   "term": "尺子"
+  },
+  {
+   "entity": "p:ruler",
+   "form": "尺帝",
+   "gloss": "Ruler (Park Jae-hyuk)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "尺帝"
+  },
+  {
+   "entity": "p:ruler",
+   "form": "尺弟",
+   "gloss": "Ruler (Park Jae-hyuk)；称呼：侮辱；常用于贬低表现或对位劣势",
+   "needs_context": false,
+   "term": "尺弟"
+  },
+  {
+   "entity": "p:ruler",
+   "form": "尺狗",
+   "gloss": "Ruler (Park Jae-hyuk)；称呼：梗称；Insulting form used by anti-fans",
+   "needs_context": false,
+   "term": "尺老狗"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "尿尿",
+   "gloss": "JackeyLove (Yu Wenbo)；称呼：侮辱；常见针对 JackeyLove 的攻击性外号",
+   "needs_context": false,
+   "term": "尿尿"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "尿畜",
+   "gloss": "JackeyLove (喻文波)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "尿畜"
+  },
+  {
+   "entity": "p:shanji",
+   "form": "山鸡",
+   "gloss": "Shanji；称呼：中性",
+   "needs_context": true,
+   "term": "山鸡"
+  },
+  {
+   "entity": "p:dudu",
+   "form": "岳母",
+   "gloss": "DuDu (Lee Dong-ju)；称呼：中性",
+   "needs_context": true,
+   "term": "岳母"
+  },
+  {
+   "entity": "p:beichuan",
+   "form": "川导",
+   "gloss": "Beichuan；称呼：侮辱；通常调侃比赛操作或决策",
+   "needs_context": false,
+   "term": "川导"
+  },
+  {
+   "entity": "p:knight",
+   "form": "左废",
+   "gloss": "Knight (卓定)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "左废"
+  },
+  {
+   "entity": "p:knight",
+   "form": "左手",
+   "gloss": "Knight (卓定)；称呼：中性",
+   "needs_context": false,
+   "term": "左手"
+  },
+  {
+   "entity": "p:burdol",
+   "form": "布兜",
+   "gloss": "Burdol (Noh Tae-yoon)；称呼：中性",
+   "needs_context": false,
+   "term": "布兜"
+  },
+  {
+   "entity": "p:on",
+   "form": "帅男",
+   "gloss": "ON (Luo Wenjun)；称呼：中性；可用来赞外表",
+   "needs_context": false,
+   "term": "帅男"
+  },
+  {
+   "entity": "p:tian",
+   "form": "广长",
+   "gloss": "Tian (高天亮)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "广长"
+  },
+  {
+   "entity": null,
+   "form": "引流",
+   "gloss": "通过争议话题吸引流量、带动引战的发帖者；指责发帖者为流量制造争端",
+   "needs_context": false,
+   "term": "引流狗"
+  },
+  {
+   "entity": null,
+   "form": "彳亍",
+   "gloss": "A deliberately altered form of 行吧, roughly conceding or accepting with a joking/ironic tone",
+   "needs_context": false,
+   "term": "彳亍"
+  },
+  {
+   "entity": "p:xiaoxu",
+   "form": "徐神",
+   "gloss": "Xiaoxu；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "徐神"
+  },
+  {
+   "entity": "t:wbg",
+   "form": "微博",
+   "gloss": "Weibo Gaming（WBG）；称呼：中性",
+   "needs_context": false,
+   "term": "微博"
+  },
+  {
+   "entity": "p:beishang",
+   "form": "悲伤",
+   "gloss": "beishang；称呼：中性",
+   "needs_context": true,
+   "term": "悲伤"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "惹晒",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "惹晒"
+  },
+  {
+   "entity": "p:knight",
+   "form": "懦手",
+   "gloss": "Knight (卓定)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "懦手"
+  },
+  {
+   "entity": "p:warhorse",
+   "form": "战马",
+   "gloss": "WarHorse；称呼：中性",
+   "needs_context": false,
+   "term": "战马"
+  },
+  {
+   "entity": null,
+   "form": "手粉",
+   "gloss": "Knight（卓定）粉丝；称呼：中性；自称常表示支持 Knight。",
+   "needs_context": false,
+   "term": "手粉"
+  },
+  {
+   "entity": "p:kkoma",
+   "form": "扣马",
+   "gloss": "kkOma；称呼：中性",
+   "needs_context": false,
+   "term": "扣马"
+  },
+  {
+   "entity": "p:zeus",
+   "form": "扫卓",
+   "gloss": "Zeus (Choi Woo-je)；称呼：侮辱；用于取笑 Zeus，也可只是复读直播梗。",
+   "needs_context": false,
+   "term": "宙活"
+  },
+  {
+   "entity": "p:zeus",
+   "form": "扫帚",
+   "gloss": "Zeus (Choi Woo-je)；称呼：侮辱；用于取笑 Zeus，也可只是复读直播梗。",
+   "needs_context": false,
+   "term": "宙活"
+  },
+  {
+   "entity": "p:knight",
+   "form": "批手",
+   "gloss": "Knight (Zhuo Ding)；称呼：侮辱；通常用来贬低 Knight",
+   "needs_context": false,
+   "term": "批手"
+  },
+  {
+   "entity": null,
+   "form": "抗抗",
+   "gloss": "抗压背锅吧或抗吧的吧友；可作自称、昵称，也可贬称对方是抗吧来客。",
+   "needs_context": false,
+   "term": "抗抗"
+  },
+  {
+   "entity": null,
+   "form": "抗韩",
+   "gloss": "The stance or project of defeating Korean/LCK teams",
+   "needs_context": false,
+   "term": "抗韩"
+  },
+  {
+   "entity": "p:karsa",
+   "form": "披萨",
+   "gloss": "Karsa (洪浩轩)；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "披萨"
+  },
+  {
+   "entity": "p:karsa",
+   "form": "拉哥",
+   "gloss": "Karsa (洪浩轩)；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "拉哥"
+  },
+  {
+   "entity": null,
+   "form": "拉踩",
+   "gloss": "通过贬低一方来抬高另一方；指责他人拉踩通常表达对比较方式不满。注意是谁被踩、谁被抬。",
+   "needs_context": false,
+   "term": "拉踩"
+  },
+  {
+   "entity": "p:wako",
+   "form": "挖口",
+   "gloss": "Wako；称呼：中性",
+   "needs_context": false,
+   "term": "挖口"
+  },
+  {
+   "entity": "p:wako",
+   "form": "挖扣",
+   "gloss": "Wako；称呼：中性",
+   "needs_context": false,
+   "term": "挖扣"
+  },
+  {
+   "entity": null,
+   "form": "捞🐔",
+   "gloss": "Rookie (Song Eui-jin)；嘲讽 Rookie 发挥差",
+   "needs_context": false,
+   "term": "捞🐔"
+  },
+  {
+   "entity": null,
+   "form": "摊杂",
+   "gloss": "T1 粉丝；称呼：梗称；作对手称呼时多带嘲讽，也可由 T1 粉丝自嘲。",
+   "needs_context": false,
+   "term": "摊杂"
+  },
+  {
+   "entity": "p:morgan",
+   "form": "摩根",
+   "gloss": "Morgan；称呼：中性",
+   "needs_context": true,
+   "term": "魔根"
+  },
+  {
+   "entity": "p:crisp",
+   "form": "撕少",
+   "gloss": "Crisp；称呼：梗称",
+   "needs_context": false,
+   "term": "撕少"
+  },
+  {
+   "entity": null,
+   "form": "攤雜",
+   "gloss": "T1 粉丝；称呼：梗称；作对手称呼时多带嘲讽，也可由 T1 粉丝自嘲。",
+   "needs_context": false,
+   "term": "摊杂"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "断手",
+   "gloss": "TheShy (姜承録)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "断手"
+  },
+  {
+   "entity": "t:ig",
+   "form": "断电",
+   "gloss": "Invictus Gaming（iG，老 LPL 外号）；称呼：侮辱；用作昵称时调侃 iG，需看是否与其他队的‘电’系外号并列。",
+   "needs_context": false,
+   "term": "断电"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "断触",
+   "gloss": "TheShy (姜承録)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "断触"
+  },
+  {
+   "entity": "p:elk",
+   "form": "旧梦",
+   "gloss": "Elk (赵嘉豪)；称呼：中性",
+   "needs_context": false,
+   "term": "旧梦"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "明凯",
+   "gloss": "Clearlove (明凯)；称呼：中性",
+   "needs_context": false,
+   "term": "明凯"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "晒哥",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "晒哥"
+  },
+  {
+   "entity": null,
+   "form": "晒粉",
+   "gloss": "TheShy 粉丝；称呼：中性",
+   "needs_context": false,
+   "term": "晒粉"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "暗凯",
+   "gloss": "Clearlove (明凯)；称呼：中性",
+   "needs_context": false,
+   "term": "暗凯"
+  },
+  {
+   "entity": "p:zuian",
+   "form": "最安",
+   "gloss": "ZUIAN；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "最安"
+  },
+  {
+   "entity": null,
+   "form": "本质",
+   "gloss": "用于声称某种解释才是事情核心的表达；可能是认真归因，也常用于粉圈争论中的立场总结，单词本身不揭示立场",
+   "needs_context": false,
+   "term": "本质"
+  },
+  {
+   "entity": "p:teddy",
+   "form": "机长",
+   "gloss": "Teddy；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": true,
+   "term": "机长"
+  },
+  {
+   "entity": "p:faker",
+   "form": "李哥",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "李哥"
+  },
+  {
+   "entity": "t:lng",
+   "form": "李宁",
+   "gloss": "LNG Esports（LNG）；称呼：中性",
+   "needs_context": true,
+   "term": "李宁"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "杰克",
+   "gloss": "JackeyLove (喻文波)；称呼：中性",
+   "needs_context": false,
+   "term": "杰克"
+  },
+  {
+   "entity": "p:jiejie",
+   "form": "杰哥",
+   "gloss": "Jiejie (Zhao Lijie)；称呼：中性；常为亲昵称呼",
+   "needs_context": false,
+   "term": "杰哥"
+  },
+  {
+   "entity": "p:jiejie",
+   "form": "杰杰",
+   "gloss": "Jiejie (赵礼杰)；称呼：中性",
+   "needs_context": false,
+   "term": "杰杰"
+  },
+  {
+   "entity": null,
+   "form": "极粉",
+   "gloss": "iG 粉丝；称呼：中性；友好自称多，也会被对立阵营拿去反串。",
+   "needs_context": false,
+   "term": "极粉"
+  },
+  {
+   "entity": "t:ig",
+   "form": "极队",
+   "gloss": "Invictus Gaming（iG）；称呼：中性",
+   "needs_context": false,
+   "term": "极队"
+  },
+  {
+   "entity": "p:cryin",
+   "form": "果皇",
+   "gloss": "Cryin；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "果皇"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "枪哥",
+   "gloss": "Flandre (李炫君)；称呼：中性",
+   "needs_context": false,
+   "term": "圣枪"
+  },
+  {
+   "entity": "p:doggo",
+   "form": "柴犬",
+   "gloss": "Doggo (Chiu Tzu-chuan)；称呼：中性；早期爱称，亦为自用 ID",
+   "needs_context": false,
+   "term": "小柴犬"
+  },
+  {
+   "entity": "t:tes",
+   "form": "桃博",
+   "gloss": "Top Esports（TES）；称呼：中性",
+   "needs_context": false,
+   "term": "桃博"
+  },
+  {
+   "entity": "p:fofo",
+   "form": "椅男",
+   "gloss": "FoFo (Chu Chun-lan)；称呼：侮辱；常借电竞椅梗嘲讽 FoFo",
+   "needs_context": false,
+   "term": "椅男"
+  },
+  {
+   "entity": null,
+   "form": "極粉",
+   "gloss": "iG 粉丝；称呼：中性；友好自称多，也会被对立阵营拿去反串。",
+   "needs_context": false,
+   "term": "极粉"
+  },
+  {
+   "entity": "t:ig",
+   "form": "極隊",
+   "gloss": "Invictus Gaming（iG）；称呼：中性",
+   "needs_context": false,
+   "term": "极队"
+  },
+  {
+   "entity": "p:on",
+   "form": "欧恩",
+   "gloss": "ON (Luo Wenjun)；称呼：中性",
+   "needs_context": false,
+   "term": "欧恩"
+  },
+  {
+   "entity": null,
+   "form": "欧杂",
+   "gloss": "欧洲赛区（现 LEC）队伍或选手的支持者；称呼：侮辱；揶揄看好欧洲赛区的人，有时是熟人玩笑。",
+   "needs_context": false,
+   "term": "欧杂"
+  },
+  {
+   "entity": "p:viper",
+   "form": "歪破",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "歪破"
+  },
+  {
+   "entity": "p:heru",
+   "form": "死神",
+   "gloss": "Heru (Kim Min-seong) / PYL (Chen Bo)；称呼：侮辱；讥讽或打趣选手在比赛里阵亡频繁",
+   "needs_context": true,
+   "term": "死神"
+  },
+  {
+   "entity": "p:viper",
+   "form": "毒蛇",
+   "gloss": "Viper (Park Do-hyeon)；称呼：中性",
+   "needs_context": false,
+   "term": "毒蛇"
+  },
+  {
+   "entity": null,
+   "form": "氧望",
+   "gloss": "氧望体育，选手经纪公司；「氧望狗」「氧望三头犬」「氧望水军」骂被认为替氧望放消息、带节奏的爆料号和营销号，不是骂某个选手或战队",
+   "needs_context": false,
+   "term": "氧望"
+  },
+  {
+   "entity": null,
+   "form": "水军",
+   "gloss": "被怀疑受雇批量发帖或刷评的账号；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "水军"
+  },
+  {
+   "entity": null,
+   "form": "水母",
+   "gloss": "JackeyLove 粉丝；称呼：侮辱；可调侃或讥讽；需要查看说话人是否在自称。",
+   "needs_context": true,
+   "term": "水母"
+  },
+  {
+   "entity": null,
+   "form": "水粉",
+   "gloss": "JackeyLove 粉丝；称呼：中性",
+   "needs_context": false,
+   "term": "水粉"
+  },
+  {
+   "entity": null,
+   "form": "水鬼",
+   "gloss": "JackeyLove / TES-associated fans, used as a pejorative fan label；称呼：侮辱",
+   "needs_context": false,
+   "term": "水鬼"
+  },
+  {
+   "entity": null,
+   "form": "水黑",
+   "gloss": "JackeyLove 的反对者或经常批评他的人；称呼：侮辱；常由阿水支持者指责对方偏见。",
+   "needs_context": false,
+   "term": "水黑"
+  },
+  {
+   "entity": null,
+   "form": "氵鬼",
+   "gloss": "JackeyLove / TES-associated fans, used as a pejorative fan label；称呼：侮辱",
+   "needs_context": false,
+   "term": "水鬼"
+  },
+  {
+   "entity": null,
+   "form": "氵👻",
+   "gloss": "JackeyLove / TES-associated fans, used as a pejorative fan label；称呼：侮辱",
+   "needs_context": false,
+   "term": "水鬼"
+  },
+  {
+   "entity": "p:tangyuan",
+   "form": "汤圆",
+   "gloss": "Tangyuan；称呼：中性",
+   "needs_context": true,
+   "term": "汤圆"
+  },
+  {
+   "entity": null,
+   "form": "沙盒",
+   "gloss": "Sandbox Gaming／Liiv SANDBOX，BNK FEARX（BFX）的前身；称呼：中性",
+   "needs_context": false,
+   "term": "沙盒"
+  },
+  {
+   "entity": "p:rookie",
+   "form": "泡面",
+   "gloss": "Rookie (Song Eui-jin)；称呼：侮辱；在 IG 人名列表中常用来揶揄 Rookie",
+   "needs_context": false,
+   "term": "泡面"
+  },
+  {
+   "entity": null,
+   "form": "注销",
+   "gloss": "指控对方发言后注销账号、换新号继续发言；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "注销换号"
+  },
+  {
+   "entity": "p:taeyoon",
+   "form": "泰勇",
+   "gloss": "Taeyoon；称呼：中性",
+   "needs_context": false,
+   "term": "泰勇"
+  },
+  {
+   "entity": "p:tarzan",
+   "form": "泰山",
+   "gloss": "Tarzan (Lee Seung-yong)；称呼：中性",
+   "needs_context": true,
+   "term": "泰山"
+  },
+  {
+   "entity": "p:huanfeng",
+   "form": "海王",
+   "gloss": "Huanfeng；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": true,
+   "term": "海王"
+  },
+  {
+   "entity": "p:haichao",
+   "form": "海超",
+   "gloss": "Haichao；称呼：中性",
+   "needs_context": false,
+   "term": "海超"
+  },
+  {
+   "entity": null,
+   "form": "涅槃",
+   "gloss": "In current LPL usage, the lower competitive group in the league's split format; in older usage it may metaphorically mean revival after decline",
+   "needs_context": false,
+   "term": "涅槃"
+  },
+  {
+   "entity": null,
+   "form": "涅盘",
+   "gloss": "In current LPL usage, the lower competitive group in the league's split format; in older usage it may metaphorically mean revival after decline",
+   "needs_context": false,
+   "term": "涅槃"
+  },
+  {
+   "entity": null,
+   "form": "淀粉",
+   "gloss": "EDG 粉丝；称呼：梗称；自称时可指向 EDG 粉籍。",
+   "needs_context": true,
+   "term": "淀粉"
+  },
+  {
+   "entity": null,
+   "form": "清算",
+   "gloss": "Calling for or anticipating retrospective blame/accountability after a result or controversy",
+   "needs_context": false,
+   "term": "清算"
+  },
+  {
+   "entity": "t:tes",
+   "form": "滔博",
+   "gloss": "Top Esports (TES)；称呼：中性",
+   "needs_context": false,
+   "term": "滔搏"
+  },
+  {
+   "entity": "t:tes",
+   "form": "滔搏",
+   "gloss": "Top Esports (TES)；称呼：中性",
+   "needs_context": false,
+   "term": "滔搏"
+  },
+  {
+   "entity": "p:light",
+   "form": "灯皇",
+   "gloss": "Light；称呼：梗称",
+   "needs_context": false,
+   "term": "灯皇"
+  },
+  {
+   "entity": "p:light",
+   "form": "灯神",
+   "gloss": "Light；称呼：中性",
+   "needs_context": false,
+   "term": "灯神"
+  },
+  {
+   "entity": "p:loveling",
+   "form": "灵药",
+   "gloss": "Loveling (Yin Le)；称呼：中性",
+   "needs_context": true,
+   "term": "灵药"
+  },
+  {
+   "entity": "p:wei",
+   "form": "炎帝",
+   "gloss": "Wei (Yan Yangwei)；称呼：侮辱；常取谐音调侃",
+   "needs_context": true,
+   "term": "炎帝"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "热晒",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "惹晒"
+  },
+  {
+   "entity": "p:yagao",
+   "form": "牙膏",
+   "gloss": "Yagao；称呼：中性",
+   "needs_context": false,
+   "term": "牙膏"
+  },
+  {
+   "entity": "p:nuguri",
+   "form": "牛宝",
+   "gloss": "Nuguri；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "牛宝"
+  },
+  {
+   "entity": "p:steak",
+   "form": "牛排",
+   "gloss": "Steak；称呼：中性",
+   "needs_context": false,
+   "term": "牛排"
+  },
+  {
+   "entity": "p:cube",
+   "form": "牢戴",
+   "gloss": "Cube；称呼：侮辱",
+   "needs_context": false,
+   "term": "牢戴"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "牢枪",
+   "gloss": "Flandre (李炫君)；称呼：梗称",
+   "needs_context": false,
+   "term": "牢枪"
+  },
+  {
+   "entity": "p:tarzan",
+   "form": "牢赞",
+   "gloss": "Tarzan；称呼：梗称",
+   "needs_context": false,
+   "term": "牢赞"
+  },
+  {
+   "entity": null,
+   "form": "狗吹",
+   "gloss": "Uzi 粉丝；称呼：侮辱；狗吹早年用于讽刺吹捧 Uzi。狗粉亦可中性或自称。",
+   "needs_context": false,
+   "term": "狗吹"
+  },
+  {
+   "entity": null,
+   "form": "狗粉",
+   "gloss": "Uzi 的粉丝；称呼：中性；较中性的泛称，可自称，也可在带攻击的句子中使用。",
+   "needs_context": false,
+   "term": "狗粉"
+  },
+  {
+   "entity": null,
+   "form": "狗黑",
+   "gloss": "Uzi 的黑粉、反对者或常批评他的人；称呼：侮辱；常由 Uzi 支持者指责对方偏见，也可自嘲。",
+   "needs_context": false,
+   "term": "狗黑"
+  },
+  {
+   "entity": "p:raptor",
+   "form": "猛禽",
+   "gloss": "Raptor (Jeon Eo-jin)；称呼：中性",
+   "needs_context": true,
+   "term": "猛禽"
+  },
+  {
+   "entity": null,
+   "form": "猪仔",
+   "gloss": "EDG 粉丝；称呼：梗称；见于粉丝自称和戏称。",
+   "needs_context": false,
+   "term": "猪仔"
+  },
+  {
+   "entity": null,
+   "form": "猪崽",
+   "gloss": "EDG 粉丝；称呼：梗称；见于粉丝自称和戏称。",
+   "needs_context": false,
+   "term": "猪仔"
+  },
+  {
+   "entity": null,
+   "form": "猪杂",
+   "gloss": "EDG 粉丝，有时也泛指 Clearlove 粉丝；称呼：侮辱；常用于攻击 EDG 粉丝或指其护短。",
+   "needs_context": false,
+   "term": "猪杂"
+  },
+  {
+   "entity": "t:edg",
+   "form": "猪队",
+   "gloss": "EDward Gaming (EDG)；称呼：梗称；Often teasing or disparaging; EDG supporters may reclaim it",
+   "needs_context": false,
+   "term": "猪队"
+  },
+  {
+   "entity": "p:cat",
+   "form": "猫皇",
+   "gloss": "Cat (Wu Yao)；称呼：梗称；原为选手时代的辈分梗，也用于指后来的赛事解说",
+   "needs_context": false,
+   "term": "猫皇"
+  },
+  {
+   "entity": null,
+   "form": "猴孙",
+   "gloss": "Doinb 粉丝；称呼：侮辱；用来讽刺 Doinb 的拥护者。",
+   "needs_context": false,
+   "term": "猴孙"
+  },
+  {
+   "entity": "p:tian",
+   "form": "玉玉",
+   "gloss": "Tian (高天亮)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "玉玉"
+  },
+  {
+   "entity": "p:faker",
+   "form": "瓜皮",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：梗称",
+   "needs_context": false,
+   "term": "瓜皮"
+  },
+  {
+   "entity": "p:hena",
+   "form": "甜菜",
+   "gloss": "Hena (Park Jeung-hwan)；称呼：梗称；来自队友调侃容易脸红",
+   "needs_context": true,
+   "term": "甜菜"
+  },
+  {
+   "entity": "t:edg",
+   "form": "电宝",
+   "gloss": "EDward Gaming (EDG)；称呼：中性；对 EDG 的亲昵或带笑吐槽。",
+   "needs_context": false,
+   "term": "电宝"
+  },
+  {
+   "entity": null,
+   "form": "电粉",
+   "gloss": "EDG 粉丝；称呼：梗称；自称时可指向 EDG 粉籍。",
+   "needs_context": false,
+   "term": "淀粉"
+  },
+  {
+   "entity": null,
+   "form": "白子",
+   "gloss": "A supporter or fan of a player or team；Usually identifies a supporter; may be used derisively by opponents",
+   "needs_context": false,
+   "term": "白子"
+  },
+  {
+   "entity": "p:viper",
+   "form": "白巧",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "白巧"
+  },
+  {
+   "entity": "t:rng",
+   "form": "皇族",
+   "gloss": "Royal Never Give Up (RNG), originally Royal Club；称呼：中性",
+   "needs_context": true,
+   "term": "皇族"
+  },
+  {
+   "entity": null,
+   "form": "皇杂",
+   "gloss": "RNG fans, often specifically fans portrayed as extreme or combative；称呼：梗称",
+   "needs_context": false,
+   "term": "皇杂"
+  },
+  {
+   "entity": "p:peyz",
+   "form": "皮蛋",
+   "gloss": "Peyz (Kim Su-hwan)；称呼：侮辱",
+   "needs_context": false,
+   "term": "皮蛋"
+  },
+  {
+   "entity": "p:scout",
+   "form": "盗圣",
+   "gloss": "Scout (Lee Ye-chan)；称呼：侮辱；通常为贬称，会出现在讨论荣誉归属的争吵中",
+   "needs_context": false,
+   "term": "盗圣"
+  },
+  {
+   "entity": "p:xun",
+   "form": "眉毛",
+   "gloss": "Xun；称呼：侮辱",
+   "needs_context": true,
+   "term": "眉毛"
+  },
+  {
+   "entity": "p:kanavi",
+   "form": "看片",
+   "gloss": "Kanavi；称呼：侮辱",
+   "needs_context": false,
+   "term": "看片哥"
+  },
+  {
+   "entity": "p:doinb",
+   "form": "硬币",
+   "gloss": "Doinb；称呼：中性",
+   "needs_context": true,
+   "term": "硬币哥"
+  },
+  {
+   "entity": "p:zz1tai",
+   "form": "碟男",
+   "gloss": "Zz1tai (Liu Zhihao)；称呼：梗称；老视频梗，常见为戏称",
+   "needs_context": false,
+   "term": "碟男"
+  },
+  {
+   "entity": "t:gen",
+   "form": "碱基",
+   "gloss": "Gen.G；称呼：中性；谐音昵称，语气可中性或调侃。",
+   "needs_context": true,
+   "term": "碱基"
+  },
+  {
+   "entity": null,
+   "form": "碱杂",
+   "gloss": "Gen.G 粉丝；称呼：梗称；有观众自嘲或认亲，也可用作“某队杂”式嘲称。",
+   "needs_context": false,
+   "term": "碱杂"
+  },
+  {
+   "entity": "p:teddy",
+   "form": "磁铁",
+   "gloss": "Teddy (Park Jin-seong)；称呼：中性",
+   "needs_context": true,
+   "term": "磁铁"
+  },
+  {
+   "entity": "p:leave",
+   "form": "礼物",
+   "gloss": "Leave (Hu Hongchao)；称呼：侮辱；既能作中性代称，也常被用于“送礼”反讽",
+   "needs_context": false,
+   "term": "礼物"
+  },
+  {
+   "entity": "p:zeus",
+   "form": "神王",
+   "gloss": "Zeus (Choi Woo-je)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "神王"
+  },
+  {
+   "entity": "p:showmaker",
+   "form": "秀妹",
+   "gloss": "ShowMaker (Heo Su)；称呼：中性",
+   "needs_context": false,
+   "term": "秀妹"
+  },
+  {
+   "entity": "p:showmaker",
+   "form": "秀神",
+   "gloss": "ShowMaker (Heo Su)；称呼：中性",
+   "needs_context": false,
+   "term": "秀妹"
+  },
+  {
+   "entity": "p:faker",
+   "form": "科四",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：侮辱；在骂战中通常用来攻击或挑衅 Faker／T1 粉丝。遇到学车话题可按字面义。",
+   "needs_context": false,
+   "term": "科四"
+  },
+  {
+   "entity": null,
+   "form": "科杂",
+   "gloss": "Faker 粉丝；称呼：梗称；黑称，也有 Faker 支持者自称。",
+   "needs_context": false,
+   "term": "科杂"
+  },
+  {
+   "entity": null,
+   "form": "科黑",
+   "gloss": "Faker 的黑粉或经常批评他的人；称呼：侮辱；对他人说时多指责其对 Faker 有偏见。",
+   "needs_context": false,
+   "term": "科黑"
+  },
+  {
+   "entity": "p:cube",
+   "form": "粗比",
+   "gloss": "Cube；称呼：梗称",
+   "needs_context": false,
+   "term": "粗鄙"
+  },
+  {
+   "entity": "p:cube",
+   "form": "粗鄙",
+   "gloss": "Cube；称呼：梗称",
+   "needs_context": true,
+   "term": "粗鄙"
+  },
+  {
+   "entity": "p:knight",
+   "form": "糯手",
+   "gloss": "Knight (卓定)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "懦手"
+  },
+  {
+   "entity": "p:zika",
+   "form": "紫卡",
+   "gloss": "Zika；称呼：中性",
+   "needs_context": false,
+   "term": "紫卡"
+  },
+  {
+   "entity": null,
+   "form": "綜皇",
+   "gloss": "KING-ZONE DragonX (KZ)，今 DRX 的历史前身；称呼：中性",
+   "needs_context": false,
+   "term": "综皇"
+  },
+  {
+   "entity": "p:hongq",
+   "form": "红q",
+   "gloss": "HongQ；称呼：中性",
+   "needs_context": false,
+   "term": "红Q"
+  },
+  {
+   "entity": "p:homme",
+   "form": "红米",
+   "gloss": "Homme；称呼：中性",
+   "needs_context": false,
+   "term": "红米"
+  },
+  {
+   "entity": null,
+   "form": "结晶",
+   "gloss": "被指即使遭遇争议或失利也死忠护主的粉丝；批评该粉丝群护短，这个词偶尔也被用来自嘲。",
+   "needs_context": false,
+   "term": "结晶粉"
+  },
+  {
+   "entity": null,
+   "form": "综皇",
+   "gloss": "KING-ZONE DragonX (KZ)，今 DRX 的历史前身；称呼：中性",
+   "needs_context": false,
+   "term": "综皇"
+  },
+  {
+   "entity": "p:lvmao",
+   "form": "绿毛",
+   "gloss": "LvMao；称呼：中性",
+   "needs_context": false,
+   "term": "绿毛"
+  },
+  {
+   "entity": "p:zuian",
+   "form": "罪安",
+   "gloss": "ZUIAN；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "罪安"
+  },
+  {
+   "entity": "p:deft",
+   "form": "羊驼",
+   "gloss": "Deft；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "羊驼"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "羞哥",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "害羞哥"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "羞男",
+   "gloss": "TheShy (姜承録)；称呼：中性",
+   "needs_context": false,
+   "term": "羞男"
+  },
+  {
+   "entity": "p:oner",
+   "form": "翔平",
+   "gloss": "Oner (Mun Hyeon-jun)；称呼：梗称；用来夸表现或玩大谷翔平梗",
+   "needs_context": false,
+   "term": "On谷"
+  },
+  {
+   "entity": "p:viper",
+   "form": "老公",
+   "gloss": "Viper (Park Do-hyeon)；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "老公"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "老冰",
+   "gloss": "JackeyLove (喻文波)；称呼：侮辱；从「阿水」到「冰」，调侃 JackeyLove 体型变化；弹幕也刷「冰冰冰」，按用户规则调侃算侮辱",
+   "needs_context": false,
+   "term": "老冰"
+  },
+  {
+   "entity": "p:flandre",
+   "form": "老枪",
+   "gloss": "Flandre (李炫君)；称呼：中性",
+   "needs_context": false,
+   "term": "老枪"
+  },
+  {
+   "entity": "p:beryl",
+   "form": "老绿",
+   "gloss": "BeryL (Cho Geon-hee)；称呼：中性",
+   "needs_context": false,
+   "term": "宝绿"
+  },
+  {
+   "entity": "p:rookie",
+   "form": "肉鸡",
+   "gloss": "Rookie (宋义进)；称呼：中性",
+   "needs_context": false,
+   "term": "肉鸡"
+  },
+  {
+   "entity": "p:wei",
+   "form": "肥墩",
+   "gloss": "Wei (Yan Yangwei)；称呼：中性；有队友熟人式打趣，也可能被借来讥讽体型",
+   "needs_context": false,
+   "term": "肥墩"
+  },
+  {
+   "entity": "p:knight",
+   "form": "胎手",
+   "gloss": "Knight (卓定)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "胎手"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "胎虎",
+   "gloss": "Xiaohu (李元浩)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "胎虎"
+  },
+  {
+   "entity": "p:peyz",
+   "form": "胚子",
+   "gloss": "Peyz (Kim Su-hwan)；称呼：中性",
+   "needs_context": false,
+   "term": "胚子"
+  },
+  {
+   "entity": "p:sask",
+   "form": "脚神",
+   "gloss": "Sask (Zhou Yixiang)；称呼：中性",
+   "needs_context": false,
+   "term": "脚神"
+  },
+  {
+   "entity": null,
+   "form": "腐乳",
+   "gloss": "A team or player repeatedly defeated by another, i.e. the latter's 'victim'",
+   "needs_context": false,
+   "term": "腐乳"
+  },
+  {
+   "entity": "p:957",
+   "form": "腿哥",
+   "gloss": "957 (Ke Changyu)；称呼：中性；常作亲昵或尊称",
+   "needs_context": false,
+   "term": "腿哥"
+  },
+  {
+   "entity": "p:yagao",
+   "form": "膏膏",
+   "gloss": "Yagao；称呼：中性",
+   "needs_context": false,
+   "term": "膏膏"
+  },
+  {
+   "entity": "p:rookie",
+   "form": "至圣",
+   "gloss": "Rookie (宋义进)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "宋圣"
+  },
+  {
+   "entity": "t:ig",
+   "form": "艾极",
+   "gloss": "Invictus Gaming（iG）；称呼：中性",
+   "needs_context": false,
+   "term": "埃及"
+  },
+  {
+   "entity": "p:peanut",
+   "form": "花生",
+   "gloss": "Peanut；称呼：中性；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "小花生"
+  },
+  {
+   "entity": "t:sn",
+   "form": "苏宁",
+   "gloss": "Suning，WBG 英雄联盟分部的前身；称呼：中性",
+   "needs_context": true,
+   "term": "苏宁"
+  },
+  {
+   "entity": "p:caomei",
+   "form": "草莓",
+   "gloss": "CaoMei；称呼：梗称",
+   "needs_context": true,
+   "term": "草莓"
+  },
+  {
+   "entity": "p:lehends",
+   "form": "莲子",
+   "gloss": "Lehends；称呼：中性",
+   "needs_context": false,
+   "term": "莲子"
+  },
+  {
+   "entity": "p:meiko",
+   "form": "莲男",
+   "gloss": "Meiko (田野)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "莲男"
+  },
+  {
+   "entity": "p:meiko",
+   "form": "莲皇",
+   "gloss": "Meiko (田野)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "莲皇"
+  },
+  {
+   "entity": "p:doggo",
+   "form": "菜狗",
+   "gloss": "Doggo (Chiu Tzu-chuan)；称呼：梗称；常批评该场发挥，也有粉丝玩梗",
+   "needs_context": false,
+   "term": "菜狗"
+  },
+  {
+   "entity": "t:edg",
+   "form": "菜电",
+   "gloss": "EDward Gaming（EDG）；称呼：侮辱；讥讽 EDG 战绩或发挥不佳。",
+   "needs_context": false,
+   "term": "菜电"
+  },
+  {
+   "entity": "p:photic",
+   "form": "萧p",
+   "gloss": "Photic (Ying Qishen)；称呼：梗称",
+   "needs_context": false,
+   "term": "萧P"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "虎帝",
+   "gloss": "Xiaohu (李元浩)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": false,
+   "term": "虎帝"
+  },
+  {
+   "entity": null,
+   "form": "虎粉",
+   "gloss": "Xiaohu（李元浩）粉丝；称呼：中性；自称一般表达支持 Xiaohu。",
+   "needs_context": false,
+   "term": "虎粉"
+  },
+  {
+   "entity": "p:smlz",
+   "form": "蚂蟥",
+   "gloss": "Smlz；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": true,
+   "term": "蚂蟥"
+  },
+  {
+   "entity": "p:viper",
+   "form": "蛇大",
+   "gloss": "Viper (Park Do-hyeon)；称呼：梗称；由 ID Viper（毒蛇）而来；「蛇头」经主播使用带贬义，粉丝应援也用",
+   "needs_context": false,
+   "term": "蛇大"
+  },
+  {
+   "entity": "p:viper",
+   "form": "蛇头",
+   "gloss": "Viper (Park Do-hyeon)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "蛇头"
+  },
+  {
+   "entity": "p:viper",
+   "form": "蛇蛇",
+   "gloss": "Viper (Park Do-hyeon)；称呼：中性",
+   "needs_context": false,
+   "term": "毒蛇"
+  },
+  {
+   "entity": "t:snake",
+   "form": "蛇队",
+   "gloss": "Snake Esports（Snake），LNG 的前身；称呼：中性",
+   "needs_context": false,
+   "term": "蛇队"
+  },
+  {
+   "entity": "p:faker",
+   "form": "蜗壳",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：梗称",
+   "needs_context": false,
+   "term": "蜗壳"
+  },
+  {
+   "entity": "p:faker",
+   "form": "蝌抖",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "蝌抖"
+  },
+  {
+   "entity": null,
+   "form": "蝌蚪",
+   "gloss": "Faker 粉丝，尤其指被批评言论过激的粉丝；称呼：侮辱；多表明对被称为蝌蚪的一方不满；可见自称。",
+   "needs_context": false,
+   "term": "蝌蚪"
+  },
+  {
+   "entity": "p:viper",
+   "form": "蝰蛇",
+   "gloss": "Viper (Park Do-hyeon)；称呼：中性",
+   "needs_context": false,
+   "term": "毒蛇"
+  },
+  {
+   "entity": null,
+   "form": "表哥",
+   "gloss": "被怀疑为某选手或俱乐部组织控评、点赞点踩的团队；常被用来解释对自己不利的票数；An accusation about who is posting, not a stance; never a label.",
+   "needs_context": false,
+   "term": "表哥团队"
+  },
+  {
+   "entity": "p:letme",
+   "form": "让帝",
+   "gloss": "Letme；称呼：梗称；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "让帝"
+  },
+  {
+   "entity": null,
+   "form": "许÷",
+   "gloss": "ShowMaker (Heo Su)；称呼：侮辱",
+   "needs_context": false,
+   "term": "许哥是区"
+  },
+  {
+   "entity": "p:showmaker",
+   "form": "许哥",
+   "gloss": "ShowMaker；称呼：中性",
+   "needs_context": false,
+   "term": "许哥"
+  },
+  {
+   "entity": "p:showmaker",
+   "form": "许秀",
+   "gloss": "ShowMaker；称呼：中性",
+   "needs_context": false,
+   "term": "许哥"
+  },
+  {
+   "entity": "p:clearlove",
+   "form": "诺言",
+   "gloss": "Clearlove (Ming Kai)；称呼：中性",
+   "needs_context": true,
+   "term": "诺言"
+  },
+  {
+   "entity": "t:rng",
+   "form": "贵电",
+   "gloss": "Royal Never Give Up（RNG）；称呼：侮辱；跟‘国电’系列称呼一起调侃 RNG。",
+   "needs_context": false,
+   "term": "贵电"
+  },
+  {
+   "entity": "p:mlxg",
+   "form": "贵男",
+   "gloss": "Mlxg；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "贵族打野"
+  },
+  {
+   "entity": null,
+   "form": "费拉",
+   "gloss": "Used in a polemical claim that LPL competitiveness contrasts with perceived weakness in society; not a stable team/player label",
+   "needs_context": false,
+   "term": "费拉不堪"
+  },
+  {
+   "entity": "p:elk",
+   "form": "赵大",
+   "gloss": "Elk (赵嘉豪)；称呼：中性",
+   "needs_context": false,
+   "term": "赵大"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "超威",
+   "gloss": "Chovy (Jeong Ji-hoon)；称呼：中性",
+   "needs_context": false,
+   "term": "超威"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "超薇",
+   "gloss": "Chovy (Jeong Ji-hoon)；称呼：梗称",
+   "needs_context": false,
+   "term": "超薇"
+  },
+  {
+   "entity": "t:tt",
+   "form": "踢踢",
+   "gloss": "ThunderTalk Gaming（TT）；称呼：中性",
+   "needs_context": false,
+   "term": "踢踢"
+  },
+  {
+   "entity": null,
+   "form": "软粉",
+   "gloss": "RNG粉丝；称呼：梗称；常作粉丝自称",
+   "needs_context": false,
+   "term": "软泥怪"
+  },
+  {
+   "entity": "t:ns",
+   "form": "農心",
+   "gloss": "Nongshim RedForce（NS）；称呼：中性",
+   "needs_context": false,
+   "term": "农心"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "送姜",
+   "gloss": "TheShy (姜承録)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "送姜"
+  },
+  {
+   "entity": "p:peyz",
+   "form": "配子",
+   "gloss": "Peyz (Kim Su-hwan)；称呼：中性",
+   "needs_context": true,
+   "term": "配子"
+  },
+  {
+   "entity": null,
+   "form": "野中",
+   "gloss": "「野种」的谐音或缩写，骂人；称呼：侮辱；hyz、皇野中骂 RNG 粉丝；「上野中」另见该条",
+   "needs_context": false,
+   "term": "野中"
+  },
+  {
+   "entity": null,
+   "form": "野种",
+   "gloss": "「野种」的谐音或缩写，骂人；hyz、皇野中骂 RNG 粉丝；「上野中」另见该条",
+   "needs_context": false,
+   "term": "野中"
+  },
+  {
+   "entity": "p:milkyway",
+   "form": "银河",
+   "gloss": "Milkyway；称呼：中性",
+   "needs_context": true,
+   "term": "银河"
+  },
+  {
+   "entity": "p:xiaohu",
+   "form": "销户",
+   "gloss": "Xiaohu (李元浩)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "销户"
+  },
+  {
+   "entity": "p:ale",
+   "form": "阿乐",
+   "gloss": "Ale；称呼：中性",
+   "needs_context": false,
+   "term": "阿乐"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "阿冰",
+   "gloss": "JackeyLove (喻文波)；称呼：梗称",
+   "needs_context": false,
+   "term": "阿冰"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "阿尿",
+   "gloss": "JackeyLove (喻文波)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "尿畜"
+  },
+  {
+   "entity": "p:aaron",
+   "form": "阿布",
+   "gloss": "Aaron；称呼：中性",
+   "needs_context": false,
+   "term": "阿布"
+  },
+  {
+   "entity": "p:jackeylove",
+   "form": "阿水",
+   "gloss": "JackeyLove (喻文波)；称呼：中性",
+   "needs_context": false,
+   "term": "阿水"
+  },
+  {
+   "entity": "p:aki",
+   "form": "阿鸡",
+   "gloss": "Aki (Mao An)；称呼：中性",
+   "needs_context": false,
+   "term": "阿鸡"
+  },
+  {
+   "entity": "t:tes",
+   "form": "陀螺",
+   "gloss": "Top Esports（TES）；称呼：侮辱；嘲笑 TES 外战受挫。",
+   "needs_context": true,
+   "term": "陀螺"
+  },
+  {
+   "entity": "p:photic",
+   "form": "露鸟",
+   "gloss": "Photic (Ying Qishen)；称呼：侮辱；常以场外旧梗调侃或攻击",
+   "needs_context": false,
+   "term": "露鸟"
+  },
+  {
+   "entity": null,
+   "form": "青蒜",
+   "gloss": "Calling for or anticipating retrospective blame/accountability after a result or controversy",
+   "needs_context": false,
+   "term": "清算"
+  },
+  {
+   "entity": "p:ning",
+   "form": "鞋王",
+   "gloss": "Ning；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "鞋王"
+  },
+  {
+   "entity": "p:ning",
+   "form": "鞋皇",
+   "gloss": "Ning (Gao Zhenning)；称呼：侮辱；常用来贬损比赛表现或职业态度",
+   "needs_context": false,
+   "term": "鞋皇"
+  },
+  {
+   "entity": "t:hle",
+   "form": "韓華",
+   "gloss": "Hanwha Life Esports（HLE）；称呼：中性",
+   "needs_context": false,
+   "term": "韩华"
+  },
+  {
+   "entity": null,
+   "form": "韓雜",
+   "gloss": "Fans perceived as favoring LCK/Korean teams or players over LPL/Chinese teams；称呼：侮辱",
+   "needs_context": false,
+   "term": "韩杂"
+  },
+  {
+   "entity": "t:hle",
+   "form": "韩华",
+   "gloss": "Hanwha Life Esports（HLE）；称呼：中性",
+   "needs_context": false,
+   "term": "韩华"
+  },
+  {
+   "entity": "p:chovy",
+   "form": "韩手",
+   "gloss": "Chovy (Jeong Ji-hoon)；称呼：中性",
+   "needs_context": false,
+   "term": "韩手"
+  },
+  {
+   "entity": null,
+   "form": "韩杂",
+   "gloss": "Fans perceived as favoring LCK/Korean teams or players over LPL/Chinese teams；称呼：侮辱",
+   "needs_context": false,
+   "term": "韩杂"
+  },
+  {
+   "entity": null,
+   "form": "韩粉",
+   "gloss": "Fans perceived as favoring LCK/Korean teams or players over LPL/Chinese teams；称呼：侮辱",
+   "needs_context": false,
+   "term": "韩杂"
+  },
+  {
+   "entity": "p:bdd",
+   "form": "韩膏",
+   "gloss": "Bdd；称呼：梗称",
+   "needs_context": false,
+   "term": "韩膏"
+  },
+  {
+   "entity": "p:deokdam",
+   "form": "韩鸭",
+   "gloss": "Deokdam (Seo Dae-gil)；称呼：中性",
+   "needs_context": false,
+   "term": "韩鸭"
+  },
+  {
+   "entity": "p:firefox",
+   "form": "风哥",
+   "gloss": "FireFox (Wong Ting-cheung)；称呼：中性",
+   "needs_context": false,
+   "term": "风哥"
+  },
+  {
+   "entity": "p:faker",
+   "form": "飞皇",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "飞皇"
+  },
+  {
+   "entity": "p:faker",
+   "form": "飞科",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：中性",
+   "needs_context": false,
+   "term": "飞科"
+  },
+  {
+   "entity": "p:faker",
+   "form": "飞蝗",
+   "gloss": "Faker (Lee Sang-hyeok)；称呼：侮辱；用来贬损 Faker 的表现",
+   "needs_context": true,
+   "term": "飞蝗"
+  },
+  {
+   "entity": "p:mlxg",
+   "form": "香锅",
+   "gloss": "Mlxg (Liu Shiyu)；称呼：中性",
+   "needs_context": false,
+   "term": "香锅"
+  },
+  {
+   "entity": "p:h4cker",
+   "form": "駭客",
+   "gloss": "H4cker；称呼：梗称",
+   "needs_context": false,
+   "term": "骇客"
+  },
+  {
+   "entity": "p:smlz",
+   "form": "马哥",
+   "gloss": "Smlz；称呼：中性",
+   "needs_context": false,
+   "term": "马哥"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "马头",
+   "gloss": "TheShy (姜承録)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "马头"
+  },
+  {
+   "entity": "p:marin",
+   "form": "马润",
+   "gloss": "MaRin (Jang Gyeong-hwan)；称呼：梗称",
+   "needs_context": false,
+   "term": "马大头"
+  },
+  {
+   "entity": "p:marin",
+   "form": "马瑞",
+   "gloss": "MaRin (Jang Gyeong-hwan)；称呼：梗称",
+   "needs_context": false,
+   "term": "马大头"
+  },
+  {
+   "entity": "p:theshy",
+   "form": "马脸",
+   "gloss": "TheShy (姜承録)；称呼：侮辱；常见于嘲讽或负面评价。引用、反讽和粉丝自嘲需结合上下文。",
+   "needs_context": false,
+   "term": "马头"
+  },
+  {
+   "entity": "p:h4cker",
+   "form": "骇客",
+   "gloss": "H4cker；称呼：梗称",
+   "needs_context": false,
+   "term": "骇客"
+  },
+  {
+   "entity": "p:pdd",
+   "form": "骚猪",
+   "gloss": "PDD (Liu Mou)；称呼：梗称",
+   "needs_context": false,
+   "term": "骚猪"
+  },
+  {
+   "entity": "p:ghost",
+   "form": "鬼哥",
+   "gloss": "Ghost；称呼：中性",
+   "needs_context": false,
+   "term": "鬼哥"
+  },
+  {
+   "entity": "p:ghost",
+   "form": "鬼皇",
+   "gloss": "Ghost；称呼：梗称",
+   "needs_context": false,
+   "term": "鬼皇"
+  },
+  {
+   "entity": "p:ghost",
+   "form": "鬼鬼",
+   "gloss": "Ghost；称呼：梗称",
+   "needs_context": false,
+   "term": "鬼皇"
+  },
+  {
+   "entity": "p:morgan",
+   "form": "魔根",
+   "gloss": "Morgan；称呼：中性",
+   "needs_context": false,
+   "term": "魔根"
+  },
+  {
+   "entity": "p:iboy",
+   "form": "鱼男",
+   "gloss": "iBoy；称呼：梗称",
+   "needs_context": false,
+   "term": "鱼男"
+  },
+  {
+   "entity": "p:fisher",
+   "form": "鱼神",
+   "gloss": "Fisher；称呼：中性",
+   "needs_context": false,
+   "term": "鱼神"
+  },
+  {
+   "entity": null,
+   "form": "鸡杂",
+   "gloss": "iG 粉丝；称呼：侮辱；常用于嘲讽 iG 粉丝。",
+   "needs_context": false,
+   "term": "鸡杂"
+  },
+  {
+   "entity": "p:gumayusi",
+   "form": "鸡蛋",
+   "gloss": "Gumayusi (Lee Min-hyeong) / Doran (Choi Hyeon-jun)；称呼：侮辱；作下路黑称时常指 Gumayusi。其他语境可作外号或食物。",
+   "needs_context": false,
+   "term": "鸡蛋"
+  },
+  {
+   "entity": "t:gen",
+   "form": "鹼基",
+   "gloss": "Gen.G；称呼：中性；谐音昵称，语气可中性或调侃。",
+   "needs_context": false,
+   "term": "碱基"
+  },
+  {
+   "entity": null,
+   "form": "鹼雜",
+   "gloss": "Gen.G 粉丝；称呼：梗称；有观众自嘲或认亲，也可用作“某队杂”式嘲称。",
+   "needs_context": false,
+   "term": "碱杂"
+  },
+  {
+   "entity": "p:cvmax",
+   "form": "麦哥",
+   "gloss": "cvMax；称呼：中性",
+   "needs_context": false,
+   "term": "麦哥"
+  },
+  {
+   "entity": null,
+   "form": "黄杂",
+   "gloss": "RNG fans, often specifically fans portrayed as extreme or combative；称呼：梗称",
+   "needs_context": false,
+   "term": "皇杂"
+  },
+  {
+   "entity": null,
+   "form": "黑子",
+   "gloss": "A critic or anti-fan of a player or team；Frames criticism as hostility rather than neutral evaluation",
+   "needs_context": false,
+   "term": "黑子"
+  },
+  {
+   "entity": null,
+   "form": "黑粉",
+   "gloss": "A critic or anti-fan of a player or team；Frames criticism as hostility rather than neutral evaluation",
+   "needs_context": false,
+   "term": "黑子"
+  },
+  {
+   "entity": "t:drx",
+   "form": "龍叉",
+   "gloss": "DRX（2026 以 Kiwoom DRX／KRX 出赛）；称呼：中性",
+   "needs_context": false,
+   "term": "龙叉"
+  },
+  {
+   "entity": "t:drx",
+   "form": "龙叉",
+   "gloss": "DRX（2026 以 Kiwoom DRX／KRX 出赛）；称呼：中性",
+   "needs_context": false,
+   "term": "龙叉"
+  },
+  {
+   "entity": "t:lz",
+   "form": "龙珠",
+   "gloss": "Longzhu Gaming (LZ)，今 DRX 的历史前身；称呼：中性",
+   "needs_context": false,
+   "term": "龙珠"
+  },
+  {
+   "entity": null,
+   "form": "🐴脸",
+   "gloss": "TheShy (Kang Seung-lok)；外貌攻击或调侃",
+   "needs_context": false,
+   "term": "🐴脸"
+  },
+  {
+   "entity": null,
+   "form": "🛀🐶",
+   "gloss": "Uzi (Jian Zihao)；暗指“洗澡狗”，通常是黑称",
+   "needs_context": false,
+   "term": "🛀🐶"
+  },
+  {
+   "entity": null,
+   "form": "孝",
+   "gloss": "被指无条件维护某选手或战队的粉丝；贬指护主、替其辩护的粉丝",
+   "needs_context": true,
+   "term": "孝子"
+  },
+  {
+   "entity": "p:ruler",
+   "form": "尺",
+   "gloss": "Ruler (Park Jae-hyuk)；称呼：梗称；常用于称赞或亲昵称呼，也可能是反讽。",
+   "needs_context": true,
+   "term": "尺帝"
+  },
+  {
+   "entity": "t:t1",
+   "form": "摊",
+   "gloss": "T1（历史队名 SK Telecom T1／SKT）；称呼：梗称；带戏谑色彩，也可由 T1 粉丝自称‘我摊’。",
+   "needs_context": true,
+   "term": "烧烤摊"
+  },
+  {
+   "entity": "t:t1",
+   "form": "攤",
+   "gloss": "T1（历史队名 SK Telecom T1／SKT）；称呼：梗称；带戏谑色彩，也可由 T1 粉丝自称‘我摊’。",
+   "needs_context": true,
+   "term": "烧烤摊"
+  },
+  {
+   "entity": "t:rng",
+   "form": "皇",
+   "gloss": "Royal Never Give Up (RNG)；称呼：中性；老队迷可作简称，也有反讽。",
+   "needs_context": true,
+   "term": "皇"
+  },
+  {
+   "entity": "p:uzi",
+   "form": "神",
+   "gloss": "Uzi (Jian Zihao)；称呼：梗称；可真心称赞，也可反串",
+   "needs_context": true,
+   "term": "神"
+  },
+  {
+   "entity": "p:viper",
+   "form": "馍",
+   "gloss": "Viper (Park Do-hyeon)；称呼：中性；Viper 的爱称，来自他胖的时候脸像发面馒头（馍馍）；NGA 上「馍/蒸馍」也常指原神纳西妲，要看上下文",
+   "needs_context": true,
+   "term": "馍"
+  },
+  {
+   "entity": "t:tes",
+   "form": "🍑",
+   "gloss": "Top Esports（TES）；称呼：中性",
+   "needs_context": true,
+   "term": "桃博"
+  },
+  {
+   "entity": null,
+   "form": "🧟",
+   "gloss": "TheShy 粉丝；称呼：梗称；通常是在骂 TheShy 粉丝，少数语境是粉丝玩梗自嘲。",
+   "needs_context": true,
+   "term": "僵尸"
+  }
+ ]
+}

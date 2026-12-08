@@ -1,0 +1,212 @@
+import { DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, STYLE_TEXT, type FeedbackRequest, type UserCard } from "@lets-tag/shared";
+import type { TableMeta } from "./messages.ts";
+import type { Haunts } from "./haunts.ts";
+import { fmtTime, h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
+import { daysAgo, visibleLabels } from "./view.ts";
+
+const HOVER_MS = 300;
+const LEAVE_MS = 250;
+
+interface HoverCard {
+  /** Resting the pointer on `el` opens the card under it with what `content` builds at that moment. */
+  hover(el: Element, content: () => HTMLElement): void;
+  /** Replaces what the open card shows, fading the new content in. */
+  refill(content: HTMLElement): void;
+  close(): void;
+  remove(): void;
+}
+
+/** The floating card: one element per page run, opened and closed in place, so it can ease in and out. */
+export function hoverCard(): HoverCard {
+  const { host, root } = shadowHost("div");
+  host.style.cssText = "position:absolute;top:0;left:0;z-index:2147483000";
+  const card = h("div", { class: "card" });
+  root.append(card);
+  document.body.append(host);
+  // Floors outlive the run that hooks them: an NGA page switched off and on again gets a new card and new hooks.
+  const hooks = new AbortController();
+  const { signal } = hooks;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  let showTimer: ReturnType<typeof setTimeout> | undefined;
+  // False once an action closed the card: its content is stale until the next hover builds it again.
+  let reopenable = false;
+  const fadeOut = () => card.removeAttribute("data-open");
+  const scheduleHide = () => {
+    clearTimeout(showTimer);
+    hideTimer = setTimeout(fadeOut, LEAVE_MS);
+  };
+  // The card only takes the pointer while it is open or still fading out; catching it mid-fade keeps it open.
+  host.addEventListener("mouseenter", () => {
+    clearTimeout(hideTimer);
+    if (reopenable) card.setAttribute("data-open", "");
+  });
+  host.addEventListener("mouseleave", scheduleHide);
+  return {
+    hover(el, content) {
+      el.addEventListener("mouseenter", () => {
+        clearTimeout(hideTimer);
+        clearTimeout(showTimer);
+        showTimer = setTimeout(() => {
+          card.replaceChildren(content());
+          const r = el.getBoundingClientRect();
+          host.style.top = `${r.bottom + window.scrollY + 4}px`;
+          host.style.left = `${Math.max(4, r.left + window.scrollX)}px`;
+          card.setAttribute("data-open", "");
+          reopenable = true;
+        }, HOVER_MS);
+      }, { signal });
+      el.addEventListener("mouseleave", scheduleHide, { signal });
+    },
+    refill: (content) => card.replaceChildren(motion("fade", true, content)),
+    close: () => {
+      reopenable = false;
+      fadeOut();
+    },
+    remove: () => {
+      hooks.abort();
+      clearTimeout(showTimer);
+      clearTimeout(hideTimer);
+      host.remove();
+    },
+  };
+}
+
+const postAnchor = (pid: number, text: string) => h("a", { href: `/read.php?pid=${pid}`, target: "_blank", rel: "noopener" }, text);
+const TIER_TEXT = { 2: "实锤", 1: "疑似" } as const;
+const HAUNTS_SHOWN = 4;
+const hauntsText = (x: Haunts): string => {
+  if ("error" in x) return x.error;
+  if (x.replies === 0) return "最近没有回复";
+  const shown = x.boards.slice(0, HAUNTS_SHOWN).map((b) => `${b.name} ${b.n}`);
+  const rest = x.boards.slice(HAUNTS_SHOWN).reduce((t, b) => t + b.n, 0);
+  // The year only when it is not this one: a quiet account's first page can reach back past New Year.
+  const date = x.since ? fmtTime(x.since).slice(0, 10) : "";
+  const since = date ? `，${date.startsWith(String(new Date().getFullYear())) ? date.slice(5) : date} 起` : "";
+  return `${[...shown, ...(rest ? [`其他 ${rest}`] : [])].join("、")}（TA 最近 ${x.replies} 条回复${since}）`;
+};
+
+interface CardActions {
+  saveNote(text: string): void;
+  feedback(req: FeedbackRequest): Promise<boolean>;
+  optout(): Promise<boolean>;
+  setHidden(hidden: boolean): void;
+  haunts(): Promise<Haunts>;
+}
+
+/** What the card shows for one person. */
+export function renderCard(opts: {
+  uid: number;
+  name: string;
+  card: UserCard | undefined;
+  meta: TableMeta;
+  showMid: boolean;
+  note: string;
+  hidden: boolean;
+  /** This user's haunts if already looked up on this tab. */
+  haunts: Haunts | undefined;
+  actions: CardActions;
+}): HTMLElement {
+  const { uid, name, card, meta, showMid, note, hidden, actions } = opts;
+  const el = h("div", {}, h("h4", {}, `${name} 的成分`));
+  const form = h("div", {});
+  const thisIsMe = h("button", { class: "link", onclick: () => form.replaceChildren(optoutForm(actions, form)) }, "这是我");
+
+  if (hidden) {
+    el.append(h("div", {}, "TA 的成分已隐藏。"), links(h("button", { class: "link", onclick: () => actions.setHidden(false) }, "恢复显示"), thisIsMe), form);
+    return el;
+  }
+
+  // One label column for every section, so the card reads as a form rather than loose lines.
+  const grid = h("div", { class: "grid" });
+  const row = (k: string, ...v: Child[]) => grid.append(h("span", { class: "k" }, k), h("div", {}, ...v));
+  const labels = card ? visibleLabels(card, showMid) : [];
+  const evidence = (pids: number[]) => pids.flatMap((pid, i) => [i ? " / " : " ", postAnchor(pid, String(i + 1))]);
+  // Without labels the floor row shows cardStatus; in hover-only mode nothing shows it.
+  if (labels.length) {
+    row(
+      "成分",
+      ...labels.map((l) =>
+        h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...evidence(l.evidence)),
+      ),
+    );
+  }
+  if (card?.declared.length) {
+    // Only the floors: what someone declared is theirs to read in their own words.
+    row("自己说过", ...card.declared.flatMap((pid, i) => [postAnchor(pid, `原楼${i + 1} ↗`), " "]));
+  }
+  if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
+  const haunts = h("div", {});
+  const ask = h("button", { class: "link" }, "插个眼");
+  ask.addEventListener("click", async () => {
+    ask.disabled = true;
+    ask.textContent = "查询中…";
+    haunts.replaceChildren(motion("fade", true, hauntsText(await actions.haunts())));
+  });
+  haunts.append(opts.haunts ? hauntsText(opts.haunts) : ask);
+  row("经常出没", haunts);
+  const area = h("textarea", { placeholder: "坏人总是太多，时间却又太少。记仇记好都行，只存在本机，写了就在楼里覆盖查出来的成分" });
+  area.value = note;
+  area.addEventListener("change", () => actions.saveNote(area.value.trim()));
+  row("小本本", area);
+  el.append(grid);
+
+  if (!meta.synced && meta.generated_at) el.append(h("div", { class: "stale" }, `皮城女警掉线了，下面是 ${daysAgo(meta.generated_at)} 天前的成分表`));
+
+  const shown = [...labels.map((l) => labelText(l.name, l.dir)), ...(card?.style ? [STYLE_TEXT[card.style]] : [])];
+  el.append(
+    links(
+      shown.length ? h("button", { class: "link", onclick: () => form.replaceChildren(feedbackForm(uid, shown, actions, form)) }, "查错了") : null,
+      h("button", { class: "link", onclick: () => actions.setHidden(true) }, "隐藏 TA 的成分"),
+      thisIsMe,
+    ),
+    form,
+  );
+  // The shared table only holds replies someone with the extension has viewed on the LoL boards, not the account's history.
+  if (card?.activity.replies) el.append(h("div", { class: "foot" }, `皮城女警翻到了 TA 近一年在红叉区的 ${card.activity.replies} 条回复`));
+  return el;
+}
+
+const links = (...buttons: (HTMLElement | null)[]) =>
+  h("div", { class: "btns" }, ...buttons.filter((b) => b !== null).flatMap((b, i) => (i ? [h("span", { class: "sep" }, "·"), b] : [b])));
+
+/** A form folds open below the card's links; what it answers fades in in its place. */
+const answer = (slot: HTMLElement, text: string) => slot.replaceChildren(motion("fade", true, h("div", {}, text)));
+
+const REASONS: [FeedbackRequest["reason"], string][] = [
+  ["stance_wrong", "立场判反了，比如没看出反讽"],
+  ["outdated", "证据过时，TA 现在不是这样"],
+  ["term_wrong", "黑称或词义判错"],
+];
+
+/** `shown`: the card's tag texts; the server keys feedback by them. */
+function feedbackForm(uid: number, shown: string[], actions: CardActions, slot: HTMLElement): HTMLElement {
+  const name = `fb-${uid}`;
+  const labelSel = h("select", {});
+  for (const text of shown) labelSel.append(h("option", {}, text));
+  const radios = REASONS.map(([value, text], i) =>
+    h("label", {}, h("input", { type: "radio", name, value, ...(i === 0 ? { checked: "" } : {}) }), ` ${text}`),
+  );
+  const submit = h("button", {}, "提交");
+  submit.addEventListener("click", async () => {
+    const reason = (radios.map((r) => r.querySelector("input")!).find((i) => i.checked)?.value ?? "stance_wrong") as FeedbackRequest["reason"];
+    submit.disabled = true;
+    const ok = await actions.feedback({ uid, label: labelSel.value, reason });
+    answer(slot, ok ? `收到。够 ${DISPUTE_INSTALLS} 个人这么说，这个标签就先收起来。` : OFFLINE);
+  });
+  return motion("fold", true, h("div", { class: "sec" }, h("div", {}, "哪个标签不准？ ", labelSel), ...radios, h("div", { class: "btns" }, submit)));
+}
+
+function optoutForm(actions: CardActions, slot: HTMLElement): HTMLElement {
+  const submit = h("button", {}, "撤下我的成分");
+  submit.addEventListener("click", async () => {
+    submit.disabled = true;
+    const ok = await actions.optout();
+    answer(slot, ok ? `已撤下，${OPTOUT_DAYS} 天内不再给这个账号查成分。别人那边最晚一个多小时后同步，已经打开的页面要刷新才会更新。` : OFFLINE);
+  });
+  // A false claim only removes someone's tags, so no proof is asked.
+  return motion(
+    "fold",
+    true,
+    h("div", { class: "sec" }, h("div", {}, `打算摊牌了吗？撤下后所有人都看不到这个账号的成分，${OPTOUT_DAYS} 天内也不再查。`), h("div", { class: "btns" }, submit)),
+  );
+}

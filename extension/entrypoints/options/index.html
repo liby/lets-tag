@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>红叉区成分表设置</title>
+    <meta name="manifest.open_in_tab" content="true" />
+    <style>
+      /* The tooltip from lib/ui.css opens to the right here, so it never covers the controls below. */
+      body [data-tip]::after { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); max-width: 480px; }
+      .field { display: flex; align-items: center; gap: 8px; }
+      /* A choice, so a segmented row rather than radio buttons above the checkboxes. */
+      .seg { display: inline-flex; gap: 1px; margin: 2px 0; }
+      .seg label { padding: 1px 10px; background: #f2eddf; cursor: pointer; }
+      .seg input { position: absolute; opacity: 0; pointer-events: none; }
+      .seg label:has(input:checked) { background: #591804; color: #fff8e7; }
+      .seg label:has(input:focus-visible) { outline: 2px solid #591804; outline-offset: 1px; }
+    </style>
+  </head>
+  <body>
+    <h1>设置</h1>
+    <div id="app"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
