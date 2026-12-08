@@ -1,0 +1,8 @@
+packages:
+  - shared
+  - server
+  - extension
+
+saveExact: true
+allowBuilds:
+  esbuild: true

@@ -1,0 +1,26 @@
+{
+  "name": "@lets-tag/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@lets-tag/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.23",
+    "postgres": "3.4.10",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "drizzle-kit": "0.31.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,21 @@
+.DS_Store
+__pycache__/
+.env
+.env.*
+node_modules/
+dist/
+.output/
+.wxt/
+coverage/
+*.tsbuildinfo
+test-results/
+playwright-report/
+.claude/
+
+# Operator seeding outputs: uids and pids of real accounts
+uids.json
+history.json
+pids.json
+
+# Operator labeling drafts (scripts/op.ts gold sample): forum text
+draw*.jsonl

@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+.git
+.output
+.wxt
+dist
+coverage
+**/.env*
+**/uids.json
+**/history.json
+**/pids.json

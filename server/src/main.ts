@@ -1,0 +1,66 @@
+import { serve } from "@hono/node-server";
+import { createApp } from "./app.ts";
+import { HAIKU_MONTHLY_USD, loadConfig } from "./config.ts";
+import { connect, migrate } from "./db/client.ts";
+import { purgeExpired } from "./db/queries/retention.ts";
+import { Glossary, loadGlossaryData } from "./glossary.ts";
+import { haikuClassifier } from "./claude.ts";
+import { RateLimiter } from "./ratelimit.ts";
+import { generateTable, TABLE_EVERY_MS, TableStore } from "./table.ts";
+import { Worker } from "./worker.ts";
+
+const PURGE_EVERY_MS = 60 * 60_000;
+const WORKER_IDLE_MS = 15_000;
+
+const config = loadConfig();
+const db = connect(config.databaseUrl);
+await migrate(db);
+
+const nowSec = () => Math.floor(Date.now() / 1000);
+const limiter = new RateLimiter();
+const tables = new TableStore(db);
+const glossary = new Glossary(loadGlossaryData());
+const app = createApp({ db, config, tables, glossary, limiter });
+
+/**
+ * Runs `fn` now and again after `delay(result)` ms, never overlapping itself; an error is logged, the result is then
+ * undefined, and the loop goes on.
+ */
+function loop<T>(name: string, fn: () => Promise<T>, delay: (result: T | undefined) => number) {
+  const run = async () => {
+    let result: T | undefined;
+    try {
+      result = await fn();
+    } catch (e) {
+      console.error(`${name} failed:`, e);
+    }
+    setTimeout(run, delay(result));
+  };
+  void run();
+}
+
+loop(
+  "table",
+  async () => {
+    const version = await generateTable(db, { quorum: config.quorum, collect: config.collect, nowSec: nowSec(), glossaryVer: glossary.version, teamOf: (key) => glossary.teamOf(key) });
+    console.log(`table version ${version}`);
+  },
+  () => TABLE_EVERY_MS,
+);
+loop(
+  "purge",
+  async () => {
+    await purgeExpired(db, nowSec(), glossary.version);
+    limiter.sweep();
+  },
+  () => PURGE_EVERY_MS,
+);
+
+if (config.anthropicKey) {
+  const worker = new Worker({ db, quorum: config.quorum, glossary, classifier: haikuClassifier(config.anthropicKey), budget: { dailyUsd: config.haikuDailyUsd, monthlyUsd: HAIKU_MONTHLY_USD } });
+  loop("worker", () => worker.runOnce(), (done) => (done ? 0 : WORKER_IDLE_MS));
+} else {
+  console.warn("ANTHROPIC_API_KEY is not set: the server classifies nothing itself");
+}
+
+serve({ fetch: app.fetch, port: config.port }, (info) => console.log(`listening on :${info.port}`));
