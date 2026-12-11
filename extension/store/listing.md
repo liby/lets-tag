@@ -12,11 +12,13 @@ WXT_API_BASE=https://server-production-f3ad0764.up.railway.app pnpm -C extension
 
 ## Store listing
 
+- 分类：Just for Fun
 - 语言：中文（简体）
 - 图标：包里的 `icon/128.png`
 - 截图：1280×800，1 到 5 张，展示真实的使用样子；帖子里的昵称、uid 和回复都要是编造的
 - 小宣传图：440×280，源文件为 `store/promo.svg`，上传文件为 `store/promo-440x280.png`
 - 主页：`https://github.com/liby/lets-tag`
+- 支持：`https://github.com/liby/lets-tag/issues`
 
 详细说明：
 
