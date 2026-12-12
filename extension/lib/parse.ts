@@ -78,7 +78,7 @@ const imageOnly = (text: string) => text.includes(IMAGE_TEXT) && text.replaceAll
  * NGA adds whether or not anything was cut.
  */
 export function hotText(box: Element): { text: string; image_only: boolean } {
-  const text = textOf(box).text.replace(/……\s*\[原帖\]$/, "").trim();
+  const text = parseContent(box).own_text.replace(/……\s*\[原帖\]$/, "").trim();
   return { text, image_only: imageOnly(text) };
 }
 
@@ -101,7 +101,7 @@ function refOf(el: Element, pidParams: string[]): { pid: number | null; uid: num
 /**
  * Splits a rendered post into the author's own words and the quoted floor.
  * Quotes render as `div.quote` (header: open-link `+`, fast-view `R`, `by [name]`, date); replies
- * render `[b]Reply to … Post by …[/b]` as a bold line. Both are removed from the author's text.
+ * can also start with a linked Reply-to line followed by plain text quotations.
  */
 export function parseContent(content: Element): ParsedContent {
   const clone = content.cloneNode(true) as Element;
@@ -125,6 +125,35 @@ export function parseContent(content: Element): ParsedContent {
       if (ref.pid !== null || ref.uid !== null) quoted = { ...ref, text: "", images: [] };
     }
     b.remove();
+  }
+
+  // An unwrapped reply header ends at the first break. Never take a link from the body.
+  if (/^\s*Reply to\b/.test(clone.textContent ?? "")) {
+    const header = document.createElement("div");
+    while (clone.firstChild && clone.firstChild.nodeName !== "BR") header.append(clone.firstChild);
+    const ref = refOf(header, ["pid", "topid"]);
+    if (ref.pid === null && ref.uid === null) clone.prepend(...header.childNodes);
+    else quoted ??= { ...ref, text: "", images: [] };
+  }
+
+  // Move marked lines with their pictures, leaving interleaved responses in order.
+  const passage = document.createElement("div");
+  let start = true;
+  let citing = false;
+  for (const node of [...clone.childNodes]) {
+    if (start && node instanceof Text) {
+      const marker = node.data.match(/^\s*>[^\S\r\n]+/);
+      if (marker) {
+        citing = true;
+        node.deleteData(0, marker[0].length);
+      }
+    }
+    if (citing) passage.append(node);
+    start = node.nodeName === "BR";
+    if (start) citing = false;
+  }
+  if (passage.hasChildNodes() && !quoted?.text) {
+    quoted = { pid: null, uid: null, ...quoted, ...cut(textOf(passage), 1000) };
   }
 
   const own = cut(textOf(clone), 5000);
