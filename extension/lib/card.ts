@@ -1,7 +1,7 @@
 import { DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, STYLE_TEXT, type FeedbackRequest, type UserCard } from "@lets-tag/shared";
 import type { TableMeta } from "./messages.ts";
 import type { Haunts } from "./haunts.ts";
-import { fmtTime, h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
+import { h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
 import { cardStatus, daysAgo, visibleLabels } from "./view.ts";
 
 const HOVER_MS = 300;
@@ -79,10 +79,13 @@ const hauntsText = (x: Haunts): string => {
   if (x.replies === 0) return "最近没有回复";
   const shown = x.boards.slice(0, HAUNTS_SHOWN).map((b) => `${b.name} ${b.n}`);
   const rest = x.boards.slice(HAUNTS_SHOWN).reduce((t, b) => t + b.n, 0);
-  // The year only when it is not this one: a quiet account's first page can reach back past New Year.
-  const date = x.since ? fmtTime(x.since).slice(0, 10) : "";
-  const since = date ? `，${date.startsWith(String(new Date().getFullYear())) ? date.slice(5) : date} 起` : "";
-  return `${[...shown, ...(rest ? [`其他 ${rest}`] : [])].join("、")}（TA 最近 ${x.replies} 条回复${since}）`;
+  let since = "";
+  if (x.since) {
+    const date = new Date(x.since * 1000);
+    const year = date.getFullYear() === new Date().getFullYear() ? "" : `${date.getFullYear()} 年 `;
+    since = `，最早一条在 ${year}${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+  }
+  return `${[...shown, ...(rest ? [`其他 ${rest}`] : [])].join("、")}（最近 ${x.replies} 条回复${since}）`;
 };
 
 interface CardActions {
