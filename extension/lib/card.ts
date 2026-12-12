@@ -137,7 +137,7 @@ export function renderCard(opts: {
   }
   if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
   const haunts = h("div", {});
-  const ask = h("button", { class: "link" }, "开视野");
+  const ask = h("button", { class: "link" }, "神谕透镜");
   ask.addEventListener("click", async () => {
     ask.disabled = true;
     ask.textContent = "查询中…";
@@ -145,7 +145,7 @@ export function renderCard(opts: {
   });
   haunts.append(opts.haunts ? hauntsText(opts.haunts) : ask);
   row("近期出没", haunts);
-  const area = h("textarea", { "aria-label": "小本本", placeholder: "给老熟人记一笔，仅自己可见。" });
+  const area = h("textarea", { rows: "1", "aria-label": "小本本", placeholder: "给老熟人记一笔，仅自己可见。" });
   area.value = note;
   area.addEventListener("change", () => actions.saveNote(area.value.trim()));
   row("小本本", area);
