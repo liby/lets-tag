@@ -21,7 +21,7 @@ async function render(): Promise<void> {
 
   // Keep the disclosure visible before consent, even when the details are closed.
   app.replaceChildren(
-    h("h2", {}, "要一起更新成分表吗？"),
+    h("h2", {}, "要给皮城女警递条线索吗？"),
     h("p", {}, UPLOAD_CHOICE),
     h("p", {}, "同意后，扩展会上传你在所选版面看到的帖子。项目服务器会收到标题、主楼开头、署名回复、作者编号、引用和图片地址。"),
     h("p", {}, "我们会把相关回帖、上下文和配图交给第三方 AI 服务判断立场。维护者会抽查部分回复。"),
@@ -29,7 +29,7 @@ async function render(): Promise<void> {
       h("summary", {}, "上传细节和保存期限"),
       h("p", {}, `每页延迟 ${DELAY_MS[0] / 60_000}–${DELAY_MS[1] / 60_000} 分钟上传。上传内容还包括版面、页码、帖子和回帖编号、楼号、发帖时间、首页热评和随机安装编号。匿名回复不上传。`),
       h("p", {}, "发给 AI 时用字母代替作者，不附昵称和账号编号。回复原文通常保存 30 天，判断结果会保留。最多 1000 条人工标注的样本及上下文会长期保存。"),
-      h("p", {}, "点「热评风向」会发送帖子和热评编号。提交纠错或撤下申请会附带随机安装编号。"),
+      h("p", {}, "点「查看风向」会发送帖子和热评编号。提交纠错或撤下申请会附带随机安装编号。"),
     ),
     h("div", { class: "actions" },
       h("button", { onclick: () => void update(settings, (current) => ({ ...current, upload: true })) }, "同意上传"),

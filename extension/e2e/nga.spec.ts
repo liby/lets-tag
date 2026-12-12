@@ -80,7 +80,7 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await expect(cardBox).toBeHidden();
   await page.locator(`#postauthor${a!.i}`).hover();
   await expect(cardBox).toBeVisible();
-  await expect(cardBox.getByRole("link", { name: "发言 1" })).toHaveAttribute("href", `/read.php?pid=${a!.pid}`);
+  await expect(cardBox.getByText("发言 1", { exact: true }).getByRole("link", { name: "1" })).toHaveAttribute("href", `/read.php?pid=${a!.pid}`);
   await expect(cardBox).toContainText("BLG 粉 实锤，证据 1");
 
   // My note replaces the automatic tags on the floor.
@@ -107,14 +107,15 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   const bar = page.locator(".bar");
   await expect(bar).toContainText("查出成分的不到 10 人，暂不统计");
   expect(api.threadAuthorizations).toEqual([]);
-  await bar.getByRole("button", { name: "热评风向" }).click();
+  const heading = page.locator("#hightlight_for_0 > h4");
+  await heading.getByRole("button", { name: "查看风向" }).click();
   const hotLine = (pid: number) => page.locator(`#postcommentcontentandsubject__${pid} .hotline`);
   await expect(hotLine(hotPids[0]!)).toHaveText("风向：反驳楼主，向着 Wei");
   await expect(hotLine(hotPids[1]!)).toHaveText("风向：申请中译中");
   await expect(hotLine(hotPids[0]!)).toHaveCount(1);
   await expect(hotLine(hotPids[2]!)).toHaveCount(0);
   expect(api.threadAuthorizations).toEqual([undefined]);
-  await bar.getByRole("button", { name: "收起风向" }).click();
+  await heading.getByRole("button", { name: "收起风向" }).click();
   await expect(hotLine(hotPids[0]!)).toHaveCount(0);
 
   // The page view waits in the upload queue; quoted text stays out of the author's own words.
@@ -176,6 +177,11 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await page.reload();
   await expect.poll(queued).toBe(1);
   await expect(page.locator(".bar")).toHaveCount(1);
+  const toggle = page.getByRole("button", { name: "查看风向" });
+  await storageSet(session.sw, "settings", { ...settings(true), showBar: false });
+  await expect(toggle).toBeHidden();
+  await storageSet(session.sw, "settings", settings(true));
+  await expect(toggle).toBeVisible();
   await storageSet(session.sw, "settings", settings(true, []));
   await expect.poll(queued).toBe(0);
   await expect(page.locator("[data-lets-tag]")).toHaveCount(0);
@@ -189,7 +195,7 @@ test("tags a page NGA swaps in place, once, keeping its hot replies open", async
   await page.goto(fixture.url);
   const tags = page.locator(`#posterinfo${c!.i} .tag`);
   await expect(tags).toHaveText(["WBG 粉"]);
-  await page.locator(".bar").getByRole("button", { name: "热评风向" }).click();
+  await page.getByRole("button", { name: "查看风向" }).click();
   const hotLine = page.locator(`#postcommentcontentandsubject__${hotPids[0]} .hotline`);
   await expect(hotLine).toHaveText("风向：反驳楼主，向着 Wei");
   // NGA opens threads and their pages by replacing `#m_posts`; a copy without our hosts stands in for the new page.

@@ -32,7 +32,7 @@ async function render(): Promise<void> {
     return h("label", {}, input, text);
   };
 
-  const importInput = h("input", { type: "file", accept: "application/json" });
+  const importInput = h("input", { type: "file", hidden: "", accept: "application/json" });
   importInput.addEventListener("change", async () => {
     const file = importInput.files?.[0];
     if (!file) return;
@@ -65,7 +65,7 @@ async function render(): Promise<void> {
       h("hr", {}),
       check("显示带问号的疑似标签", s.showMid, (on) => ({ showMid: on })),
       check("没有立场标签时显示「端水大师」「乐子人」", s.showStyle, (on) => ({ showStyle: on })),
-      check("帖子顶部显示本页成分和热评风向", s.showBar, (on) => ({ showBar: on })),
+      check("显示本页成分和热评风向按钮", s.showBar, (on) => ({ showBar: on })),
     ),
     ...section("上传帖子", null,
       s.upload
@@ -73,7 +73,7 @@ async function render(): Promise<void> {
         : h("div", {}, "未开启上传。", h("a", { href: browser.runtime.getURL("/welcome.html") }, "查看说明并开启")),
     ),
     ...section(`我的小本本（${Object.keys(myNotes).length} 条）`, "备注只保存在当前浏览器。换浏览器或重装扩展前，先导出备份。",
-      h("button", { onclick: exportNotes }, "导出"), " 导入：", importInput,
+      h("button", { onclick: exportNotes }, "导出"), " ", h("button", { onclick: () => importInput.click() }, "导入"), importInput,
     ),
     ...section(`隐藏名单（${hiddenList.length} 人）`, null,
       hiddenList.length === 0 && h("div", { class: "note" }, "还没有隐藏任何人的成分。"),
