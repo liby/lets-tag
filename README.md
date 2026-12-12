@@ -12,7 +12,11 @@
 
 ## 安装
 
-还没有上架，只能自己构建后手动安装：
+Chrome 和 Edge 用户可以从 [Chrome 网上应用店安装红叉区成分表](https://chromewebstore.google.com/detail/hmcnkekhfjljhchiiajndcpdekajapbm)。
+
+装好后扩展会打开一页说明，问你要不要贡献看到的回复。设置页可以选在哪些版面生效、标签怎么显示、要不要上传。
+
+### 从源码构建
 
 ```sh
 pnpm install
@@ -22,8 +26,6 @@ WXT_API_BASE=https://<服务端地址> pnpm build   # 生成 .output/chrome-mv3 
 
 - Chrome 和 Edge：在扩展页打开开发者模式，加载 `extension/.output/chrome-mv3`。
 - Firefox：在 `about:debugging` 临时加载 `extension/.output/firefox-mv3/manifest.json`，重启浏览器后会消失。
-
-装好后扩展会打开一页说明，问你要不要贡献看到的回复。设置页可以选在哪些版面生效、标签怎么显示、要不要上传。
 
 ## 隐私和数据
 

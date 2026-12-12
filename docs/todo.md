@@ -1,7 +1,6 @@
 # 待办
 
-- 上架 Chrome Web Store：审核通过后把商店链接写进 README 的安装一节。
-- 上架 Firefox 前：定 `websiteContent` 放在 `required` 还是 `optional`（Chrome 版已经改成欢迎页同意后才上传）；走 AMO unlisted 签名；读一遍 NGA 用户协议和 AMO 对用户标注类扩展的政策。
+- 给 Firefox 提供可长期安装的下载包前：定 `websiteContent` 放在 `required` 还是 `optional`（Chrome 版已经改成欢迎页同意后才上传）；走 AMO unlisted 签名；读一遍 NGA 用户协议和 AMO 对用户标注类扩展的政策。
 - 运营脚本（`extension/scripts/`、`server/scripts/`）在预装做完后是否移出仓库。
 - 标注集：Sol 定用 low；medium 分过的回复还留在 `CLASSIFIERS` 里计数，等 low 补齐后再删。继续用 `server/scripts/op.ts gold` 抽回复只标态度，按版面、有没有引用分层抽，再用 `eval` 比 Haiku 和 Astra low 有多少离谱的错。
 - 一次分类一组楼还是一条：在标注集上比较两种请求方式的准确率和花费，再决定 `MAX_TARGETS`。

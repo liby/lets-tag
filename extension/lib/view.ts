@@ -38,7 +38,7 @@ export function floorTags(card: UserCard, opts: { showMid: boolean; showStyle: b
   return { tags, more: ordered.length > FLOOR_MAX };
 }
 
-/** What a floor says when there is no label to show. */
+/** What the floor and hover card say when there is no label to show. */
 export function cardStatus(card: UserCard | undefined, showMid: boolean): "查无此人" | "初来乍到" | "扑朔迷离" | null {
   if (!card) return "查无此人";
   if (visibleLabels(card, showMid).length > 0) return null;
@@ -99,7 +99,7 @@ export function headcount(
   const top = Math.max(0, ...people.map((p) => p.floors));
   const base = { identified, people: people.length };
   if (identified < BAR_MIN_IDENTIFIED) return { ok: false, why: `查出成分的不到 ${BAR_MIN_IDENTIFIED} 人`, ...base };
-  if (top > floors * BAR_MAX_AUTHOR_SHARE) return { ok: false, why: "有人一个人刷了本页三成以上的回帖", ...base };
+  if (top > floors * BAR_MAX_AUTHOR_SHARE) return { ok: false, why: `一个人发了本页超过 ${BAR_MAX_AUTHOR_SHARE * 100}% 的回帖`, ...base };
   return { ok: true, rows: [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)), ...base };
 }
 

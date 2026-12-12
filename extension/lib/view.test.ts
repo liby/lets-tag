@@ -67,7 +67,7 @@ describe("headcount", () => {
 
   it("says the sample is too thin below 10 identified people or when one author holds over 30% of all replies, anonymous ones included", () => {
     expect(headcount(crowd(9), 0, opts)).toMatchObject({ ok: false, identified: 9 });
-    expect(headcount([...crowd(10), person([], 5)], 0, opts)).toMatchObject({ ok: false, why: "有人一个人刷了本页三成以上的回帖" });
+    expect(headcount([...crowd(10), person([], 5)], 0, opts)).toMatchObject({ ok: false, why: "一个人发了本页超过 30% 的回帖" });
     expect(headcount([...crowd(10), person([], 4)], 0, opts)).toMatchObject({ ok: true });
     expect(headcount([...crowd(9), person([label("BLG", 1, 2)], 5)], 6, opts)).toMatchObject({ ok: true }); // 5 of 20
     expect(headcount([...crowd(9), person([label("BLG", 1, 2)], 5)], 0, opts)).toMatchObject({ ok: false }); // 5 of 14

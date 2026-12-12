@@ -2,7 +2,7 @@ import { DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, STYLE_TEXT, type FeedbackRequ
 import type { TableMeta } from "./messages.ts";
 import type { Haunts } from "./haunts.ts";
 import { fmtTime, h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
-import { daysAgo, visibleLabels } from "./view.ts";
+import { cardStatus, daysAgo, visibleLabels } from "./view.ts";
 
 const HOVER_MS = 300;
 const LEAVE_MS = 250;
@@ -121,7 +121,6 @@ export function renderCard(opts: {
   const row = (k: string, ...v: Child[]) => grid.append(h("span", { class: "k" }, k), h("div", {}, ...v));
   const labels = card ? visibleLabels(card, showMid) : [];
   const evidence = (pids: number[]) => pids.flatMap((pid, i) => [i ? " / " : " ", postAnchor(pid, String(i + 1))]);
-  // Without labels the floor row shows cardStatus; in hover-only mode nothing shows it.
   if (labels.length) {
     row(
       "成分",
@@ -129,6 +128,8 @@ export function renderCard(opts: {
         h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...evidence(l.evidence)),
       ),
     );
+  } else {
+    row("成分", cardStatus(card, showMid));
   }
   if (card?.declared.length) {
     // Only the floors: what someone declared is theirs to read in their own words.
