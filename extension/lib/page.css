@@ -5,7 +5,9 @@ h2 { font-size: 14px; color: #591804; margin: 16px 0 4px; }
 hr { border: 0; border-top: 1px dashed #eacfbb; margin: 8px 0; }
 section { border-radius: 2.5px; background: #fffcee; padding: 6px 10px; }
 label { display: block; }
-.note { color: #9c958b; }
+input { accent-color: #591804; }
+.note { color: #70685f; }
 ul { padding-left: 18px; }
 a { color: #591804; }
 button { font: inherit; border: 0; border-radius: 2.5px; background: #591804; color: #fff8e7; padding: 0 10px; cursor: pointer; }
+button:hover { background: #7d2c0f; }

@@ -2,7 +2,7 @@ import { DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, STYLE_TEXT, type FeedbackRequ
 import type { TableMeta } from "./messages.ts";
 import type { Haunts } from "./haunts.ts";
 import { fmtTime, h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
-import { daysAgo, visibleLabels } from "./view.ts";
+import { cardStatus, daysAgo, visibleLabels } from "./view.ts";
 
 const HOVER_MS = 300;
 const LEAVE_MS = 250;
@@ -109,10 +109,10 @@ export function renderCard(opts: {
   const { uid, name, card, meta, showMid, note, hidden, actions } = opts;
   const el = h("div", {}, h("h4", {}, `${name} 的成分`));
   const form = h("div", {});
-  const thisIsMe = h("button", { class: "link", onclick: () => form.replaceChildren(optoutForm(actions, form)) }, "这是我");
+  const hideMine = h("button", { class: "link", onclick: () => form.replaceChildren(optoutForm(actions, form)) }, "隐藏我的成分");
 
   if (hidden) {
-    el.append(h("div", {}, "TA 的成分已隐藏。"), links(h("button", { class: "link", onclick: () => actions.setHidden(false) }, "恢复显示"), thisIsMe), form);
+    el.append(h("div", {}, "TA 的成分已隐藏。"), links(h("button", { class: "link", onclick: () => actions.setHidden(false) }, "恢复显示"), hideMine), form);
     return el;
   }
 
@@ -120,44 +120,45 @@ export function renderCard(opts: {
   const grid = h("div", { class: "grid" });
   const row = (k: string, ...v: Child[]) => grid.append(h("span", { class: "k" }, k), h("div", {}, ...v));
   const labels = card ? visibleLabels(card, showMid) : [];
-  const evidence = (pids: number[]) => pids.flatMap((pid, i) => [i ? " / " : " ", postAnchor(pid, String(i + 1))]);
-  // Without labels the floor row shows cardStatus; in hover-only mode nothing shows it.
+  const numberedLinks = (pids: number[]) => pids.flatMap((pid, i) => [i ? " / " : " ", postAnchor(pid, String(i + 1))]);
   if (labels.length) {
     row(
       "成分",
       ...labels.map((l) =>
-        h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...evidence(l.evidence)),
+        h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...numberedLinks(l.evidence)),
       ),
     );
+  } else if (!card?.style) {
+    row("成分", cardStatus(card, showMid));
   }
   if (card?.declared.length) {
     // Only the floors: what someone declared is theirs to read in their own words.
-    row("自己说过", ...card.declared.flatMap((pid, i) => [postAnchor(pid, `原楼${i + 1} ↗`), " "]));
+    row("自报家门", "发言", ...numberedLinks(card.declared));
   }
   if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
   const haunts = h("div", {});
-  const ask = h("button", { class: "link" }, "插个眼");
+  const ask = h("button", { class: "link" }, "开视野");
   ask.addEventListener("click", async () => {
     ask.disabled = true;
     ask.textContent = "查询中…";
     haunts.replaceChildren(motion("fade", true, hauntsText(await actions.haunts())));
   });
   haunts.append(opts.haunts ? hauntsText(opts.haunts) : ask);
-  row("经常出没", haunts);
-  const area = h("textarea", { placeholder: "坏人总是太多，时间却又太少。记仇记好都行，只存在本机，写了就在楼里覆盖查出来的成分" });
+  row("近期出没", haunts);
+  const area = h("textarea", { "aria-label": "小本本", placeholder: "给老熟人记一笔，仅自己可见。" });
   area.value = note;
   area.addEventListener("change", () => actions.saveNote(area.value.trim()));
   row("小本本", area);
   el.append(grid);
 
-  if (!meta.synced && meta.generated_at) el.append(h("div", { class: "stale" }, `皮城女警掉线了，下面是 ${daysAgo(meta.generated_at)} 天前的成分表`));
+  if (!meta.synced && meta.generated_at) el.append(h("div", { class: "stale" }, `皮城女警掉线了，显示的是 ${daysAgo(meta.generated_at)} 天前的成分表`));
 
   const shown = [...labels.map((l) => labelText(l.name, l.dir)), ...(card?.style ? [STYLE_TEXT[card.style]] : [])];
   el.append(
     links(
       shown.length ? h("button", { class: "link", onclick: () => form.replaceChildren(feedbackForm(uid, shown, actions, form)) }, "查错了") : null,
-      h("button", { class: "link", onclick: () => actions.setHidden(true) }, "隐藏 TA 的成分"),
-      thisIsMe,
+      h("button", { class: "link", onclick: () => actions.setHidden(true) }, "不看 TA 的成分"),
+      hideMine,
     ),
     form,
   );
@@ -174,8 +175,8 @@ const answer = (slot: HTMLElement, text: string) => slot.replaceChildren(motion(
 
 const REASONS: [FeedbackRequest["reason"], string][] = [
   ["stance_wrong", "立场判反了，比如没看出反讽"],
-  ["outdated", "证据过时，TA 现在不是这样"],
-  ["term_wrong", "黑称或词义判错"],
+  ["outdated", "发言太久远，立场已经变了"],
+  ["term_wrong", "认错了黑称，或理解错了词义"],
 ];
 
 /** `shown`: the card's tag texts; the server keys feedback by them. */
@@ -191,22 +192,22 @@ function feedbackForm(uid: number, shown: string[], actions: CardActions, slot: 
     const reason = (radios.map((r) => r.querySelector("input")!).find((i) => i.checked)?.value ?? "stance_wrong") as FeedbackRequest["reason"];
     submit.disabled = true;
     const ok = await actions.feedback({ uid, label: labelSel.value, reason });
-    answer(slot, ok ? `收到。够 ${DISPUTE_INSTALLS} 个人这么说，这个标签就先收起来。` : OFFLINE);
+    answer(slot, ok ? `已提交。累计 ${DISPUTE_INSTALLS} 份独立反馈后，这个标签会暂时隐藏。` : OFFLINE);
   });
   return motion("fold", true, h("div", { class: "sec" }, h("div", {}, "哪个标签不准？ ", labelSel), ...radios, h("div", { class: "btns" }, submit)));
 }
 
 function optoutForm(actions: CardActions, slot: HTMLElement): HTMLElement {
-  const submit = h("button", {}, "撤下我的成分");
+  const submit = h("button", {}, `确认隐藏 ${OPTOUT_DAYS} 天`);
   submit.addEventListener("click", async () => {
     submit.disabled = true;
     const ok = await actions.optout();
-    answer(slot, ok ? `已撤下，${OPTOUT_DAYS} 天内不再给这个账号查成分。别人那边最晚一个多小时后同步，已经打开的页面要刷新才会更新。` : OFFLINE);
+    answer(slot, ok ? `已隐藏。${OPTOUT_DAYS} 天内不再判断这个账号的立场。其他人同步成分表后生效，已打开的帖子需要刷新。` : OFFLINE);
   });
   // A false claim only removes someone's tags, so no proof is asked.
   return motion(
     "fold",
     true,
-    h("div", { class: "sec" }, h("div", {}, `打算摊牌了吗？撤下后所有人都看不到这个账号的成分，${OPTOUT_DAYS} 天内也不再查。`), h("div", { class: "btns" }, submit)),
+    h("div", { class: "sec" }, h("div", {}, `这是你的账号吗？其他人同步成分表后，${OPTOUT_DAYS} 天内所有人都看不到你的成分。`), h("div", { class: "btns" }, submit)),
   );
 }

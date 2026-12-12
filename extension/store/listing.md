@@ -1,6 +1,6 @@
 # Chrome Web Store 上架信息
 
-Developer Dashboard 里要填的内容。名称和简介来自 `wxt.config.ts` 的 manifest，上传后不能在 Dashboard 里改。改上传内容、发给谁或保存多久时，这里的隐私回答和 README 的「隐私和数据」、欢迎页（`entrypoints/welcome/`）一起改。
+Developer Dashboard 里要填的内容。名称和简介来自 `wxt.config.ts` 的 manifest，上传后不能在 Dashboard 里改。改上传内容、发给谁或保存多久时，这里的隐私回答和 README 的「隐私和数据」、`docs/privacy.md`、欢迎页（`entrypoints/welcome/`）一起改。
 
 ## 包
 
@@ -12,36 +12,22 @@ WXT_API_BASE=https://server-production-f3ad0764.up.railway.app pnpm -C extension
 
 ## Store listing
 
+- 分类：Just for Fun
 - 语言：中文（简体）
 - 图标：包里的 `icon/128.png`
 - 截图：1280×800，1 到 5 张，展示真实的使用样子；帖子里的昵称、uid 和回复都要是编造的
 - 小宣传图：440×280，源文件为 `store/promo.svg`，上传文件为 `store/promo-440x280.png`
 - 主页：`https://github.com/liby/lets-tag`
+- 支持：`https://github.com/liby/lets-tag/issues`
 
-详细说明：
-
-```text
-给 NGA 英雄联盟版面（红叉区）的坛友标上成分的扩展，仅供娱乐。
-
-· 楼层：发帖人的「级别、威望」下面多一行成分，比如「BLG 粉」「TES 黑」；证据少但方向明确的写成「TES 黑?」。
-· 成分页：悬停昵称弹出卡片，每个标签都附上证据楼，点开就是原楼；还有自己说过的原楼、经常出没的版面、只存在本机的小本本。
-· 本页成分：帖子顶部按人数统计本页回帖的人都是什么成分。
-· 热评风向：帖子第 1 页的热点回复下面，写一行它是反驳还是附和楼主、向着谁说话。
-· 查错了、隐藏 TA 的成分、这是我：报告误判，只在自己这里隐藏某人，或撤下自己的成分。
-
-标签来自一张共享的成分表：同意贡献的读者看帖时上传看到的回复，服务端用模型逐条判断立场，再按赛事分期汇总。标签是模型的判断，会有错，每个标签都能点开原楼核对。
-
-装好后会打开一页说明，你点同意之后才上传；不同意也照样能查成分。上传什么、交给谁、存多久，见 https://github.com/liby/lets-tag#隐私和数据
-
-和 NGA 官方无关。代码开源：https://github.com/liby/lets-tag
-```
+商店会在「详细说明」上方显示扩展简介。运行 `node extension/store/description.ts`，只把输出粘贴到「详细说明」，不用再加简介。
 
 ## Privacy practices
 
 单一用途：
 
 ```text
-在 NGA 英雄联盟版面的帖子页上，给发帖人显示他们对选手、战队的立场标签（成分），标签来自读者共同贡献、由模型判断的一张共享成分表。
+在 NGA 英雄联盟版的帖子中，用标签显示发帖人对选手、教练和战队的立场。AI 根据坛友的历史回帖判断立场，生成共享成分表。
 ```
 
 权限说明：
@@ -51,8 +37,8 @@ WXT_API_BASE=https://server-production-f3ad0764.up.railway.app pnpm -C extension
 | `storage` | 保存设置、小本本、隐藏名单、下载下来的成分表和等待上传的页面 |
 | `unlimitedStorage` | 成分表整份下载到本地查询，服务端不知道读者在看谁；整表会超过默认的存储配额 |
 | `alarms` | 每小时同步一次成分表，每分钟检查一次到期该上传的页面（每页随机延迟几分钟） |
-| 服务端地址的 host 权限 | 下载成分表、上传读者同意贡献的帖子内容、取热评风向、提交「查错了」和「这是我」 |
-| `bbs.nga.cn`、`ngabbs.com` 的内容脚本 | 读帖子页上的楼层，在发帖人名下显示标签，读者点「插个眼」时读一页回复历史 |
+| 服务端地址的 host 权限 | 下载成分表、上传读者同意分享的帖子内容、获取热评风向、提交「查错了」和「隐藏我的成分」申请 |
+| `bbs.nga.cn`、`ngabbs.com` 的内容脚本 | 读帖子页上的楼层，在发帖人名下显示标签，读者点「开视野」时读一页回复历史 |
 
 远程代码：否。服务端只返回 JSON 数据。
 
@@ -64,9 +50,9 @@ WXT_API_BASE=https://server-production-f3ad0764.up.railway.app pnpm -C extension
 
 三项承诺全部勾选：不出售或转让给第三方（判断立场所需的模型服务除外），不用于与单一用途无关的目的，不用于判断信用。
 
-隐私政策：`https://github.com/liby/lets-tag#隐私和数据`
+隐私政策填「详细说明」里的隐私政策网址。提交前先确认未登录 GitHub 也能打开该页面。
 
 ## 分发
 
 - 公开范围：Public
-- 审核通过后手动发布（Defer publish），以便先装商店版核对一遍
+- 审核通过后手动发布（Defer publish），发布前用提交审核的 ZIP 解压后加载，核对欢迎页和成分表同步

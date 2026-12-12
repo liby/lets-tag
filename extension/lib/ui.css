@@ -46,26 +46,35 @@ span[data-tip] { border-bottom: 1px dotted currentColor; }
 .card .stale { color: #591804; margin-top: 4px; }
 .card .foot { margin-top: 8px; color: #9c958b; font-size: 11px; border-top: 1px dashed #eacfbb; padding-top: 6px; }
 .card .btns { display: flex; gap: 6px; margin-top: 8px; align-items: baseline; }
-.card button, .bar button { font: inherit; padding: 0 8px; border: 0; border-radius: 2.5px; background: #591804; color: #fff8e7; cursor: pointer; line-height: 1.8; }
+.card button, .hot-toggle { font: inherit; padding: 0 8px; border: 0; border-radius: 2.5px; background: #591804; color: #fff8e7; cursor: pointer; line-height: 1.8; }
+.hot-toggle { margin-left: 8px; background: #e6c3a8; color: #591804; line-height: 1.65; vertical-align: 1px; }
+.hot-toggle:hover, .hot-toggle:focus-visible { background: #591804; color: #fff8e7; }
+.hot-status:not(:empty) { margin-left: 8px; color: #70685f; }
 /* Actions that only open a form or toggle the card read as links; buttons stay for the ones that send something. */
 .card button.link { background: none; padding: 0; color: #1a3959; line-height: inherit; }
 .card button.link:hover:not(:disabled) { text-decoration: underline; }
 .card button.link:disabled { color: #9c958b; cursor: default; }
 .card .sep { color: #e0c9b5; }
 /* 小本本 is a line to write on: the dashed rule repeats the card's foot rule instead of drawing a box. */
-/* Two lines hold the placeholder; field-sizing grows it with the note where supported, up to eight lines. */
-.card textarea { width: 100%; box-sizing: border-box; font: inherit; line-height: 18px; color: inherit; field-sizing: content; min-height: 39px;
-  max-height: 147px; resize: vertical; padding: 0 0 2px; border: 0; border-bottom: 1px dashed #eacfbb; border-radius: 0; background: transparent;
+.card textarea { width: 100%; box-sizing: border-box; font: inherit; line-height: 18px; color: inherit; height: 39px; min-height: 39px;
+  resize: vertical; padding: 0 0 2px; border: 0; border-bottom: 1px dashed #eacfbb; border-radius: 0; background: transparent;
   outline: 0; }
 .card textarea:focus { border-bottom: 1px solid #b88762; }
 .card textarea::placeholder { color: #b5ab9c; }
 .card label { display: block; }
 /* The 1px #fffcee edge copies the gap NGA leaves around its own post table. */
-.bar { margin: 0 0 8px; padding: 5px 10px; background: #fff0cd; border: 1px solid #fffcee; border-radius: 2.5px; }
+.bar { margin: 0 0 8px; padding: 5px 6px; text-align: left; background: #fff0cd; border-radius: 2.5px; border: 1px solid #fffcee; }
 .bar .line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
-.bar .side { display: grid; grid-template-columns: 2.5em 1fr; margin-top: 2px; }
-.bar .title { font-weight: bold; color: #591804; }
-.bar .dim { color: #9c958b; }
+.bar .side { display: grid; grid-template-columns: 2.5em 1fr; line-height: 1.83; }
+@media (min-width: 800px) {
+  /* NGA reserves at least 200px for the author, plus the column divider. */
+  .bar:has(.sides) { display: grid; grid-template-columns: max(20%, 201px) 1fr; padding: 0; }
+  .bar:has(.sides) .line { align-content: center; justify-content: flex-end; text-align: right; padding: 5px 6px; background: #ffedc3; border-right: 1px solid #fffcee; }
+  .bar:has(.sides) .line .dim { flex-basis: 100%; }
+  .bar .sides { align-self: center; padding: 4px 7px; }
+}
+.bar .title, .bar .side > .dim { font-weight: bold; color: #591804; }
+.bar .dim { color: #70685f; }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }
