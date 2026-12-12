@@ -7,7 +7,7 @@ import { NGA_MATCHES, PAGE_MESSAGE, PAGE_REQUEST } from "../lib/config.ts";
 import { fetchHaunts, type Haunts } from "../lib/haunts.ts";
 import { PageData, send } from "../lib/messages.ts";
 import { hidden, notes, settings, update } from "../lib/settings.ts";
-import { keyedHosts, OFFLINE, renderBar, renderHotLine, renderTags, type HostItem } from "../lib/ui.ts";
+import { hotSwitch, keyedHosts, OFFLINE, renderBar, renderHotLine, renderTags, type HostItem } from "../lib/ui.ts";
 import { cardStatus, floorTags, headcount, hotLine } from "../lib/view.ts";
 
 export default defineContentScript({
@@ -98,6 +98,9 @@ export default defineContentScript({
       // Anonymous hot replies are never uploaded, so they never get classified either.
       const hotPids = page.hot.filter((h) => h.uid > 0).map((h) => h.pid);
 
+      const heading = hotPids.length && document.querySelector("#hightlight_for_0 > h4");
+      const hotButton = heading ? hotSwitch(heading, toggleHot) : null;
+
       const card = hoverCard();
       const cardContent = (f: Floor): HTMLElement =>
         renderCard({
@@ -171,14 +174,13 @@ export default defineContentScript({
           const floorsByUid = new Map<number, number>();
           for (const f of floors) if (f.lou !== 0) floorsByUid.set(f.uid, (floorsByUid.get(f.uid) ?? 0) + 1);
           const people = [...floorsByUid].map(([uid, n]) => ({ card: hiddenSet.has(uid) ? undefined : cards[uid], floors: n }));
-          // NGA lists its hot replies on a thread's first page only, so the button is there only.
-          const hotButton = hotPids.length ? { open: hotOpen, status: hotOpen ? hotStatus() : null, toggle: toggleHot } : null;
-          const content = renderBar({ count: headcount(people, anonymousReplies, s), anonymous: anonymousReplies, hot: hotButton });
+          const content = renderBar({ count: headcount(people, anonymousReplies, s), anonymous: anonymousReplies });
           barItems.push(["bar", content, (host) => document.getElementById("m_posts_c")?.prepend(host)]);
         }
         bar.render(barItems);
+        hotButton?.render(s.showBar, hotOpen, hotOpen ? hotStatus() : null);
         const hotItems: HostItem<number>[] = [];
-        if (s.showBar && hotOpen && hot) {
+        if (s.showBar && hotButton && hotOpen && hot) {
           for (const r of hot.hot) {
             const bubble = document.getElementById(`postcommentcontentandsubject__${r.pid}`);
             const line = hotLine(r, hot.title_has_claim);
@@ -190,9 +192,9 @@ export default defineContentScript({
       const hotStatus = () =>
         hot === undefined ? "现在是大搜查时间…" : hot === null ? OFFLINE : hot.hot.some((r) => r.seen) ? null : "皮城女警还在看这几条热评，过会儿再来。";
       let hotLoading: Promise<void> | undefined;
-      // Hot replies a reader opened stay open on this thread's first page, but are only fetched while the bar shows them.
+      // Hot replies a reader opened stay open on this thread's first page, but are only fetched while the switch is available.
       const fetchOpenHot = () => {
-        if (s.showBar && hotOpen && hot === undefined && hotPids.length) void loadHot();
+        if (s.showBar && hotOpen && hot === undefined && hotButton) void loadHot();
       };
       render();
       fetchOpenHot();
@@ -235,6 +237,7 @@ export default defineContentScript({
         card.remove();
         rows.clear();
         bar.clear();
+        hotButton?.remove();
         hotLines.clear();
       };
     }

@@ -120,12 +120,12 @@ export function renderCard(opts: {
   const grid = h("div", { class: "grid" });
   const row = (k: string, ...v: Child[]) => grid.append(h("span", { class: "k" }, k), h("div", {}, ...v));
   const labels = card ? visibleLabels(card, showMid) : [];
-  const evidence = (pids: number[]) => pids.flatMap((pid, i) => [i ? " / " : " ", postAnchor(pid, String(i + 1))]);
+  const numberedLinks = (pids: number[]) => pids.flatMap((pid, i) => [i ? " / " : " ", postAnchor(pid, String(i + 1))]);
   if (labels.length) {
     row(
       "成分",
       ...labels.map((l) =>
-        h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...evidence(l.evidence)),
+        h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...numberedLinks(l.evidence)),
       ),
     );
   } else if (!card?.style) {
@@ -133,7 +133,7 @@ export function renderCard(opts: {
   }
   if (card?.declared.length) {
     // Only the floors: what someone declared is theirs to read in their own words.
-    row("自己说过", ...card.declared.flatMap((pid, i) => [postAnchor(pid, `发言 ${i + 1} ↗`), " "]));
+    row("自报家门", "发言", ...numberedLinks(card.declared));
   }
   if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
   const haunts = h("div", {});
@@ -145,7 +145,7 @@ export function renderCard(opts: {
   });
   haunts.append(opts.haunts ? hauntsText(opts.haunts) : ask);
   row("经常出没", haunts);
-  const area = h("textarea", { placeholder: "给老熟人记一笔。备注只保存在当前浏览器，会替代昵称下的标签。" });
+  const area = h("textarea", { placeholder: "给老熟人记一笔。备注只存在本地，会替换昵称下的成分标签。" });
   area.value = note;
   area.addEventListener("change", () => actions.saveNote(area.value.trim()));
   row("小本本", area);
