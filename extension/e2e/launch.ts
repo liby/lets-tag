@@ -68,8 +68,8 @@ export async function launch(fixture?: ReturnType<typeof loadFixture>, mode = "e
 export async function agreeToContribute(s: Session): Promise<void> {
   const page = await s.context.newPage();
   await page.goto(new URL("/welcome.html", s.sw.url()).href);
-  await page.getByRole("button", { name: "同意，开始贡献" }).click();
-  await page.getByText("已开启数据贡献").waitFor();
+  await page.getByRole("button", { name: "同意上传" }).click();
+  await page.getByText("已开启上传").waitFor();
   await page.close();
 }
 

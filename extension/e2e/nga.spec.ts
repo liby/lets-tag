@@ -48,7 +48,9 @@ test.beforeAll(async () => {
   session = await launch(fixture);
   const welcome = await session.context.newPage();
   await welcome.goto(new URL("/welcome.html", session.sw.url()).href);
-  await expect(welcome.getByText("现在没有上传任何东西"), "a new install uploads nothing before the reader agrees").toBeVisible();
+  await welcome.getByRole("button", { name: "暂不上传" }).click();
+  await expect(welcome.getByText("未开启上传")).toBeVisible();
+  expect((await storageGet(session.sw, "settings"))?.upload ?? false).toBe(false);
   await welcome.close();
   await agreeToContribute(session);
   await expect.poll(async () => Boolean(await storageGet(session.sw, "table"))).toBe(true);
@@ -78,18 +80,29 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await expect(cardBox).toBeHidden();
   await page.locator(`#postauthor${a!.i}`).hover();
   await expect(cardBox).toBeVisible();
-  await expect(cardBox).toContainText("自己说过");
+  await expect(cardBox.getByText("发言 1", { exact: true }).getByRole("link", { name: "1" })).toHaveAttribute("href", `/read.php?pid=${a!.pid}`);
   await expect(cardBox).toContainText("BLG 粉 实锤，证据 1");
 
-  // My note replaces the automatic tags on the floor.
-  await cardBox.locator("textarea").fill("老熟人");
-  await cardBox.locator("textarea").blur();
-  await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(["✎ 老熟人"]);
+  const note = cardBox.getByRole("textbox", { name: "小本本" });
+  const height = await note.evaluate((el) => el.clientHeight);
+  const text = "老熟人\n比赛日必到\n擅长复盘";
+  await note.fill(text);
+  await note.blur();
+  await expect(page.locator(`#posterinfo${a!.i}`)).not.toContainText("老熟人");
+  await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(["BLG 粉", "TES 黑", "JDG 黑"]);
+  await page.mouse.move(0, 0);
+  await expect(cardBox).toBeHidden();
+  await page.locator(`#postauthor${a!.i}`).hover();
+  await expect(note).toHaveValue(text);
+  expect(await note.evaluate((el) => el.clientHeight)).toBe(height);
+  await note.fill("");
+  await note.blur();
+  await expect.poll(async () => (await storageGet(session.sw, "notes"))?.[a!.uid]).toBeUndefined();
   await page.mouse.move(0, 0);
 
   // Hiding closes the open card; restoring shows the labels again in the open card.
   await page.locator(`#postauthor${b!.i}`).hover();
-  await cardBox.getByRole("button", { name: "隐藏 TA 的成分" }).click();
+  await cardBox.getByRole("button", { name: "不看 TA 的成分" }).click();
   await expect(cardBox).toBeHidden();
   await expect(page.locator(`#posterinfo${b!.i} .tag`)).toHaveCount(0);
   await page.mouse.move(0, 0);
@@ -103,16 +116,17 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   // Thread bar: three identified people are too few to count. NGA's hot replies are asked about only on click, without
   // the token, and each gets its line inside NGA's own bubble.
   const bar = page.locator(".bar");
-  await expect(bar).toContainText("查出成分的不到 10 人，不出报告");
+  await expect(bar).toContainText("查出成分的不到 10 人，暂不统计");
   expect(api.threadAuthorizations).toEqual([]);
-  await bar.getByRole("button", { name: "热评风向" }).click();
+  const heading = page.locator("#hightlight_for_0 > h4");
+  await heading.getByRole("button", { name: "查看风向" }).click();
   const hotLine = (pid: number) => page.locator(`#postcommentcontentandsubject__${pid} .hotline`);
   await expect(hotLine(hotPids[0]!)).toHaveText("风向：反驳楼主，向着 Wei");
   await expect(hotLine(hotPids[1]!)).toHaveText("风向：申请中译中");
   await expect(hotLine(hotPids[0]!)).toHaveCount(1);
   await expect(hotLine(hotPids[2]!)).toHaveCount(0);
   expect(api.threadAuthorizations).toEqual([undefined]);
-  await bar.getByRole("button", { name: "收起风向" }).click();
+  await heading.getByRole("button", { name: "收起风向" }).click();
   await expect(hotLine(hotPids[0]!)).toHaveCount(0);
 
   // The page view waits in the upload queue; quoted text stays out of the author's own words.
@@ -174,6 +188,11 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await page.reload();
   await expect.poll(queued).toBe(1);
   await expect(page.locator(".bar")).toHaveCount(1);
+  const toggle = page.getByRole("button", { name: "查看风向" });
+  await storageSet(session.sw, "settings", { ...settings(true), showBar: false });
+  await expect(toggle).toBeHidden();
+  await storageSet(session.sw, "settings", settings(true));
+  await expect(toggle).toBeVisible();
   await storageSet(session.sw, "settings", settings(true, []));
   await expect.poll(queued).toBe(0);
   await expect(page.locator("[data-lets-tag]")).toHaveCount(0);
@@ -187,7 +206,7 @@ test("tags a page NGA swaps in place, once, keeping its hot replies open", async
   await page.goto(fixture.url);
   const tags = page.locator(`#posterinfo${c!.i} .tag`);
   await expect(tags).toHaveText(["WBG 粉"]);
-  await page.locator(".bar").getByRole("button", { name: "热评风向" }).click();
+  await page.getByRole("button", { name: "查看风向" }).click();
   const hotLine = page.locator(`#postcommentcontentandsubject__${hotPids[0]} .hotline`);
   await expect(hotLine).toHaveText("风向：反驳楼主，向着 Wei");
   // NGA opens threads and their pages by replacing `#m_posts`; a copy without our hosts stands in for the new page.
@@ -206,15 +225,15 @@ test("tags a page NGA swaps in place, once, keeping its hot replies open", async
 test("saving one setting keeps another that a different page changed meanwhile", async () => {
   const options = await session.context.newPage();
   await options.goto(new URL("/options.html", session.sw.url()).href);
-  const showMid = options.getByLabel("也显示疑似的标签（写成「X 黑?」）");
+  const showMid = options.getByLabel("显示带问号的疑似标签");
   await expect(showMid).toBeVisible();
   await storageSet(session.sw, "settings", { boards: [...BOARDS.keys()], display: "show", showMid: true, showStyle: false, showBar: true, upload: true });
-  await expect(options.getByLabel(/把我看到的回复交给皮城女警/)).toBeChecked();
+  await expect(options.getByLabel(/上传我看到的帖子和回复/)).toBeChecked();
   // Another page switches uploading off; before this page redraws, the reader unticks a different box here.
   await options.evaluate(async () => {
     const c = (globalThis as any).chrome;
     await c.storage.local.set({ settings: { ...(await c.storage.local.get("settings")).settings, upload: false } });
-    [...document.querySelectorAll("label")].find((l) => l.textContent?.includes("也显示疑似的标签"))!.querySelector("input")!.click();
+    [...document.querySelectorAll("label")].find((l) => l.textContent?.includes("显示带问号的疑似标签"))!.querySelector("input")!.click();
   });
   await expect.poll(async () => (await storageGet(session.sw, "settings"))?.showMid).toBe(false);
   expect((await storageGet(session.sw, "settings")).upload).toBe(false);

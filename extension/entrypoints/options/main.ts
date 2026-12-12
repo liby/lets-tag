@@ -32,7 +32,7 @@ async function render(): Promise<void> {
     return h("label", {}, input, text);
   };
 
-  const importInput = h("input", { type: "file", accept: "application/json" });
+  const importInput = h("input", { type: "file", hidden: "", accept: "application/json" });
   importInput.addEventListener("change", async () => {
     const file = importInput.files?.[0];
     if (!file) return;
@@ -56,29 +56,27 @@ async function render(): Promise<void> {
     void render();
   };
   app.replaceChildren(
-    ...section("在哪些版面上岗", "只在勾选的版面显示成分、上传看到的回复；没勾的版面，插件什么都不做", ...[...BOARDS].map(([fid, name]) =>
-      check(`${name} (${fid})`, s.boards.includes(fid), (on, current) => ({ boards: [...current.boards.filter((b) => b !== fid), ...(on ? [fid] : [])] })),
+    ...section("生效版面", "只在勾选的版面显示成分。开启上传后，也只上传这些版面的帖子", ...[...BOARDS].map(([fid, name]) =>
+      check(name, s.boards.includes(fid), (on, current) => ({ boards: [...current.boards.filter((b) => b !== fid), ...(on ? [fid] : [])] })),
     )),
     ...section("标签", null,
       h("div", { class: "field" }, "发帖人的成分",
-        h("div", { class: "seg" }, radio("show", "总是显示"), radio("hover", "悬停在昵称时显示"))),
+        h("div", { class: "seg" }, radio("show", "总是显示"), radio("hover", "鼠标移到昵称上时显示"))),
       h("hr", {}),
-      check("也显示疑似的标签（写成「X 黑?」）", s.showMid, (on) => ({ showMid: on })),
+      check("显示带问号的疑似标签", s.showMid, (on) => ({ showMid: on })),
       check("没有立场标签时显示「端水大师」「乐子人」", s.showStyle, (on) => ({ showStyle: on })),
-      check("帖子顶部显示本页成分和热评风向", s.showBar, (on) => ({ showBar: on })),
+      check("显示本页成分和热评风向按钮", s.showBar, (on) => ({ showBar: on })),
     ),
-    ...section("数据贡献", "成分表是装了插件的人看帖时上传的回复攒出来的；关掉后照样能查成分",
-      // Turning it on goes through the welcome page, so a reader agrees with the full disclosure in view.
+    ...section("上传帖子", null,
       s.upload
-        ? check(`把我看到的回复交给皮城女警查成分（延迟 ${DELAY_MS[0] / 60_000}–${DELAY_MS[1] / 60_000} 分钟上传，不含我的 NGA 账号）`, true, (on) => ({ upload: on }))
-        : h("div", {}, "没有开启。不贡献也照样能查成分。 ", h("a", { href: browser.runtime.getURL("/welcome.html") }, "看说明后开启")),
-      h("div", { class: "note" }, "服务端只判断提到选手、战队的回复和热点回复，每天处理的数量有上限。"),
+        ? check(`上传我看到的帖子和回复（延迟 ${DELAY_MS[0] / 60_000}–${DELAY_MS[1] / 60_000} 分钟）`, true, (on) => ({ upload: on }))
+        : h("div", {}, "未开启上传。", h("a", { href: browser.runtime.getURL("/welcome.html") }, "查看说明并开启")),
     ),
-    ...section(`我的小本本（${Object.keys(myNotes).length} 条）`, "你在成分页给人写的备注，只存在这个浏览器里；换浏览器或重装插件前先导出",
-      h("button", { onclick: exportNotes }, "导出"), " 导入：", importInput,
+    ...section(`我的小本本（${Object.keys(myNotes).length} 条）`, "备注只保存在当前浏览器。换浏览器或重装扩展前，先导出备份。",
+      h("button", { onclick: exportNotes }, "导出"), " ", h("button", { onclick: () => importInput.click() }, "导入"), importInput,
     ),
-    ...section(`隐藏了成分的人（${hiddenList.length} 人）`, null,
-      hiddenList.length === 0 && h("div", { class: "note" }, "还没有。"),
+    ...section(`隐藏名单（${hiddenList.length} 人）`, null,
+      hiddenList.length === 0 && h("div", { class: "note" }, "还没有隐藏任何人的成分。"),
       h("ul", {}, ...hiddenList.slice(hiddenPage * HIDDEN_PER_PAGE, (hiddenPage + 1) * HIDDEN_PER_PAGE).map((uid) =>
         h("li", {}, `UID ${uid} `, h("button", { onclick: () => void update(hidden, (current) => current.filter((u) => u !== uid)) }, "恢复显示")),
       )),
@@ -89,7 +87,7 @@ async function render(): Promise<void> {
     ),
     h("p", { class: "note" }, meta.generated_at
       ? `成分表 ${meta.rule_ver ? `${meta.rule_ver} 版本 · ` : ""}${fmtTime(meta.generated_at)} 更新${meta.synced ? "" : " · 皮城女警掉线了"}`
-      : "成分表还没下载下来。"),
+      : "成分表尚未同步。"),
   );
 }
 

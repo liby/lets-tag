@@ -12,18 +12,20 @@ interface Topic {
   __P?: { postdate?: number | string };
 }
 
+const READ_ERROR = "暂时无法读取回帖记录，请稍后再试";
+
 export function parseHaunts(text: string): Haunts {
   let data: { data?: { __T?: Record<string, Topic> }; error?: Record<string, string> };
   try {
     data = JSON.parse(text.replace(/^window\.script_muti_get_var_store=/, "").replace(/;?\s*$/, ""));
   } catch {
-    return { error: "NGA 没正常回话，等会儿再试" };
+    return { error: READ_ERROR };
   }
   const err = data.error ? String(Object.values(data.error)[0] ?? "") : "";
   if (err.includes("登录")) return { error: "登录 NGA 后才能查" };
   // `2048` also means 服务器忙, so only the text identifies a deleted account.
-  if (err.includes("无此用户")) return { error: "这个账号已经没了" };
-  if (err || !data.data) return { error: "NGA 嫌查得太快，等会儿再试" };
+  if (err.includes("无此用户")) return { error: "找不到这个账号" };
+  if (err || !data.data) return { error: "NGA 暂时无法查询，请稍后再试" };
   const counts = new Map<string, number>();
   const replies = Object.values(data.data.__T ?? {});
   const dates = replies.map((t) => Number(t.__P?.postdate)).filter((d) => d > 0);
@@ -43,6 +45,6 @@ export async function fetchHaunts(uid: number): Promise<Haunts> {
     const res = await fetch(`/thread.php?searchpost=1&authorid=${uid}&lite=js`, { credentials: "include" });
     return parseHaunts(new TextDecoder("gbk").decode(await res.arrayBuffer()));
   } catch {
-    return { error: "NGA 没正常回话，等会儿再试" };
+    return { error: READ_ERROR };
   }
 }

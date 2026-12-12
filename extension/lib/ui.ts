@@ -85,8 +85,7 @@ export function keyedHosts<K>(kind: "fold" | "fade") {
 }
 
 /** One line in the poster's 级别/威望 block; `status` stands in when there is no tag, so every floor says something without hovering. */
-export function renderTags(floor: FloorTags, note: string | undefined, status: string | null): HTMLElement {
-  if (note) return h("div", {}, h("span", { class: "row-k" }, "小本本: "), h("span", { class: "row-v tag" }, `✎ ${note.length > 12 ? `${note.slice(0, 12)}…` : note}`));
+export function renderTags(floor: FloorTags, status: string | null): HTMLElement {
   const value = h("span", { class: "row-v" });
   floor.tags.forEach((t, i) => value.append(i ? " · " : "", h("span", { class: `tag${t.mid ? " mid" : ""}` }, t.mid ? `${t.text}?` : t.text)));
   if (floor.more) value.append(" ", h("span", { class: "more" }, "⋮"));
@@ -105,22 +104,17 @@ const SIDE_NAMES = { [-1]: "黑", 1: "粉", 0: "风格" } as const;
 export function renderBar(opts: {
   count: Headcount;
   anonymous: number;
-  /** The hot-reply switch, on pages where NGA lists hot replies; `status` while they load or when the server is down. */
-  hot: { open: boolean; status: string | null; toggle(): void } | null;
 }): HTMLElement {
-  const { count, anonymous, hot } = opts;
-  const line = h("div", { class: "line" }, h("span", { class: "title" }, "本页成分"), h("span", { class: "dim" }, `${count.people} 人，查出 ${count.identified} 人`));
-  if (!count.ok) line.append(h("span", { class: "dim" }, `${count.why}，不出报告`));
-  if (anonymous) line.append(h("span", { class: "dim" }, `匿名 ${anonymous} 楼不算`));
-  if (hot) {
-    // Asked for only on click: an automatic request would tell the server which thread this browser is reading.
-    line.append(h("button", { onclick: hot.toggle }, hot.open ? "收起风向" : "热评风向"));
-    if (hot.status) line.append(h("span", { class: "dim fade enter" }, hot.status));
-  }
+  const { count, anonymous } = opts;
+  const line = h("div", { class: "line" }, h("span", { class: "title" }, "本页成分"), h("span", { class: "dim" }, `${count.people} 人回帖，${count.identified} 人有标签`));
+  if (!count.ok) line.append(h("span", { class: "dim" }, `${count.why}，暂不统计`));
+  if (anonymous) line.append(h("span", { class: "dim" }, `未计入 ${anonymous} 条匿名回复`));
   const bar = h("div", { class: "bar" }, line);
   if (count.ok) {
+    const sides = h("div", { class: "sides" });
+    bar.append(sides);
     for (const { dir, shown, folded } of barSides(count.rows)) {
-      bar.append(
+      sides.append(
         h(
           "div",
           { class: "side" },
@@ -137,6 +131,22 @@ export function renderBar(opts: {
     }
   }
   return bar;
+}
+
+export function hotSwitch(heading: Element, toggle: () => void) {
+  const { host, root } = shadowHost("span");
+  const button = h("button", { class: "hot-toggle", onclick: toggle });
+  const status = h("span", { class: "hot-status", role: "status" });
+  root.append(button, status);
+  heading.append(host);
+  return {
+    render(visible: boolean, open: boolean, message: string | null) {
+      host.style.display = visible ? "" : "none";
+      button.textContent = open ? "收起风向" : "查看风向";
+      status.textContent = message;
+    },
+    remove: () => host.remove(),
+  };
 }
 
 /** The line under one of NGA's hot reply bubbles. */
