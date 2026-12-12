@@ -6,7 +6,7 @@ export default defineConfig({
   dev: { server: { port: 3100, strictPort: true } },
   manifest: ({ browser }) => ({
     name: "红叉区成分表",
-    description: "给 NGA 英雄联盟版面的坛友标上成分，仅供娱乐。",
+    description: "在 NGA 英雄联盟版刷帖，看看坛友粉谁、黑谁。仅供娱乐。",
     permissions: ["storage", "unlimitedStorage", "alarms"],
     host_permissions: [`${new URL(process.env.WXT_API_BASE ?? "http://localhost:7457").origin}/*`],
     ...(browser === "firefox" && {

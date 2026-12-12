@@ -48,7 +48,9 @@ test.beforeAll(async () => {
   session = await launch(fixture);
   const welcome = await session.context.newPage();
   await welcome.goto(new URL("/welcome.html", session.sw.url()).href);
-  await expect(welcome.getByText("现在没有上传任何东西"), "a new install uploads nothing before the reader agrees").toBeVisible();
+  await welcome.getByRole("button", { name: "暂不上传" }).click();
+  await expect(welcome.getByText("未开启上传")).toBeVisible();
+  expect((await storageGet(session.sw, "settings"))?.upload ?? false).toBe(false);
   await welcome.close();
   await agreeToContribute(session);
   await expect.poll(async () => Boolean(await storageGet(session.sw, "table"))).toBe(true);
@@ -78,7 +80,7 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await expect(cardBox).toBeHidden();
   await page.locator(`#postauthor${a!.i}`).hover();
   await expect(cardBox).toBeVisible();
-  await expect(cardBox).toContainText("自己说过");
+  await expect(cardBox.getByRole("link", { name: "发言 1" })).toHaveAttribute("href", `/read.php?pid=${a!.pid}`);
   await expect(cardBox).toContainText("BLG 粉 实锤，证据 1");
 
   // My note replaces the automatic tags on the floor.
@@ -103,7 +105,7 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   // Thread bar: three identified people are too few to count. NGA's hot replies are asked about only on click, without
   // the token, and each gets its line inside NGA's own bubble.
   const bar = page.locator(".bar");
-  await expect(bar).toContainText("查出成分的不到 10 人，不出报告");
+  await expect(bar).toContainText("查出成分的不到 10 人，暂不统计");
   expect(api.threadAuthorizations).toEqual([]);
   await bar.getByRole("button", { name: "热评风向" }).click();
   const hotLine = (pid: number) => page.locator(`#postcommentcontentandsubject__${pid} .hotline`);
@@ -206,15 +208,15 @@ test("tags a page NGA swaps in place, once, keeping its hot replies open", async
 test("saving one setting keeps another that a different page changed meanwhile", async () => {
   const options = await session.context.newPage();
   await options.goto(new URL("/options.html", session.sw.url()).href);
-  const showMid = options.getByLabel("也显示疑似的标签（写成「X 黑?」）");
+  const showMid = options.getByLabel("显示带问号的疑似标签");
   await expect(showMid).toBeVisible();
   await storageSet(session.sw, "settings", { boards: [...BOARDS.keys()], display: "show", showMid: true, showStyle: false, showBar: true, upload: true });
-  await expect(options.getByLabel(/把我看到的回复交给皮城女警/)).toBeChecked();
+  await expect(options.getByLabel(/上传我看到的帖子和回复/)).toBeChecked();
   // Another page switches uploading off; before this page redraws, the reader unticks a different box here.
   await options.evaluate(async () => {
     const c = (globalThis as any).chrome;
     await c.storage.local.set({ settings: { ...(await c.storage.local.get("settings")).settings, upload: false } });
-    [...document.querySelectorAll("label")].find((l) => l.textContent?.includes("也显示疑似的标签"))!.querySelector("input")!.click();
+    [...document.querySelectorAll("label")].find((l) => l.textContent?.includes("显示带问号的疑似标签"))!.querySelector("input")!.click();
   });
   await expect.poll(async () => (await storageGet(session.sw, "settings"))?.showMid).toBe(false);
   expect((await storageGet(session.sw, "settings")).upload).toBe(false);

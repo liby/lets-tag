@@ -2,17 +2,42 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>红叉区成分表</title>
     <style>
-      li + li { margin-top: 4px; }
-      .actions { display: flex; gap: 8px; margin: 10px 0 4px; }
-      .actions button { padding: 2px 12px; }
-      .actions button.plain { background: #f2eddf; color: #591804; }
+      body.welcome { max-width: 560px; margin: clamp(24px, 8vh, 80px) auto; font-size: 15px; }
+      header { display: flex; align-items: center; gap: 12px; }
+      header h1 { margin: 0; font-size: 23px; }
+      header a { margin-left: auto; font-size: 14px; }
+      .intro { margin: 20px 0; }
+      .intro p { margin: 4px 0; }
+      .tag { display: inline-block; padding: 0 6px; color: #7a2513; background: #fff8e7; border-radius: 3px; font-weight: bold; }
+      .welcome section { padding: clamp(16px, 4vw, 24px); border-radius: 8px; border: 1px solid #e2cca7; }
+      .welcome h2 { margin: 0; font-size: 18px; }
+      section p { margin: 10px 0; }
+      .welcome details { font-size: 14px; color: #594b3e; }
+      summary { cursor: pointer; color: #591804; }
+      .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+      .actions button { padding: 9px 0; border-radius: 5px; font-weight: bold; border: 1px solid #591804; }
+      .actions .plain { background: transparent; color: #591804; }
+      .actions button:hover { background: #7d2c0f; color: #fff8e7; }
+      footer { margin-top: 14px; font-size: 13px; color: #63513e; }
     </style>
   </head>
-  <body>
-    <h1>红叉区成分表</h1>
-    <div id="app"></div>
+  <body class="welcome">
+    <header>
+      <img src="/icon/96.png" width="48" height="48" alt="" />
+      <h1>红叉区成分表</h1>
+      <a href="/options.html">设置</a>
+    </header>
+    <main>
+      <div class="intro">
+        <p>在 NGA 英雄联盟版刷帖时，昵称下的 <span class="tag">成分</span> 会显示 TA 粉谁、黑谁。</p>
+        <p id="check-reply"></p>
+      </div>
+      <section id="app" aria-live="polite"></section>
+    </main>
+    <footer>随时可以在设置里开启或关闭上传。<a id="privacy" target="_blank">隐私政策</a></footer>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

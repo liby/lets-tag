@@ -128,12 +128,12 @@ export function renderCard(opts: {
         h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...evidence(l.evidence)),
       ),
     );
-  } else {
+  } else if (!card?.style) {
     row("成分", cardStatus(card, showMid));
   }
   if (card?.declared.length) {
     // Only the floors: what someone declared is theirs to read in their own words.
-    row("自己说过", ...card.declared.flatMap((pid, i) => [postAnchor(pid, `原楼${i + 1} ↗`), " "]));
+    row("自己说过", ...card.declared.flatMap((pid, i) => [postAnchor(pid, `发言 ${i + 1} ↗`), " "]));
   }
   if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
   const haunts = h("div", {});
@@ -145,13 +145,13 @@ export function renderCard(opts: {
   });
   haunts.append(opts.haunts ? hauntsText(opts.haunts) : ask);
   row("经常出没", haunts);
-  const area = h("textarea", { placeholder: "坏人总是太多，时间却又太少。记仇记好都行，只存在本机，写了就在楼里覆盖查出来的成分" });
+  const area = h("textarea", { placeholder: "给老熟人记一笔。备注只保存在当前浏览器，会替代昵称下的标签。" });
   area.value = note;
   area.addEventListener("change", () => actions.saveNote(area.value.trim()));
   row("小本本", area);
   el.append(grid);
 
-  if (!meta.synced && meta.generated_at) el.append(h("div", { class: "stale" }, `皮城女警掉线了，下面是 ${daysAgo(meta.generated_at)} 天前的成分表`));
+  if (!meta.synced && meta.generated_at) el.append(h("div", { class: "stale" }, `皮城女警掉线了，显示的是 ${daysAgo(meta.generated_at)} 天前的成分表`));
 
   const shown = [...labels.map((l) => labelText(l.name, l.dir)), ...(card?.style ? [STYLE_TEXT[card.style]] : [])];
   el.append(
@@ -175,8 +175,8 @@ const answer = (slot: HTMLElement, text: string) => slot.replaceChildren(motion(
 
 const REASONS: [FeedbackRequest["reason"], string][] = [
   ["stance_wrong", "立场判反了，比如没看出反讽"],
-  ["outdated", "证据过时，TA 现在不是这样"],
-  ["term_wrong", "黑称或词义判错"],
+  ["outdated", "发言太久远，立场已经变了"],
+  ["term_wrong", "认错了黑称，或理解错了词义"],
 ];
 
 /** `shown`: the card's tag texts; the server keys feedback by them. */
@@ -192,7 +192,7 @@ function feedbackForm(uid: number, shown: string[], actions: CardActions, slot: 
     const reason = (radios.map((r) => r.querySelector("input")!).find((i) => i.checked)?.value ?? "stance_wrong") as FeedbackRequest["reason"];
     submit.disabled = true;
     const ok = await actions.feedback({ uid, label: labelSel.value, reason });
-    answer(slot, ok ? `收到。够 ${DISPUTE_INSTALLS} 个人这么说，这个标签就先收起来。` : OFFLINE);
+    answer(slot, ok ? `已提交。累计 ${DISPUTE_INSTALLS} 份独立反馈后，这个标签会暂时隐藏。` : OFFLINE);
   });
   return motion("fold", true, h("div", { class: "sec" }, h("div", {}, "哪个标签不准？ ", labelSel), ...radios, h("div", { class: "btns" }, submit)));
 }
@@ -202,12 +202,12 @@ function optoutForm(actions: CardActions, slot: HTMLElement): HTMLElement {
   submit.addEventListener("click", async () => {
     submit.disabled = true;
     const ok = await actions.optout();
-    answer(slot, ok ? `已撤下，${OPTOUT_DAYS} 天内不再给这个账号查成分。别人那边最晚一个多小时后同步，已经打开的页面要刷新才会更新。` : OFFLINE);
+    answer(slot, ok ? `已撤下。${OPTOUT_DAYS} 天内不再判断这个账号的立场。其他人同步成分表后生效，已打开的帖子需要刷新。` : OFFLINE);
   });
   // A false claim only removes someone's tags, so no proof is asked.
   return motion(
     "fold",
     true,
-    h("div", { class: "sec" }, h("div", {}, `打算摊牌了吗？撤下后所有人都看不到这个账号的成分，${OPTOUT_DAYS} 天内也不再查。`), h("div", { class: "btns" }, submit)),
+    h("div", { class: "sec" }, h("div", {}, `确认撤下？接下来 ${OPTOUT_DAYS} 天，所有人都看不到你的成分。`), h("div", { class: "btns" }, submit)),
   );
 }
