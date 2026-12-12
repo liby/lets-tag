@@ -18,7 +18,7 @@
   </g>
   <rect y="184" width="440" height="96" fill="#591804"/>
   <g text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">
-    <text id="title" x="220" y="230" font-size="38" font-weight="700" fill="#fff8e7">红叉区成分表</text>
-    <text id="tagline" x="220" y="260" font-size="18" fill="#f5e8cb">给 NGA 英雄联盟版面的坛友标上成分</text>
+    <text id="title" x="221" y="229" font-family="'Hannotate SC', serif" font-size="37" letter-spacing="2" font-weight="700" fill="#fff8e7">红叉区成分表</text>
+    <text id="tagline" x="227" y="260" font-family="'Yuanti SC', sans-serif" font-size="16" letter-spacing="1.5" font-weight="400" fill="#f2ceaa">刷帖时，顺手查个成分。</text>
   </g>
 </svg>
