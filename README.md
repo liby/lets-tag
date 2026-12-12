@@ -1,16 +1,18 @@
-<h2 align="center">
-  <img src="extension/store/icon.svg" width="80" alt=""><br>
-  红叉区成分表
-</h2>
-<p align="center">在 NGA 英雄联盟版，想查谁的成分，就把鼠标移到谁的昵称上。</p>
+<p align="center">
+  <img src="extension/store/icon.svg" width="80" alt="">
+</p>
 
-### 安装
+<h1 align="center">红叉区成分表</h1>
+
+<p align="center">在 NGA 英雄联盟版面，想查谁的成分，就把鼠标移到谁的昵称上。</p>
+
+## 安装
 
 | 浏览器 | 安装方式 |
 | --- | --- |
 | Chrome | [从 Chrome 网上应用店安装][store] |
 | Edge | [打开商店][store]，按提示允许来自其他商店的扩展 |
-| Firefox 140+ | [下载 ZIP](https://github.com/liby/lets-tag/releases/latest/download/lets-tag-firefox.zip)，[临时加载](docs/install.md#firefox)，重启后需重新加载 |
+| Firefox 140+ | [下载 ZIP](https://github.com/liby/lets-tag/releases/latest/download/lets-tag-firefox.zip)，[临时加载](docs/install.md#firefox)。每次重启 Firefox 后都要重新加载 |
 
 暂不支持 Safari 和 Tampermonkey（油猴）。
 
@@ -19,22 +21,24 @@
 <details>
 <summary>其他安装方式</summary>
 
-你可以[手动安装](docs/install.md)，也可以把下面这段话发给 AI 助手。
+你可以选择[手动安装](docs/install.md)。也可以把下面这段话发给 AI 助手帮你完成安装。
 
 > 帮我安装这个插件，告诉我还需要在浏览器里做哪些设置。https://github.com/liby/lets-tag
 
 </details>
 
-### 怎么看成分？
+## 怎么看成分？
 
 安装后，刷新已打开的帖子就能看到标签。
 
 - **标签怎么来的？** AI 根据坛友的历史回帖判断立场。点「证据」旁的数字，就能看到对应发言。
+
 - **这页谁的粉丝多？** 看顶部的「本页成分」。每个标签下，同一人只算一次。
+
 - **热评站哪边？** 在第一页的「热点回复」旁点「查看风向」，看看谁在附和楼主，谁在反驳。
 
 标签带 `?`，说明 AI 也拿不准。是真心话还是在串？点开回帖自己看。有误判就点「查错了」。
 
-### 隐私和数据
+## 隐私和数据
 
 **默认不上传帖子，也能查成分。** 同意后，你在所选版面看到的帖子和署名回复会用于更新成分表。[隐私政策](docs/privacy.md)说明了哪些内容会交给第三方 AI 服务、保存多久，以及怎么隐藏自己的成分。
