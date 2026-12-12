@@ -71,4 +71,4 @@ WXT_API_BASE=https://server-production-f3ad0764.up.railway.app pnpm -C extension
 ## 分发
 
 - 公开范围：Public
-- 审核通过后手动发布（Defer publish），以便先装商店版核对一遍
+- 审核通过后手动发布（Defer publish），发布前用提交审核的 ZIP 解压后加载，核对欢迎页和成分表同步
