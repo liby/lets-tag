@@ -5,9 +5,11 @@
     <title>红叉区成分表设置</title>
     <meta name="manifest.open_in_tab" content="true" />
     <style>
-      /* The tooltip from lib/ui.css opens to the right here, so it never covers the controls below. */
-      body [data-tip]::after { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); max-width: 480px; }
-      .field { display: flex; align-items: center; gap: 8px; }
+      /* Use the space beside the heading for the tooltip on wide screens. */
+      @media (min-width: 680px) {
+        body [data-tip]::after { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); max-width: 480px; }
+      }
+      .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
       /* A choice, so a segmented row rather than radio buttons above the checkboxes. */
       .seg { display: inline-flex; gap: 1px; margin: 2px 0; }
       .seg label { padding: 1px 10px; background: #f2eddf; cursor: pointer; }
