@@ -109,10 +109,10 @@ export function renderCard(opts: {
   const { uid, name, card, meta, showMid, note, hidden, actions } = opts;
   const el = h("div", {}, h("h4", {}, `${name} 的成分`));
   const form = h("div", {});
-  const thisIsMe = h("button", { class: "link", onclick: () => form.replaceChildren(optoutForm(actions, form)) }, "这是我");
+  const hideMine = h("button", { class: "link", onclick: () => form.replaceChildren(optoutForm(actions, form)) }, "隐藏我的成分");
 
   if (hidden) {
-    el.append(h("div", {}, "TA 的成分已隐藏。"), links(h("button", { class: "link", onclick: () => actions.setHidden(false) }, "恢复显示"), thisIsMe), form);
+    el.append(h("div", {}, "TA 的成分已隐藏。"), links(h("button", { class: "link", onclick: () => actions.setHidden(false) }, "恢复显示"), hideMine), form);
     return el;
   }
 
@@ -137,15 +137,15 @@ export function renderCard(opts: {
   }
   if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
   const haunts = h("div", {});
-  const ask = h("button", { class: "link" }, "插个眼");
+  const ask = h("button", { class: "link" }, "开视野");
   ask.addEventListener("click", async () => {
     ask.disabled = true;
     ask.textContent = "查询中…";
     haunts.replaceChildren(motion("fade", true, hauntsText(await actions.haunts())));
   });
   haunts.append(opts.haunts ? hauntsText(opts.haunts) : ask);
-  row("经常出没", haunts);
-  const area = h("textarea", { placeholder: "给老熟人记一笔。备注只存在本地，会替换昵称下的成分标签。" });
+  row("近期出没", haunts);
+  const area = h("textarea", { "aria-label": "小本本", placeholder: "给老熟人记一笔，仅自己可见。" });
   area.value = note;
   area.addEventListener("change", () => actions.saveNote(area.value.trim()));
   row("小本本", area);
@@ -157,8 +157,8 @@ export function renderCard(opts: {
   el.append(
     links(
       shown.length ? h("button", { class: "link", onclick: () => form.replaceChildren(feedbackForm(uid, shown, actions, form)) }, "查错了") : null,
-      h("button", { class: "link", onclick: () => actions.setHidden(true) }, "隐藏 TA 的成分"),
-      thisIsMe,
+      h("button", { class: "link", onclick: () => actions.setHidden(true) }, "不看 TA 的成分"),
+      hideMine,
     ),
     form,
   );
@@ -198,16 +198,16 @@ function feedbackForm(uid: number, shown: string[], actions: CardActions, slot: 
 }
 
 function optoutForm(actions: CardActions, slot: HTMLElement): HTMLElement {
-  const submit = h("button", {}, "撤下我的成分");
+  const submit = h("button", {}, `确认隐藏 ${OPTOUT_DAYS} 天`);
   submit.addEventListener("click", async () => {
     submit.disabled = true;
     const ok = await actions.optout();
-    answer(slot, ok ? `已撤下。${OPTOUT_DAYS} 天内不再判断这个账号的立场。其他人同步成分表后生效，已打开的帖子需要刷新。` : OFFLINE);
+    answer(slot, ok ? `已隐藏。${OPTOUT_DAYS} 天内不再判断这个账号的立场。其他人同步成分表后生效，已打开的帖子需要刷新。` : OFFLINE);
   });
   // A false claim only removes someone's tags, so no proof is asked.
   return motion(
     "fold",
     true,
-    h("div", { class: "sec" }, h("div", {}, `确认撤下？接下来 ${OPTOUT_DAYS} 天，所有人都看不到你的成分。`), h("div", { class: "btns" }, submit)),
+    h("div", { class: "sec" }, h("div", {}, `这是你的账号吗？其他人同步成分表后，${OPTOUT_DAYS} 天内所有人都看不到你的成分。`), h("div", { class: "btns" }, submit)),
   );
 }

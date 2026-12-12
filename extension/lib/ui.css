@@ -56,9 +56,8 @@ span[data-tip] { border-bottom: 1px dotted currentColor; }
 .card button.link:disabled { color: #9c958b; cursor: default; }
 .card .sep { color: #e0c9b5; }
 /* 小本本 is a line to write on: the dashed rule repeats the card's foot rule instead of drawing a box. */
-/* Two lines hold the placeholder; field-sizing grows it with the note where supported, up to eight lines. */
-.card textarea { width: 100%; box-sizing: border-box; font: inherit; line-height: 18px; color: inherit; field-sizing: content; min-height: 39px;
-  max-height: 147px; resize: vertical; padding: 0 0 2px; border: 0; border-bottom: 1px dashed #eacfbb; border-radius: 0; background: transparent;
+.card textarea { width: 100%; box-sizing: border-box; font: inherit; line-height: 18px; color: inherit; height: 39px; min-height: 39px;
+  resize: vertical; padding: 0 0 2px; border: 0; border-bottom: 1px dashed #eacfbb; border-radius: 0; background: transparent;
   outline: 0; }
 .card textarea:focus { border-bottom: 1px solid #b88762; }
 .card textarea::placeholder { color: #b5ab9c; }

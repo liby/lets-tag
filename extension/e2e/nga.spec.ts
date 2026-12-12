@@ -83,15 +83,26 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await expect(cardBox.getByText("发言 1", { exact: true }).getByRole("link", { name: "1" })).toHaveAttribute("href", `/read.php?pid=${a!.pid}`);
   await expect(cardBox).toContainText("BLG 粉 实锤，证据 1");
 
-  // My note replaces the automatic tags on the floor.
-  await cardBox.locator("textarea").fill("老熟人");
-  await cardBox.locator("textarea").blur();
-  await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(["✎ 老熟人"]);
+  const note = cardBox.getByRole("textbox", { name: "小本本" });
+  const height = await note.evaluate((el) => el.clientHeight);
+  const text = "老熟人\n比赛日必到\n擅长复盘";
+  await note.fill(text);
+  await note.blur();
+  await expect(page.locator(`#posterinfo${a!.i}`)).not.toContainText("老熟人");
+  await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(["BLG 粉", "TES 黑", "JDG 黑"]);
+  await page.mouse.move(0, 0);
+  await expect(cardBox).toBeHidden();
+  await page.locator(`#postauthor${a!.i}`).hover();
+  await expect(note).toHaveValue(text);
+  expect(await note.evaluate((el) => el.clientHeight)).toBe(height);
+  await note.fill("");
+  await note.blur();
+  await expect.poll(async () => (await storageGet(session.sw, "notes"))?.[a!.uid]).toBeUndefined();
   await page.mouse.move(0, 0);
 
   // Hiding closes the open card; restoring shows the labels again in the open card.
   await page.locator(`#postauthor${b!.i}`).hover();
-  await cardBox.getByRole("button", { name: "隐藏 TA 的成分" }).click();
+  await cardBox.getByRole("button", { name: "不看 TA 的成分" }).click();
   await expect(cardBox).toBeHidden();
   await expect(page.locator(`#posterinfo${b!.i} .tag`)).toHaveCount(0);
   await page.mouse.move(0, 0);

@@ -157,7 +157,7 @@ export default defineContentScript({
         for (const f of floors) {
           if (s.display === "hover" || hiddenSet.has(f.uid)) continue;
           const c = cards[f.uid];
-          const content = renderTags(c ? floorTags(c, s) : { tags: [], more: false }, myNotes[f.uid], cardStatus(c, s.showMid));
+          const content = renderTags(c ? floorTags(c, s) : { tags: [], more: false }, cardStatus(c, s.showMid));
           rowItems.push([f.i, content, (host) => {
             host.dataset.row = "";
             // After NGA's 级别/威望 fields, as one more of them; the level bar stays with the fields it belongs to.
@@ -225,7 +225,6 @@ export default defineContentScript({
         }),
         notes.watch((v) => {
           myNotes = v;
-          render();
         }),
         hidden.watch((v) => {
           hiddenSet = new Set(v);
