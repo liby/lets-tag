@@ -27,7 +27,7 @@ WXT_API_BASE=https://server-production-f3ad0764.up.railway.app pnpm -C extension
 单一用途：
 
 ```text
-在 NGA 英雄联盟版的帖子中，用标签显示发帖人对选手、教练和战队的立场。AI 根据坛友的历史回帖判断立场，生成共享成分表。
+在 NGA 英雄联盟版面的帖子中，用标签显示发帖人对选手、教练和战队的立场。AI 根据坛友的历史回帖判断立场，生成共享成分表。
 ```
 
 权限说明：

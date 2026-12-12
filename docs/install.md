@@ -28,6 +28,6 @@ pnpm -C extension build
 
 1. [下载 Firefox 版 ZIP](https://github.com/liby/lets-tag/releases/latest/download/lets-tag-firefox.zip)，不用解压。
 2. 在 Firefox 140 或更高版本的桌面浏览器里打开 `about:debugging#/runtime/this-firefox`。
-3. 点「临时载入附加组件」，选择下载的 ZIP。重启浏览器后需要重新加载。
+3. 点「临时载入附加组件」，选择下载的 ZIP。每次重启 Firefox 后，都需要重新加载这个 ZIP。
 
 如果从源码构建，第 3 步选择 `extension/.output/firefox-mv3/manifest.json`。
