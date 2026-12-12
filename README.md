@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="extension/store/promo-440x280.png" width="330" alt="红叉区成分表，刷帖时，顺手查个成分。">
+  <img src="docs/header.svg" width="256" alt="红叉区成分表，刷帖时，顺手查个成分">
 </p>
 
 ## 安装
@@ -23,7 +23,7 @@
 
 </details>
 
-## 怎么看成分？
+## 怎么查成分
 
 安装后，刷新已打开的 NGA 英雄联盟版面帖子。把鼠标移到坛友昵称上，就能查看成分。
 
