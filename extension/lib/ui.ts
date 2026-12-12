@@ -110,8 +110,8 @@ export function renderBar(opts: {
 }): HTMLElement {
   const { count, anonymous, hot } = opts;
   const line = h("div", { class: "line" }, h("span", { class: "title" }, "本页成分"), h("span", { class: "dim" }, `${count.people} 人，查出 ${count.identified} 人`));
-  if (!count.ok) line.append(h("span", { class: "dim" }, `${count.why}，不出报告`));
-  if (anonymous) line.append(h("span", { class: "dim" }, `匿名 ${anonymous} 楼不算`));
+  if (!count.ok) line.append(h("span", { class: "dim" }, `${count.why}，暂不统计`));
+  if (anonymous) line.append(h("span", { class: "dim" }, `未计入 ${anonymous} 条匿名回复`));
   if (hot) {
     // Asked for only on click: an automatic request would tell the server which thread this browser is reading.
     line.append(h("button", { onclick: hot.toggle }, hot.open ? "收起风向" : "热评风向"));
