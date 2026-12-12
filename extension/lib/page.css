@@ -1,11 +1,11 @@
 /* The extension's own pages (settings, welcome), in NGA's palette as in lib/ui.css. */
-body { font: 12px/1.6 Verdana, Tahoma, Arial, sans-serif; color: #10273f; background: #f5e8cb; max-width: 640px; margin: 24px auto; padding: 0 16px; }
-h1 { font-size: 18px; color: #591804; }
-h2 { font-size: 14px; color: #591804; margin: 16px 0 4px; }
+body { font: 13px/1.6 Verdana, Tahoma, Arial, sans-serif; color: #10273f; background: #f5e8cb; max-width: 680px; margin: 24px auto; padding: 0 16px; }
+h1 { font-size: 20px; color: #591804; }
+h2 { font-size: 15px; color: #591804; margin: 16px 0 4px; }
 hr { border: 0; border-top: 1px dashed #eacfbb; margin: 8px 0; }
-section { border-radius: 2.5px; background: #fffcee; padding: 6px 10px; }
+section { border-radius: 2.5px; background: #fffcee; padding: 8px 12px; }
 label { display: block; }
-input { accent-color: #591804; }
+input[type="checkbox"] { width: 14px; height: 14px; vertical-align: middle; margin: 0 4px 2px 0; accent-color: #591804; }
 .note { color: #70685f; }
 ul { padding-left: 18px; }
 a { color: #591804; }
