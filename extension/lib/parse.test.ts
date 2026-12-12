@@ -30,6 +30,37 @@ describe("parseContent", () => {
     expect(r.quoted).toEqual({ pid: 3003, uid: 10000003, text: "", images: [] });
   });
 
+  it("separates a linked reply header, quoted lines and the author's own pictures", () => {
+    const header = 'Reply to <a href="?topid=4004">+</a> by <a href="?uid=44">[某人]</a> <span>(昨天)</span>';
+    const r = parseContent(el(`${header}<br><br>&gt; 主队稳赢<img src="https://example.org/a"><br>&gt; 你看呢<br>我不同意<img src="https://example.org/b">`));
+    expect(r.quoted).toEqual({ pid: 4004, uid: 44, text: "主队稳赢[图片]\n你看呢", images: ["https://example.org/a"] });
+    expect(r.own_text).toBe("我不同意[图片]");
+    expect(r.images).toEqual(["https://example.org/b"]);
+  });
+
+  it("prefers the linked quote when a reply also repeats it in plain text", () => {
+    const r = parseContent(el(`${QUOTE}&gt; 被引用的话<br><br>我的回答`));
+    expect(r.quoted?.text).toBe("被引用的话[s:ac:哭笑]");
+    expect(r.own_text).toBe("我的回答");
+  });
+
+  it("keeps an unattributed quotation separate without inventing a source", () => {
+    const r = parseContent(el("&gt; 这局没了<br><br>我也这么想"));
+    expect(r.quoted).toEqual({ pid: null, uid: null, text: "这局没了", images: [] });
+    expect(r.own_text).toBe("我也这么想");
+  });
+
+  it("keeps interleaved answers in order and ignores links outside the header", () => {
+    const r = parseContent(el('Reply to <a href="?topid=9">+</a><br>&gt; 上路？<br>不错<br>&gt; 下路？<br><a href="?uid=42">也行</a>'));
+    expect(r.quoted).toEqual({ pid: 9, uid: null, text: "上路？\n下路？", images: [] });
+    expect(r.own_text).toBe("不错\n也行");
+  });
+
+  it("keeps comparisons and ordinary prose with the author", () => {
+    expect(parseContent(el("&gt;50% 就足够了<br>甲 &gt; 乙")).own_text).toBe(">50% 就足够了\n甲 > 乙");
+    expect(parseContent(el("Reply to 怎么用？<br>正文")).own_text).toBe("Reply to 怎么用？\n正文");
+  });
+
   it("marks floors that are only pictures and emoticons", () => {
     const r = parseContent(el(`<img src="https://img.nga.178.com/attachments/x.jpg"><img class="smile_ac" src="s.png" alt="偷笑">${COPY_HOOK}`));
     expect(r.own_text).toBe("[图片][s:ac:偷笑]");
@@ -74,6 +105,10 @@ describe("hotText", () => {
 
   it("keeps the reply's words without NGA's link to the floor", () => {
     expect(hotText(box("这把下路换线换得好。"))).toEqual({ text: "这把下路换线换得好。", image_only: false });
+  });
+
+  it("excludes the quoted opinion from a hot reply", () => {
+    expect(hotText(box("&gt; 肯定赢<br>真的吗？")).text).toBe("真的吗？");
   });
 
   it("marks a box with only pictures, emoticons aside, as a floor is marked", () => {
