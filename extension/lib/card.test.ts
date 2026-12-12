@@ -35,7 +35,7 @@ describe("renderCard", () => {
   it("dates the oldest haunts reply with its year only when that is not this year", () => {
     vi.useFakeTimers({ now: at(2027, 1, 5) * 1000 });
     const haunts = (since: number): Haunts => ({ replies: 3, since, boards: [{ name: "网事杂谈", n: 3 }] });
-    expect(cardText(haunts(at(2027, 1, 2)))).toContain("网事杂谈 3（TA 最近 3 条回复，01-02 起）");
-    expect(cardText(haunts(at(2026, 12, 20)))).toContain("网事杂谈 3（TA 最近 3 条回复，2026-12-20 起）");
+    expect(cardText(haunts(at(2027, 1, 2)))).toContain("网事杂谈 3（最近 3 条回复，最早一条在 1 月 2 日）");
+    expect(cardText(haunts(at(2026, 12, 20)))).toContain("网事杂谈 3（最近 3 条回复，最早一条在 2026 年 12 月 20 日）");
   });
 });
