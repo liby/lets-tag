@@ -1,12 +1,13 @@
+import type { UserCard } from "@lets-tag/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderCard } from "./card.ts";
 import type { Haunts } from "./haunts.ts";
 
-const cardText = (haunts: Haunts) =>
+const cardText = (haunts: Haunts, card?: UserCard) =>
   renderCard({
     uid: 1,
     name: "a",
-    card: undefined,
+    card,
     meta: { rule_ver: null, generated_at: null, synced: true },
     showMid: false,
     note: "",
@@ -19,8 +20,16 @@ const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTim
 describe("renderCard", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("shows the missing record status even when the floor row is hidden", () => {
+  it("shows the missing record status on the card", () => {
     expect(cardText({ replies: 0, since: null, boards: [] })).toContain("查无此人");
+  });
+
+  it("shows a style without a conflicting missing-label status", () => {
+    const text = cardText({ replies: 0, since: null, boards: [] }, {
+      labels: [], style: "neutral", declared: [], activity: { replies: 30 },
+    });
+    expect(text).toContain("端水大师");
+    expect(text).not.toContain("扑朔迷离");
   });
 
   it("dates the oldest haunts reply with its year only when that is not this year", () => {

@@ -38,7 +38,6 @@ export function floorTags(card: UserCard, opts: { showMid: boolean; showStyle: b
   return { tags, more: ordered.length > FLOOR_MAX };
 }
 
-/** What the floor and hover card say when there is no label to show. */
 export function cardStatus(card: UserCard | undefined, showMid: boolean): "查无此人" | "初来乍到" | "扑朔迷离" | null {
   if (!card) return "查无此人";
   if (visibleLabels(card, showMid).length > 0) return null;
