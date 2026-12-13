@@ -24,7 +24,7 @@ import {
 import { threadContexts, threadFloors, type ThreadContext } from "./db/queries/threads.ts";
 import type { Glossary } from "./glossary.ts";
 import { ClassifierHttpError, type OnlineClassifier } from "./claude.ts";
-import { parseHot, parseReplies, parseTitle, PROMPT_VER, render } from "./prompt.ts";
+import { HOT_PROMPT_VER, parseHot, parseReplies, parseTitle, PROMPT_VER, render } from "./prompt.ts";
 import { hotSlice, MAX_TARGETS, replySlice, sliceAuthors, targetOf, titleSlice, type FloorRow, type Slice, type ThreadHead } from "./slice.ts";
 
 const CONCURRENCY = 4;
@@ -180,13 +180,13 @@ export class Worker {
     done += await this.hot(limit);
     const replies = await this.replies("pending", limit);
     done += replies;
-    if (replies < limit) done += await this.replies("reclassify", limit - replies);
+    if (replies < limit) done += await this.replies("reclassifyText", limit - replies);
     return done;
   }
 
   private async titles(limit: number): Promise<number> {
     const { db, quorum, glossary } = this.deps;
-    const v = this.versions;
+    const v = { ...this.versions, promptVer: HOT_PROMPT_VER };
     let done = 0;
     const titles = await pendingTitles(db, quorum, v, this.blocked("title"), limit);
     const ctx = await threadContexts(db, quorum, titles.map((t) => t.tid));
@@ -207,7 +207,7 @@ export class Worker {
   /** Hot replies. A new title, prompt or glossary asks again: the title picks the candidates and explains the reply. */
   private async hot(limit: number): Promise<number> {
     const { db, quorum, glossary } = this.deps;
-    const v = this.versions;
+    const v = { ...this.versions, promptVer: HOT_PROMPT_VER };
     let done = 0;
     const hot = await pendingHot(db, quorum, v, this.blocked("hot"), limit * MAX_TARGETS);
     const ctx = await threadContexts(db, quorum, [...new Set(hot.map((h) => h.tid))]);
@@ -236,7 +236,7 @@ export class Worker {
     return done;
   }
 
-  private async replies(scope: Scope, limit: number): Promise<number> {
+  private async replies(scope: "pending" | "reclassifyText", limit: number): Promise<number> {
     const { db, quorum, glossary } = this.deps;
     const v = this.versions;
     const slices = await replyWork({ db, quorum, glossary }, v, this.atLeast, scope, this.blocked<[number, string]>("reply"), limit);
@@ -304,7 +304,7 @@ export async function replyWork(
       else fresh.push({ ...p, termsHash: t.termsHash });
     }
     await addSkipped(db, skipped, v.glossaryVer);
-    const confirmed = scope === "reclassify" ? new Set<string>() : await confirmTerms(db, fresh, v.glossaryVer, atLeast, scope === "images");
+    const confirmed = scope === "pending" || scope === "images" ? await confirmTerms(db, fresh, v.glossaryVer, atLeast, scope === "images") : new Set<string>();
     picked.push(...fresh.filter((p) => !confirmed.has(`${p.pid}:${p.contentHash}`)));
     if (pending.length < want) break;
     // Skips and confirmations are stored, so the next request starts past them; waiting replies are not, and a window

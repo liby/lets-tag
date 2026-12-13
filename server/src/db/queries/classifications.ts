@@ -161,9 +161,9 @@ const RECLASSIFY_MIN_STANCE = 0.5;
  * with pictures, every one with a known path, which no classifier at or above this one has classified having seen them
  * under the current glossary. `reclassify`: replies a listed classifier classified under an older prompt, taking a side,
  * that no classifier at or above this one has classified under the current prompt: so a cheaper classifier can bring
- * a better one's old readings to the questions the current prompt asks.
+ * a better one's old readings to the questions the current prompt asks. The online worker reclassifies text only.
  */
-export type Scope = "pending" | "images" | "reclassify";
+export type Scope = "pending" | "images" | "reclassify" | "reclassifyText";
 
 export interface PendingReply {
   pid: number;
@@ -271,6 +271,7 @@ export async function pendingReplies(
             not(exists(classification(byAtLeast, eq(classifications.imagesSeen, true), eq(classifications.glossaryVer, v.glossaryVer)))),
           )
         : and(
+            scope === "reclassifyText" ? not(p.imageOnly) : undefined,
             exists(classification(inArray(classifications.classifier, CLASSIFIERS), ne(classifications.promptVer, v.promptVer), gte(classifications.stance, RECLASSIFY_MIN_STANCE))),
             not(exists(classification(byAtLeast, eq(classifications.promptVer, v.promptVer)))),
           );

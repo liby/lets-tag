@@ -97,7 +97,7 @@ export interface Effective {
   imagesSeen: boolean;
   /** Keys of entities two classifiers call in opposite directions and no override settles: counted for nothing. */
   conflicts: string[];
-  /** No other reading confirms this side. Use older prompts only if no peer rated the entity under the current one. */
+  /** No peer confirms this side under the preferred prompt available to peers for this entity. */
   unconfirmed: string[];
 }
 
@@ -108,17 +108,17 @@ function sideOf(s: Stance | undefined): 1 | -1 | 0 {
 }
 
 /**
- * What aggregation reads for one reply: the best listed classifier's classification under `promptVer`, else the best
- * one under an older prompt, with a person's override in place of what it reads. The current prompt goes first because
- * the rules rely on what it asks and older ones did not. An entity that any two listed classifiers call in opposite
+ * Prefer the first available prompt separately for the leading answer and its peers. Reclassifying one model
+ * must not revive older confirmations. An entity that any two listed classifiers call in opposite
  * directions, each at YES or above, counts for nothing on this reply unless the override reads it: the disagreement
  * says the reading is unsafe. An override replaces only the entities, purpose and sarcasm it gives; one that gives
  * stances or purpose makes the reading count as having seen no picture.
  */
-export function effective(classified: StoredClassification[], override: Override | null, promptVer: string): Effective | null {
-  const listed = classified
-    .filter((c) => classifierRank(c.classifier) >= 0)
-    .sort((a, b) => Number(b.promptVer === promptVer) - Number(a.promptVer === promptVer) || classifierRank(a.classifier) - classifierRank(b.classifier));
+export function effective(classified: StoredClassification[], override: Override | null, prompts: readonly string[]): Effective | null {
+  const listed = classified.filter((c) => classifierRank(c.classifier) >= 0);
+  const preferred = (readings: StoredClassification[]) => prompts.find((v) => readings.some((c) => c.promptVer === v));
+  const promptVer = preferred(listed);
+  listed.sort((a, b) => Number(b.promptVer === promptVer) - Number(a.promptVer === promptVer) || classifierRank(a.classifier) - classifierRank(b.classifier));
   const best = listed[0];
   if (!best && !override) return null;
   const candidates = [...(best?.candidates ?? [])];
@@ -138,8 +138,8 @@ export function effective(classified: StoredClassification[], override: Override
     const direction = sideOf(stances[key]);
     if (!direction || overridden.has(key)) continue;
     const peers = others.filter((c) => c.answers.stances[key]);
-    const current = peers.filter((c) => c.promptVer === promptVer);
-    const readings = current.length ? current : peers;
+    const peerPrompt = preferred(peers);
+    const readings = peerPrompt === undefined ? peers : peers.filter((c) => c.promptVer === peerPrompt);
     if (readings.length && !readings.some((c) => sideOf(c.answers.stances[key]) === direction)) unconfirmed.push(key);
   }
   for (const s of override?.stances ?? []) {
