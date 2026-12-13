@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { AnswerError } from "../src/answers.ts";
 import { Glossary } from "../src/glossary.ts";
-import { parseHot, parseReplies, parseTitle, PROMPT_VER, render } from "../src/prompt.ts";
+import { HOT_PROMPT_VER, parseHot, parseReplies, parseTitle, PROMPT_VER, render } from "../src/prompt.ts";
 import { hotSlice, replySlice, titleSlice, type FloorRow, type ThreadHead } from "../src/slice.ts";
 import { GLOSSARY, stance } from "./fixtures.ts";
 
@@ -57,12 +57,13 @@ describe("render", () => {
     expect(items.properties.floor.enum).toEqual(["F4"]);
   });
 
-  // A wording change counts toward the table only under a new PROMPT_VER; record the new hash when bumping it.
-  it("has a new PROMPT_VER for every change of request text", () => {
-    const RECORDED: Record<string, string> = { s1: "c23b3649094d02a1", s2: "e7eca425ff7cd95a", s4: "6f4fe3e192c21c6b" };
+  it("versions reply requests separately from hot replies and their titles", () => {
+    const digest = (requests: unknown[]) => createHash("sha256").update(JSON.stringify(requests)).digest("hex").slice(0, 16);
+    const replies: Record<string, string> = { s4: "303d9720344d70ed" };
+    const threads: Record<string, string> = { s4: "891e2e36c87d846d" };
     const hot = hotSlice(g, HEAD, [{ pid: 201, contentHash: "h", uid: 9005, text: "Wei 太强了" }]);
-    const sent = [render(slice, null), render(slice, ["mon_1/a.jpg"]), render(hot, null), render(titleSlice(g, HEAD), null)];
-    expect(createHash("sha256").update(JSON.stringify(sent)).digest("hex").slice(0, 16)).toBe(RECORDED[PROMPT_VER]);
+    expect(digest([render(slice, null), render(slice, ["mon_1/a.jpg"])])).toBe(replies[PROMPT_VER]);
+    expect(digest([render(hot, null), render(titleSlice(g, HEAD), null)])).toBe(threads[HOT_PROMPT_VER]);
   });
 });
 

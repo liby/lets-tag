@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, sq
 import type { ReplyRow } from "../../aggregate.ts";
 import { effective, type Override, type StoredClassification } from "../../answers.ts";
 import type { Quorum } from "../../config.ts";
-import { PROMPT_VER } from "../../prompt.ts";
+import { REPLY_PROMPTS } from "../../prompt.ts";
 import type { Db, Tx } from "../client.ts";
 import { cardChanges, feedback, classifications, optouts, overrides, posts, tableVersions, userCards } from "../schema.ts";
 import { listedRank } from "./classifications.ts";
@@ -11,8 +11,7 @@ import { postWinners } from "./observations.ts";
 
 /**
  * Quorum-reached replies dated from `sinceSec` on, each with what aggregation reads of it (answers.ts `effective`): its
- * override, over each listed classifier's newest classification, preferring one under glossary `glossaryVer`, then one
- * under the current prompt.
+ * override, over each listed classifier's newest classification, preferring glossary `glossaryVer`, then `REPLY_PROMPTS` in order.
  */
 export async function replyRows(db: Db, quorum: Quorum, sinceSec: number, glossaryVer: string): Promise<ReplyRow[]> {
   // The date filter applies to the winner: filtering versions first would let another version win.
@@ -51,7 +50,12 @@ export async function replyRows(db: Db, quorum: Quorum, sinceSec: number, glossa
     .innerJoin(v, and(eq(classifications.pid, v.pid), eq(classifications.contentHash, v.contentHash)))
     .where(and(isNotNull(listedRank(classifications.classifier)), gte(v.postdate, new Date(sinceSec * 1000))))
     // A glossary change undone leaves the classification under the restored glossary current but no longer the latest.
-    .orderBy(classifications.pid, classifications.contentHash, classifications.classifier, desc(sql`${classifications.glossaryVer} = ${glossaryVer}`), desc(sql`${classifications.promptVer} = ${PROMPT_VER}`), desc(classifications.createdAt));
+    .orderBy(
+      classifications.pid, classifications.contentHash, classifications.classifier,
+      desc(sql`${classifications.glossaryVer} = ${glossaryVer}`),
+      ...REPLY_PROMPTS.map((v) => desc(sql`${classifications.promptVer} = ${v}`)),
+      desc(classifications.createdAt),
+    );
   for (const { pid, contentHash, ...j } of js) {
     const list = classified.get(key(pid, contentHash)) ?? [];
     classified.set(key(pid, contentHash), list);
@@ -66,7 +70,7 @@ export async function replyRows(db: Db, quorum: Quorum, sinceSec: number, glossa
   return rows.map(({ postdate, contentHash, ...r }) => ({
     ...r,
     postdate: postdate.getTime() / 1000,
-    classification: effective(classified.get(key(r.pid, contentHash)) ?? [], overridden.get(key(r.pid, contentHash)) ?? null, PROMPT_VER),
+    classification: effective(classified.get(key(r.pid, contentHash)) ?? [], overridden.get(key(r.pid, contentHash)) ?? null, REPLY_PROMPTS),
   }));
 }
 
