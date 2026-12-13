@@ -97,7 +97,7 @@ The extension only uploads what readers view, so a new table starts empty. The o
 
 3. In an ngabbs.com tab logged in with the operator's own account, used for nothing else, run `extension/scripts/history.js` as its header describes and save the result as `server/history.json`. This reads `searchpost`, NGA's most throttled endpoint, so any throttling falls on that account; the script paces itself and resumes after the tab is closed.
 
-4. Drop the replies the database already holds, then let the guest browser open the pages holding the rest:
+4. Drop replies with a version that reached quorum. A single untrusted observation or conflicting versions may still need a visit. Run `unseen` with the server's `QUORUM` and `TRUSTED_INSTALLS`, then let the guest browser open the pages holding the remaining replies. Reuse the same file to resume a partial run. Regenerate it to retry replies still below quorum.
 
    ```sh
    cd server

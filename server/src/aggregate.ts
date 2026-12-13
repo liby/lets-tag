@@ -1,4 +1,4 @@
-import { labelText, STYLE_TEXT, type Label, type UserCard } from "@lets-tag/shared";
+import { labelText, MAX_CARD_POSTS, STYLE_TEXT, type Label, type UserCard } from "@lets-tag/shared";
 import { top, YES, type Effective, type Purpose } from "./answers.ts";
 import { periodOf } from "./periods.ts";
 
@@ -6,7 +6,7 @@ import { periodOf } from "./periods.ts";
  * Bump when card computation changes, in this file or in the boundaries of past periods; appending future periods
  * changes no existing card. The extension's settings page shows it as 「<RULE_VER> 版本」.
  */
-export const RULE_VER = "S16";
+export const RULE_VER = "S16.1";
 
 // `scripts/op.ts eval` shows where the labeled set says these thresholds misread.
 /** self_declared needs more, because a wrong call puts words in someone's mouth. Higher = fewer declarations shown. */
@@ -34,7 +34,6 @@ const SUSPECT_THREADS = 2;
 /** A reply counts toward a direction's thread spread when its probability for that direction reaches this. */
 const THREAD_P = 0.5;
 const MAX_EVIDENCE = 5;
-const MAX_DECLARED = 3;
 /** Style: minimum classified replies and threads. Higher = fewer style tags. */
 const STYLE_MIN_REPLIES = 8;
 const STYLE_MIN_THREADS = 3;
@@ -92,6 +91,7 @@ interface Stance {
    * person's override does not say, so a reply only a person read never qualifies.
    */
   strong: boolean;
+  unconfirmed: boolean;
   /** Under a prompt that did not ask how strongly: purpose most likely attack and insult at SUSPECT_P, picture seen. */
   insulting: boolean;
 }
@@ -137,7 +137,8 @@ function periodLabels(uid: number, byEntity: Map<string, { name: string; stances
       if (!t || evidence.length === 0) continue;
       // The card shows whole replies a reader can count, not the soft sums the tier rests on.
       const clear = stances.filter((x) => p(x) >= YES);
-      const label: Ranked = { key, name, dir, tier: t === "high" ? 2 : 1, n: clear.length, evidence, lb: wilsonLower(share, n) };
+      const tentative = clear.length === 1 && clear[0]!.unconfirmed;
+      const label: Ranked = { key, name, dir, tier: t === "high" && !tentative ? 2 : 1, n: clear.length, evidence, lb: wilsonLower(share, n) };
       if (disputed.has(`${uid}\u0000${labelText(name, dir)}`)) label.disputed = true;
       labels.push(label);
     }
@@ -189,7 +190,7 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
     const period = periodOf(r.postdate);
     const entities = periods.get(period) ?? new Map();
     periods.set(period, entities);
-    const { purpose, insult, stances, strong, candidates, imagesSeen } = r.classification!;
+    const { purpose, insult, stances, strong, candidates, imagesSeen, unconfirmed } = r.classification!;
     const pictureSeen = !r.hasImage || imagesSeen;
     const insulting = !!purpose && top(purpose).option === "attack" && (insult ?? 0) >= SUSPECT_P;
     candidates.forEach((c) => {
@@ -197,7 +198,12 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
       const po = stances[c.key]?.oppose ?? 0;
       const e = entities.get(c.key) ?? { name: c.name, stances: [] };
       entities.set(c.key, e);
-      e.stances.push({ pid: r.pid, tid: r.tid, ps, po, strong: pictureSeen && (strong?.[c.key] ?? 0) >= SUSPECT_P, insulting: pictureSeen && !strong && insulting });
+      e.stances.push({
+        pid: r.pid, tid: r.tid, ps, po,
+        strong: pictureSeen && (strong?.[c.key] ?? 0) >= SUSPECT_P,
+        unconfirmed: unconfirmed.includes(c.key),
+        insulting: pictureSeen && !strong && insulting,
+      });
       stanceTotal.set(c.key, (stanceTotal.get(c.key) ?? 0) + ps + po);
     });
   }
@@ -217,15 +223,28 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
   // The floors only: most self-declarations are irony or self-mockery, so whom they declared for is left to their own words.
   const declared = classified
     .filter((r) => (r.classification!.selfDeclared ?? 0) >= DECLARED_YES)
-    .sort((a, b) => b.postdate - a.postdate || b.pid - a.pid)
-    .slice(0, MAX_DECLARED)
+    .slice(-MAX_CARD_POSTS)
+    .reverse()
     .map((r) => r.pid);
+
+  // Surface a single remark without promoting it to a stance label. One argument should not fill the card.
+  const related = new Map<number, number>();
+  if (!current.length && !style && !declared.length) {
+    for (const r of classified.toReversed()) {
+      const { stances, imagesSeen } = r.classification!;
+      if (related.has(r.tid) || (r.hasImage && !imagesSeen)) continue;
+      if (!Object.values(stances).some((s) => Math.max(s.support, s.oppose) >= YES)) continue;
+      related.set(r.tid, r.pid);
+      if (related.size === MAX_CARD_POSTS) break;
+    }
+  }
 
   return {
     labels: current.map(({ key: _, lb: __, ...l }) => l),
     style,
     declared,
-    activity: { replies: rows.length },
+    related: related.size ? [...related.values()] : undefined,
+    activity: { replies: rows.length, classified: rows.filter((r) => r.classification).length },
   };
 }
 

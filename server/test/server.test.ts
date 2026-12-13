@@ -9,6 +9,7 @@ import { close, connect, migrate, type Db } from "../src/db/client.ts";
 import { replyRows } from "../src/db/queries/cards.ts";
 import { pendingReplies } from "../src/db/queries/classifications.ts";
 import { optOut } from "../src/db/queries/installs.ts";
+import { confirmedPids } from "../src/db/queries/observations.ts";
 import { saveOverride } from "../src/db/queries/overrides.ts";
 import { purgeExpired } from "../src/db/queries/retention.ts";
 import { Glossary, type GlossaryData } from "../src/glossary.ts";
@@ -237,6 +238,7 @@ describe.skipIf(!url)("server with Postgres", () => {
     await observe(B.token, [thread(500, 479, "作者对不上", [reply(5001, 952, 1, "BLG 加油")])]);
     const authors = await sql<{ uid: string; observers: string[] }[]>`select uid, observers from posts where pid = 5001 order by uid`;
     expect(authors.map((r) => [Number(r.uid), r.observers.length])).toEqual([[951, 1], [952, 1]]);
+    expect(await confirmedPids(db, [1004, 5001, 5002], config.quorum)).toEqual(new Set([1004]));
   });
 
   it("classifies the title, then the hot replies' box text with toward_op, then the thread's quorum replies together without", async () => {
@@ -882,11 +884,11 @@ describe.skipIf(!url)("server with Postgres", () => {
       const res = await call(app, "/v1/table", null);
       expect(res.headers.get("cache-control")).toContain("max-age");
       const t = (await res.json()) as LabelTable;
-      expect(t).toMatchObject({ version: v1, collect: true });
+      expect(t).toMatchObject({ version: v1, rule_ver: expect.stringMatching(/^S\d+\.\d+$/), collect: true });
       const label = t.users[String(fan)]!.labels[0]!;
       expect(label).toMatchObject({ name: "BLG", dir: 1, tier: 2, n: 10 });
       expect(label.evidence).toHaveLength(5);
-      expect(t.users[String(fan)]!.activity).toEqual({ replies: 10 });
+      expect(t.users[String(fan)]!.activity).toEqual({ replies: 10, classified: 10 });
       expect(t.users["903"]!.labels).toEqual([]);
       expect((await call(app, "/v1/table", null, undefined, { "if-none-match": `"${v1}"` })).status).toBe(304);
       expect(await generate()).toBe(v1);
@@ -990,6 +992,8 @@ describe.skipIf(!url)("server with Postgres", () => {
     await observe(seed.token, [seeded]);
     const counted = async (quorum: typeof trusted) => (await replyRows(db, quorum, NOW - 86400, glossary.version)).filter((r) => r.pid === 7001).length;
     expect(await counted(config.quorum)).toBe(0);
+    expect(await confirmedPids(db, [7001], config.quorum)).toEqual(new Set());
+    expect(await confirmedPids(db, [7001], trusted)).toEqual(new Set([7001]));
 
     classifier.requests.length = 0;
     const seedWorker = newWorker({ quorum: trusted });

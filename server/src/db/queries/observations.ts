@@ -98,12 +98,14 @@ export async function addObservations(db: Db, install: string, o: Observations):
 
 const PID_CHUNK = 10_000;
 
-/** The pids among `pids` that any stored version has. */
-export async function heldPids(db: Db, pids: number[]): Promise<Set<number>> {
+export async function confirmedPids(db: Db, pids: number[], quorum: Quorum): Promise<Set<number>> {
   const unique = [...new Set(pids)];
   const held = new Set<number>();
   for (let i = 0; i < unique.length; i += PID_CHUNK) {
-    const rows = await db.selectDistinct({ pid: posts.pid }).from(posts).where(inArray(posts.pid, unique.slice(i, i + PID_CHUNK)));
+    const rows = await db
+      .selectDistinct({ pid: posts.pid })
+      .from(posts)
+      .where(and(reached(posts, quorum), inArray(posts.pid, unique.slice(i, i + PID_CHUNK))));
     for (const r of rows) held.add(r.pid);
   }
   return held;

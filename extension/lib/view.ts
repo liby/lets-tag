@@ -1,4 +1,4 @@
-import { labelText, STYLE_TEXT, type HotReply, type Label, type UserCard } from "@lets-tag/shared";
+import { labelText, MAX_CARD_POSTS, STYLE_TEXT, type HotReply, type Label, type UserCard } from "@lets-tag/shared";
 
 interface Tag {
   text: string;
@@ -38,9 +38,19 @@ export function floorTags(card: UserCard, opts: { showMid: boolean; showStyle: b
   return { tags, more: ordered.length > FLOOR_MAX };
 }
 
-export function cardStatus(card: UserCard | undefined, showMid: boolean): "查无此人" | "初来乍到" | "扑朔迷离" | null {
+export function relatedPosts(card: UserCard): number[] {
+  if (card.related) return card.related;
+  const lone = card.labels
+    .filter((l) => l.tier === 1 && !l.disputed && l.evidence.length === 1)
+    .flatMap((l) => l.evidence)
+    .filter((pid) => !card.declared.includes(pid));
+  return [...new Set(lone)].slice(0, MAX_CARD_POSTS);
+}
+
+export function cardStatus(card: UserCard | undefined, showMid: boolean): "查无此人" | "初来乍到" | "扑朔迷离" | "有迹可循" | null {
   if (!card) return "查无此人";
   if (visibleLabels(card, showMid).length > 0) return null;
+  if (card.declared.length || relatedPosts(card).length) return "有迹可循";
   return card.activity.replies < UNSETTLED_REPLIES ? "初来乍到" : "扑朔迷离";
 }
 
