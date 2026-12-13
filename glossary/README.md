@@ -81,5 +81,5 @@ Not accepted in the glossary at all:
 - entries keyed by user id: it describes words, not posters;
 - label wording tables: a label shows the entity's `name`;
 - thresholds or other parameters: they are constants in the server code;
-- prompt text: it lives in `server/src/prompt.ts` under `PROMPT_VER`;
+- prompt text, which belongs in `server/src/prompt.ts`;
 - remote URLs to load entries from: the server reads `glossary.json` from its own image and nothing at runtime.
