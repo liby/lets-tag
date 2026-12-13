@@ -884,7 +884,7 @@ describe.skipIf(!url)("server with Postgres", () => {
       const res = await call(app, "/v1/table", null);
       expect(res.headers.get("cache-control")).toContain("max-age");
       const t = (await res.json()) as LabelTable;
-      expect(t).toMatchObject({ version: v1, collect: true });
+      expect(t).toMatchObject({ version: v1, rule_ver: expect.stringMatching(/^S\d+\.\d+$/), collect: true });
       const label = t.users[String(fan)]!.labels[0]!;
       expect(label).toMatchObject({ name: "BLG", dir: 1, tier: 2, n: 10 });
       expect(label.evidence).toHaveLength(5);

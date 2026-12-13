@@ -6,7 +6,7 @@ import { periodOf } from "./periods.ts";
  * Bump when card computation changes, in this file or in the boundaries of past periods; appending future periods
  * changes no existing card. The extension's settings page shows it as 「<RULE_VER> 版本」.
  */
-export const RULE_VER = "S18";
+export const RULE_VER = "S16.1";
 
 // `scripts/op.ts eval` shows where the labeled set says these thresholds misread.
 /** self_declared needs more, because a wrong call puts words in someone's mouth. Higher = fewer declarations shown. */

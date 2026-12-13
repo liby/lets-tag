@@ -17,6 +17,7 @@ const section = (title: string, tip: string | null, ...children: Child[]) =>
 
 async function render(): Promise<void> {
   const [s, myNotes, hiddenList, { meta }] = await Promise.all([settings.getValue(), notes.getValue(), hidden.getValue(), send({ type: "lookup", uids: [] })]);
+  const ruleVersion = meta.rule_ver?.replace(/^S\d+$/, "$&.0");
   const save = (patch: (current: Settings) => Partial<Settings>) => void update(settings, (current) => ({ ...current, ...patch(current) }));
 
   const check = (text: string, on: boolean, patch: (v: boolean, current: Settings) => Partial<Settings>) => {
@@ -86,7 +87,7 @@ async function render(): Promise<void> {
       ),
     ),
     h("p", { class: "note" }, meta.generated_at
-      ? `成分表 ${meta.rule_ver ? `${meta.rule_ver} 版本 · ` : ""}${fmtTime(meta.generated_at)} 更新${meta.synced ? "" : " · 皮城女警掉线了"}`
+      ? `成分表 ${ruleVersion ? `${ruleVersion} 版本 · ` : ""}${fmtTime(meta.generated_at)} 更新${meta.synced ? "" : " · 皮城女警掉线了"}`
       : "成分表尚未同步。"),
   );
 }
