@@ -59,7 +59,7 @@ describe("render", () => {
 
   // A wording change counts toward the table only under a new PROMPT_VER; record the new hash when bumping it.
   it("has a new PROMPT_VER for every change of request text", () => {
-    const RECORDED: Record<string, string> = { s1: "c23b3649094d02a1", s2: "e7eca425ff7cd95a", s4: "6f4fe3e192c21c6b" };
+    const RECORDED: Record<string, string> = { s1: "c23b3649094d02a1", s2: "e7eca425ff7cd95a", s4: "6f4fe3e192c21c6b", s5: "0420d6df48321f85" };
     const hot = hotSlice(g, HEAD, [{ pid: 201, contentHash: "h", uid: 9005, text: "Wei 太强了" }]);
     const sent = [render(slice, null), render(slice, ["mon_1/a.jpg"]), render(hot, null), render(titleSlice(g, HEAD), null)];
     expect(createHash("sha256").update(JSON.stringify(sent)).digest("hex").slice(0, 16)).toBe(RECORDED[PROMPT_VER]);
