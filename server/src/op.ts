@@ -240,7 +240,7 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
     const since = Math.floor(Date.now() / 1000) - MAX_AGE_SEC;
     const [reported, cards, rows] = await Promise.all([reportedLabels(db, DISPUTE_INSTALLS), currentCards(db), replyRows(db, config.quorum, since, glossary.version)]);
     const conflicts = rows.flatMap((r) => (r.classification?.conflicts.length ? [{ pid: r.pid, tid: r.tid, uid: r.uid, entities: r.classification.conflicts }] : []));
-    const single = cards.flatMap(({ uid, card }) => card.labels.filter((l) => l.evidence.length === 1).map((l) => ({ uid, label: l })));
+    const single = cards.flatMap(({ uid, card }) => (card.cardOnly ?? card.labels).filter((l) => l.evidence.length === 1).map((l) => ({ uid, label: l })));
     return c.json({ reported, single_evidence: single, conflicts });
   });
 

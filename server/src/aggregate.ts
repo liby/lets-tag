@@ -6,7 +6,7 @@ import { periodOf } from "./periods.ts";
  * Bump when card computation changes, in this file or in the boundaries of past periods; appending future periods
  * changes no existing card. The extension's settings page shows it as 「<RULE_VER> 版本」.
  */
-export const RULE_VER = "S16.1";
+export const RULE_VER = "S16.2";
 
 // `scripts/op.ts eval` shows where the labeled set says these thresholds misread.
 /** self_declared needs more, because a wrong call puts words in someone's mouth. Higher = fewer declarations shown. */
@@ -26,6 +26,7 @@ const PER_THREAD_CAP = 2;
  * and hatred: on a sample of collected replies they reached 0.8 on fewer than half of those Sol read at 0.8 or more.
  */
 export const SUSPECT_P = 0.7;
+const CARD_ONLY_STRENGTH = 0.6;
 const CLEAR_POINTS = 1;
 const STRONG_POINTS = 3;
 const SURE_POINTS = 3;
@@ -86,11 +87,8 @@ interface Stance {
   tid: number;
   ps: number;
   po: number;
-  /**
-   * The author feels strongly at SUSPECT_P, read with no picture left unseen: a picture can hold what it really says. A
-   * person's override does not say, so a reply only a person read never qualifies.
-   */
-  strong: boolean;
+  /** Unseen pictures can change the meaning, and a human override gives no strength. */
+  strength: number;
   unconfirmed: boolean;
   /** Under a prompt that did not ask how strongly: purpose most likely attack and insult at SUSPECT_P, picture seen. */
   insulting: boolean;
@@ -98,8 +96,9 @@ interface Stance {
 
 type Ranked = Label & { key: string; lb: number };
 
-function periodLabels(uid: number, byEntity: Map<string, { name: string; stances: Stance[] }>, disputed: Set<string>): Ranked[] {
+function periodLabels(uid: number, byEntity: Map<string, { name: string; stances: Stance[] }>, disputed: Set<string>) {
   const labels: Ranked[] = [];
+  const cardOnly: Label[] = [];
   for (const [key, { name, stances }] of byEntity) {
     // Per-thread cap: keep the replies most about this entity, whichever direction they lean.
     const perThread = new Map<number, Stance[]>();
@@ -122,7 +121,7 @@ function periodLabels(uid: number, byEntity: Map<string, { name: string; stances
       const scored = counted.filter((x) => p(x) >= SUSPECT_P);
       // The cap limits how much one thread counts, not which replies can contradict.
       const contradicted = stances.some((x) => (dir === 1 ? x.po : x.ps) >= SUSPECT_P);
-      const points = contradicted ? 0 : scored.reduce((t, x) => t + (x.strong ? STRONG_POINTS : CLEAR_POINTS), 0);
+      const points = contradicted ? 0 : scored.reduce((t, x) => t + (x.strength >= SUSPECT_P ? STRONG_POINTS : CLEAR_POINTS), 0);
       const suspected =
         (points >= SUSPECT_POINTS && new Set(scored.map((x) => x.tid)).size >= SUSPECT_THREADS) || (!contradicted && dir === -1 && scored.some((x) => x.insulting));
       const byPoints = points >= SURE_POINTS ? "high" : suspected ? "mid" : null;
@@ -134,16 +133,19 @@ function periodLabels(uid: number, byEntity: Map<string, { name: string; stances
         .slice(0, MAX_EVIDENCE)
         .map((x) => x.pid);
       // A label nobody can check against a floor is not shown, however the soft counts add up.
-      if (!t || evidence.length === 0) continue;
+      if (evidence.length === 0) continue;
+      if (!t && (contradicted || !scored.some((x) => !x.unconfirmed && x.strength >= CARD_ONLY_STRENGTH))) continue;
       // The card shows whole replies a reader can count, not the soft sums the tier rests on.
       const clear = stances.filter((x) => p(x) >= YES);
       const tentative = clear.length === 1 && clear[0]!.unconfirmed;
-      const label: Ranked = { key, name, dir, tier: t === "high" && !tentative ? 2 : 1, n: clear.length, evidence, lb: wilsonLower(share, n) };
+      const label: Label = { name, dir, tier: t === "high" && !tentative ? 2 : 1, n: clear.length, evidence };
       if (disputed.has(`${uid}\u0000${labelText(name, dir)}`)) label.disputed = true;
-      labels.push(label);
+      if (t) labels.push({ ...label, key, lb: wilsonLower(share, n) });
+      else cardOnly.push(label);
     }
   }
-  return labels.sort((a, b) => b.tier - a.tier || b.lb - a.lb || a.name.localeCompare(b.name));
+  labels.sort((a, b) => b.tier - a.tier || b.lb - a.lb || a.name.localeCompare(b.name));
+  return { labels, cardOnly };
 }
 
 /**
@@ -200,7 +202,7 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
       entities.set(c.key, e);
       e.stances.push({
         pid: r.pid, tid: r.tid, ps, po,
-        strong: pictureSeen && (strong?.[c.key] ?? 0) >= SUSPECT_P,
+        strength: pictureSeen ? (strong?.[c.key] ?? 0) : 0,
         unconfirmed: unconfirmed.includes(c.key),
         insulting: pictureSeen && !strong && insulting,
       });
@@ -208,12 +210,14 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
     });
   }
 
-  // Each period stands alone, because readers think in esports periods, not by a decay; the card shows the most
-  // recent one with any label.
+  // A weaker single remark must never displace a label from an earlier period.
   let current: Ranked[] = [];
+  let cardOnly: Label[] = [];
   for (const [, entities] of [...periods].sort((a, b) => b[0] - a[0])) {
-    current = periodLabels(uid, entities, disputed);
+    const period = periodLabels(uid, entities, disputed);
+    current = period.labels;
     if (current.length) break;
+    if (!cardOnly.length) cardOnly = period.cardOnly;
   }
 
   const teamsWithStance = new Set([...stanceTotal].filter(([key, v]) => isTeam(key) && v >= 1).map(([key]) => teamOf(key))).size;
@@ -227,9 +231,8 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
     .reverse()
     .map((r) => r.pid);
 
-  // Surface a single remark without promoting it to a stance label. One argument should not fill the card.
   const related = new Map<number, number>();
-  if (!current.length && !style && !declared.length) {
+  if (!current.length && !declared.length) {
     for (const r of classified.toReversed()) {
       const { stances, imagesSeen } = r.classification!;
       if (related.has(r.tid) || (r.hasImage && !imagesSeen)) continue;
@@ -241,6 +244,7 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
 
   return {
     labels: current.map(({ key: _, lb: __, ...l }) => l),
+    cardOnly: !current.length && cardOnly.length ? cardOnly : undefined,
     style,
     declared,
     related: related.size ? [...related.values()] : undefined,

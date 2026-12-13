@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderCard } from "./card.ts";
 import type { Haunts } from "./haunts.ts";
 
-const profile = (history: Haunts, card?: UserCard, ask?: () => Promise<Haunts>) =>
+const profile = (history: Haunts, card?: UserCard, ask?: () => Promise<Haunts>, showMid = false) =>
   renderCard({
     uid: 1,
     name: "a",
     card,
     meta: { rule_ver: null, generated_at: null, synced: true },
-    showMid: false,
+    showMid,
     note: "",
     hidden: false,
     haunts: ask ? undefined : history,
@@ -48,19 +48,39 @@ describe("renderCard", () => {
       labels: [label, { ...label, name: "BLG", disputed: true, evidence: [44] }],
       style: null, declared: [], activity: { replies: 1 },
     };
-    const el = profile({ replies: 0, since: null, boards: [] }, c);
+    const history = { replies: 0, since: null, boards: [] };
+    expect(profile(history, c, undefined, true).textContent).toContain("TES 黑 疑似，证据 1");
+    const el = profile(history, c);
     expect(el.textContent).toContain("有迹可循");
     expect(el.textContent).not.toContain("TES");
     expect([...el.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/read.php?pid=43"]);
-    expect(cardText({ replies: 0, since: null, boards: [] }, { ...c, declared: [43] })).not.toContain("相关发言");
+    expect(cardText(history, { ...c, declared: [43] })).not.toContain("相关发言");
   });
 
-  it("shows a style without a conflicting missing-label status", () => {
-    const text = cardText({ replies: 0, since: null, boards: [] }, {
-      labels: [], style: "neutral", declared: [], activity: { replies: 30 },
-    });
+  it("shows a style without a conflicting status and keeps any related replies", () => {
+    const history = { replies: 0, since: null, boards: [] };
+    const card: UserCard = { labels: [], style: "neutral", declared: [], activity: { replies: 30 } };
+    const text = cardText(history, card);
     expect(text).toContain("端水大师");
     expect(text).not.toContain("扑朔迷离");
+    const linked = cardText(history, { ...card, related: [64] });
+    expect(linked).toContain("相关发言 1");
+    expect(linked).not.toContain("有迹可循");
+  });
+
+  it("lets readers dispute a card-only label and keeps the other links when it is shown", () => {
+    const history = { replies: 0, since: null, boards: [] };
+    const card: UserCard = {
+      labels: [], style: null, declared: [], related: [64, 53], activity: { replies: 2 },
+      cardOnly: [{ name: "Wei", dir: -1, tier: 1, n: 1, evidence: [53] }],
+    };
+    const shown = profile(history, card, undefined, true);
+    expect(shown.textContent).toContain("Wei 黑 疑似，证据 1");
+    expect([...shown.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/read.php?pid=53", "/read.php?pid=64"]);
+    expect(shown.textContent).toContain("查错了");
+    const hidden = cardText(history, card);
+    expect(hidden).not.toContain("Wei");
+    expect(hidden).toContain("相关发言 1 / 2");
   });
 
   it("dates the oldest haunts reply with its year only when that is not this year", () => {

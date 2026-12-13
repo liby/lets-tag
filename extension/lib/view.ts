@@ -20,27 +20,28 @@ const BAR_SINGLES_MAX = 3;
 const UNSETTLED_REPLIES = 8;
 
 export const visibleLabels = (card: UserCard, showMid: boolean): Label[] =>
-  card.labels.filter((l) => !l.disputed && (l.tier === 2 || showMid)).sort((a, b) => b.tier - a.tier || b.n - a.n);
+  (card.cardOnly ?? card.labels)
+    .filter((l) => !l.disputed && (l.tier === 2 || showMid))
+    .sort((a, b) => b.tier - a.tier || b.n - a.n || b.dir - a.dir || a.name.localeCompare(b.name, "en"));
 
-/**
- * The strongest 粉 and 黑 first, then the rest, up to FLOOR_MAX. A style tag only appears when there is no stance tag.
- */
+const floorLabels = (card: UserCard, showMid: boolean) =>
+  card.cardOnly ? [] : visibleLabels(card, showMid).filter((l) => l.tier === 2 || l.n > 1);
+
 export function floorTags(card: UserCard, opts: { showMid: boolean; showStyle: boolean }): FloorTags {
-  const labels = visibleLabels(card, opts.showMid);
-  const picked = [labels.find((l) => l.dir === 1), labels.find((l) => l.dir === -1)].filter((l): l is Label => !!l);
-  const ordered = [...picked, ...labels.filter((l) => !picked.includes(l))];
-  const tags: Tag[] = ordered.slice(0, FLOOR_MAX).map((l) => ({
+  const labels = floorLabels(card, opts.showMid);
+  const tags: Tag[] = labels.slice(0, FLOOR_MAX).map((l) => ({
     text: labelText(l.name, l.dir),
     dir: l.dir,
     mid: l.tier === 1,
   }));
   if (tags.length === 0 && opts.showStyle && card.style) tags.push({ text: STYLE_TEXT[card.style], dir: 0, mid: false });
-  return { tags, more: ordered.length > FLOOR_MAX };
+  return { tags, more: labels.length > FLOOR_MAX };
 }
 
-export function relatedPosts(card: UserCard): number[] {
-  if (card.related) return card.related;
-  const lone = card.labels
+export function relatedPosts(card: UserCard, shown: Label[] = []): number[] {
+  if (card.related) return card.related.filter((pid) => !shown.some((l) => l.evidence.includes(pid)));
+  if (shown.length) return [];
+  const lone = (card.cardOnly ?? card.labels)
     .filter((l) => l.tier === 1 && !l.disputed && l.evidence.length === 1)
     .flatMap((l) => l.evidence)
     .filter((pid) => !card.declared.includes(pid));
@@ -49,7 +50,7 @@ export function relatedPosts(card: UserCard): number[] {
 
 export function cardStatus(card: UserCard | undefined, showMid: boolean): "查无此人" | "初来乍到" | "扑朔迷离" | "有迹可循" | null {
   if (!card) return "查无此人";
-  if (visibleLabels(card, showMid).length > 0) return null;
+  if (floorLabels(card, showMid).length > 0) return null;
   if (card.declared.length || relatedPosts(card).length) return "有迹可循";
   return card.activity.replies < UNSETTLED_REPLIES ? "初来乍到" : "扑朔迷离";
 }
@@ -96,7 +97,7 @@ export function headcount(
   const counts = new Map<string, HeadcountRow>();
   let identified = 0;
   for (const { card } of people) {
-    const shown: Omit<HeadcountRow, "n">[] = card ? visibleLabels(card, opts.showMid).map((l) => ({ name: l.name, dir: l.dir })) : [];
+    const shown: Omit<HeadcountRow, "n">[] = card ? floorLabels(card, opts.showMid).map((l) => ({ name: l.name, dir: l.dir })) : [];
     if (shown.length === 0 && card?.style && opts.showStyle) shown.push({ name: STYLE_TEXT[card.style], dir: 0 });
     if (shown.length) identified++;
     for (const r of shown) {
