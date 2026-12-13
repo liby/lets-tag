@@ -2,7 +2,7 @@
 //
 //   node scripts/history.ts uids > uids.json        whom to look up in the current period, and since when
 //   node scripts/history.ts unseen history.json > pids.json
-//                                                   drops replies the database already holds; the rest is the list for
+//                                                   drops replies that reached quorum; the rest is the list for
 //                                                   `extension/scripts/seed.ts --pids`
 //
 // Both read DATABASE_URL, QUORUM and TRUSTED_INSTALLS as the server does. Their output holds uids and pids: keep it out of
@@ -12,7 +12,7 @@ import { SUSPECT_P } from "../src/aggregate.ts";
 import { loadQuorum, required } from "../src/config.ts";
 import { close, connect } from "../src/db/client.ts";
 import { replyRows } from "../src/db/queries/cards.ts";
-import { heldPids } from "../src/db/queries/observations.ts";
+import { confirmedPids } from "../src/db/queries/observations.ts";
 import { Glossary, loadGlossaryData } from "../src/glossary.ts";
 import { periodOf } from "../src/periods.ts";
 
@@ -40,11 +40,12 @@ try {
     console.error(`${uids.length} users since ${new Date(since * 1000).toISOString()}`);
   } else if (mode === "unseen" && file) {
     const list: { tid: number; pid: number }[] = JSON.parse(readFileSync(file, "utf8"));
-    const have = await heldPids(db, list.map((e) => e.pid));
     // pid 0 is the author's own opening post, which the extension never uploads as a reply.
-    const unseen = list.filter((e) => e.pid !== 0 && !have.has(e.pid)).map(({ tid, pid }) => ({ tid, pid }));
+    const replies = list.filter((e) => e.pid !== 0);
+    const have = await confirmedPids(db, replies.map((e) => e.pid), loadQuorum());
+    const unseen = replies.filter((e) => !have.has(e.pid)).map(({ tid, pid }) => ({ tid, pid }));
     console.log(JSON.stringify(unseen));
-    console.error(`${list.length} listed, ${list.length - unseen.length} already held, ${unseen.length} to read`);
+    console.error(`${replies.length} replies listed, ${replies.length - unseen.length} confirmed, ${unseen.length} to read`);
   } else {
     throw new Error("usage: node scripts/history.ts uids | unseen <history.json>");
   }

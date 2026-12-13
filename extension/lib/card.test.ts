@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderCard } from "./card.ts";
 import type { Haunts } from "./haunts.ts";
 
-const cardText = (haunts: Haunts, card?: UserCard) =>
+const profile = (history: Haunts, card?: UserCard, ask?: () => Promise<Haunts>) =>
   renderCard({
     uid: 1,
     name: "a",
@@ -12,9 +12,10 @@ const cardText = (haunts: Haunts, card?: UserCard) =>
     showMid: false,
     note: "",
     hidden: false,
-    haunts,
-    actions: { saveNote() {}, feedback: async () => true, optout: async () => true, setHidden() {}, haunts: async () => haunts },
-  }).textContent;
+    haunts: ask ? undefined : history,
+    actions: { saveNote() {}, feedback: async () => true, optout: async () => true, setHidden() {}, haunts: ask ?? (async () => history) },
+  });
+const cardText = (haunts: Haunts, card?: UserCard) => profile(haunts, card).textContent;
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime() / 1000;
 
 describe("renderCard", () => {
@@ -22,6 +23,36 @@ describe("renderCard", () => {
 
   it("shows the missing record status on the card", () => {
     expect(cardText({ replies: 0, since: null, boards: [] })).toContain("查无此人");
+  });
+
+  it("separates shared remarks from local history fetched only on demand", async () => {
+    const history = { replies: 2, since: null, boards: [{ name: "联盟赛事", n: 2 }], recent: [72, 71] };
+    const ask = vi.fn(async () => history);
+    const c = { labels: [], style: null, declared: [], related: [52], activity: { replies: 8, classified: 1 } };
+    const el = profile(history, c, ask);
+    expect(el.textContent).toContain("相关发言");
+    expect(el.textContent).toContain("收录 8 条，已分类 1 条");
+    expect(ask).not.toHaveBeenCalled();
+    const links = (box: HTMLElement) => [...box.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(links(el)).toEqual(["/read.php?pid=52"]);
+    el.querySelector("button")!.click();
+    await vi.waitFor(() => expect(links(el)).toEqual(["/read.php?pid=52", "/read.php?pid=72", "/read.php?pid=71"]));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(links(profile(history, c))).toEqual(links(el));
+    expect(links(profile(history))).toEqual([]);
+  });
+
+  it("keeps a lone reply readable without naming a hidden tentative side or exposing a disputed one", () => {
+    const label: UserCard["labels"][number] = { name: "TES", dir: -1, tier: 1, n: 1, evidence: [43] };
+    const c: UserCard = {
+      labels: [label, { ...label, name: "BLG", disputed: true, evidence: [44] }],
+      style: null, declared: [], activity: { replies: 1 },
+    };
+    const el = profile({ replies: 0, since: null, boards: [] }, c);
+    expect(el.textContent).toContain("有迹可循");
+    expect(el.textContent).not.toContain("TES");
+    expect([...el.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/read.php?pid=43"]);
+    expect(cardText({ replies: 0, since: null, boards: [] }, { ...c, declared: [43] })).not.toContain("相关发言");
   });
 
   it("shows a style without a conflicting missing-label status", () => {

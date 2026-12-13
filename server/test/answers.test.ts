@@ -32,6 +32,7 @@ describe("effective", () => {
     const current = classified(HAIKU, [WEI], { stances: [[0.9, 0]], strong: [0.95] });
     const e = effective([older, current], null, NOW)!;
     expect(e.candidates).toEqual([WEI]);
+    expect(e.unconfirmed).toEqual([]);
     expect(e.strong).toEqual({ [WEI.key]: 0.95 });
     expect(effective([older, current], null, "s4")!.candidates).toEqual([BLG]);
     expect(effective([older], null, NOW)!.strong).toBeNull();

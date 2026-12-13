@@ -97,6 +97,8 @@ export interface Effective {
   imagesSeen: boolean;
   /** Keys of entities two classifiers call in opposite directions and no override settles: counted for nothing. */
   conflicts: string[];
+  /** No other reading confirms this side. Use older prompts only if no peer rated the entity under the current one. */
+  unconfirmed: string[];
 }
 
 const oneHot = <K extends string>(options: readonly K[], chosen: string) => Object.fromEntries(options.map((o) => [o, o === chosen ? 1 : 0])) as Distribution<K>;
@@ -123,12 +125,22 @@ export function effective(classified: StoredClassification[], override: Override
   const stances = { ...best?.answers.stances };
   const overridden = new Set(override?.stances.map((s) => s.key));
   const conflicts: string[] = [];
+  const unconfirmed: string[] = [];
+  const others = listed.slice(1);
   // Classifiers asked under other glossaries can have candidates the best one was not given.
   for (const key of new Set(listed.flatMap((c) => c.candidates.map((x) => x.key)))) {
     const sides = new Set(listed.map((c) => sideOf(c.answers.stances[key])));
-    if (!(sides.has(1) && sides.has(-1))) continue;
-    delete stances[key];
-    if (!overridden.has(key)) conflicts.push(key);
+    if (sides.has(1) && sides.has(-1)) {
+      delete stances[key];
+      if (!overridden.has(key)) conflicts.push(key);
+      continue;
+    }
+    const direction = sideOf(stances[key]);
+    if (!direction || overridden.has(key)) continue;
+    const peers = others.filter((c) => c.answers.stances[key]);
+    const current = peers.filter((c) => c.promptVer === promptVer);
+    const readings = current.length ? current : peers;
+    if (readings.length && !readings.some((c) => sideOf(c.answers.stances[key]) === direction)) unconfirmed.push(key);
   }
   for (const s of override?.stances ?? []) {
     if (!candidates.some((c) => c.key === s.key)) candidates.push({ key: s.key, name: s.name });
@@ -146,5 +158,6 @@ export function effective(classified: StoredClassification[], override: Override
     selfDeclared: best?.answers.selfDeclared ?? null,
     imagesSeen: (best?.imagesSeen ?? false) && !override?.stances.length && !override?.purpose,
     conflicts,
+    unconfirmed,
   };
 }

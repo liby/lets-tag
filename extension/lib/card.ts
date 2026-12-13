@@ -2,7 +2,7 @@ import { DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, STYLE_TEXT, type FeedbackRequ
 import type { TableMeta } from "./messages.ts";
 import type { Haunts } from "./haunts.ts";
 import { h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
-import { cardStatus, daysAgo, visibleLabels } from "./view.ts";
+import { cardStatus, daysAgo, relatedPosts, visibleLabels } from "./view.ts";
 
 const HOVER_MS = 300;
 const LEAVE_MS = 250;
@@ -138,15 +138,21 @@ export function renderCard(opts: {
     // Only the floors: what someone declared is theirs to read in their own words.
     row("自报家门", "发言", ...numberedLinks(card.declared));
   }
+  const related = card && !labels.length ? relatedPosts(card) : [];
+  if (related.length) row("相关发言", ...numberedLinks(related));
   if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
+  const showHaunts = (x: Haunts) => {
+    const posts = card && !("error" in x) && x.recent?.length ? h("div", {}, "红叉区近帖 ", ...numberedLinks(x.recent)) : null;
+    return h("div", {}, hauntsText(x), posts);
+  };
   const haunts = h("div", {});
   const ask = h("button", { class: "link" }, "神谕透镜");
   ask.addEventListener("click", async () => {
     ask.disabled = true;
     ask.textContent = "查询中…";
-    haunts.replaceChildren(motion("fade", true, hauntsText(await actions.haunts())));
+    haunts.replaceChildren(motion("fade", true, showHaunts(await actions.haunts())));
   });
-  haunts.append(opts.haunts ? hauntsText(opts.haunts) : ask);
+  haunts.append(opts.haunts ? showHaunts(opts.haunts) : ask);
   row("近期出没", haunts);
   const area = h("textarea", { rows: "1", "aria-label": "小本本", placeholder: "给老熟人记一笔，仅自己可见。" });
   area.value = note;
@@ -166,7 +172,11 @@ export function renderCard(opts: {
     form,
   );
   // The shared table only holds replies someone with the extension has viewed on the LoL boards, not the account's history.
-  if (card?.activity.replies) el.append(h("div", { class: "foot" }, `皮城女警翻到了 TA 近一年在红叉区的 ${card.activity.replies} 条回复`));
+  if (card?.activity.replies) {
+    const { replies, classified } = card.activity;
+    const detail = classified === undefined ? "" : `，已分类 ${classified} 条`;
+    el.append(h("div", { class: "foot" }, `TA 近一年在红叉区的回复，皮城女警收录 ${replies} 条${detail}`));
+  }
   return el;
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aggregate, tier, wilsonLower, type ReplyRow } from "../src/aggregate.ts";
+import { effective, type StoredClassification } from "../src/answers.ts";
 import type { Candidate } from "../src/glossary.ts";
 import { periodLookup, periodOf } from "../src/periods.ts";
 import { replyAnswers, type AnswerSpec } from "./fixtures.ts";
@@ -31,6 +32,7 @@ function reply(uid: number, tid: number, date: string, candidates: Candidate[], 
       strong: answers.strong ?? null,
       imagesSeen: false,
       conflicts: [],
+      unconfirmed: [],
     },
   };
 }
@@ -123,6 +125,23 @@ describe("labels", () => {
     expect(labels([...hate, reply(1, 2, "2026-10-21", [BLG], { stances: [[0.95, 0]], strong: [0.1] })])).toEqual([]);
   });
 
+  it("keeps a lone strong label tentative when other readings don't confirm its direction", () => {
+    const read = (classifier: string, support: number, promptVer = "s4"): StoredClassification => ({
+      classifier, promptVer, candidates: [WEI], imagesSeen: false,
+      answers: replyAnswers({ stances: [[support, 0]], strong: [0.9] }, [WEI.key]),
+    });
+    const best = read("claude-sonnet-5-5", 0.95);
+    const unsure = read("claude-haiku-5-5", 0.6);
+    const agrees = read("gpt-6.2-sol@low", 0.9);
+    const one = reply(1, 1, "2026-10-20", [WEI], FAN);
+    const withPeers = (...peers: StoredClassification[]) => ({ ...one, classification: effective([best, ...peers], null, "s4") });
+    const tentative = withPeers(read("claude-haiku-5-5", 0.6, "s2"));
+    expect(labels([tentative])).toMatchObject([{ tier: 1, dir: 1, evidence: [one.pid] }]);
+    expect(labels([withPeers(unsure, read("gpt-6.2-sol@low", 0.9, "s2"))])[0]!.tier).toBe(1);
+    expect(labels([withPeers(unsure, agrees)])[0]!.tier).toBe(2);
+    expect(labels([tentative, reply(1, 2, "2026-10-21", [WEI], FAN)])[0]!.tier).toBe(2);
+  });
+
   it("under a prompt that did not ask how strongly, labels 疑似 黑 from one reply that attacks and insults at p ≥ 0.7", () => {
     const attack = { stances: [[0, 0.95]], purpose: ATTACK, insult: 0.95 } satisfies AnswerSpec;
     expect(labels([reply(1, 1, "2026-10-20", [BLG], attack)]).map((l) => [l.dir, l.tier])).toEqual([[-1, 1]]);
@@ -205,6 +224,20 @@ describe("style", () => {
 });
 
 describe("declared and activity", () => {
+  it("links clear remarks from different threads without turning them into labels", () => {
+    const first = reply(1, 1, "2026-12-01", [TES], FAN);
+    const latest = reply(1, 1, "2026-12-02", [TES], FAN);
+    const other = reply(1, 2, "2026-12-01", [WEI], { stances: [[0, 0.9]] });
+    const mild = reply(1, 3, "2026-12-03", [BLG], REASONED);
+    const unseen = { ...reply(1, 4, "2026-12-03", [BLG], FAN), hasImage: true };
+    const older = reply(1, 5, "2026-11-30", [WEI], FAN);
+    const oldest = reply(1, 6, "2026-11-29", [TES], { stances: [[0, 0.9]] });
+    const card = run([mild, other, latest, unseen, first, oldest, older]).get(1)!;
+    expect(card.labels).toEqual([]);
+    expect(card.related).toEqual([latest.pid, other.pid, older.pid]);
+    expect(run([first, { ...latest, tid: 2 }]).get(1)!.related).toBeUndefined();
+  });
+
   it("links self-declared floors at ≥ 0.85 only, newest first, without saying for whom", () => {
     const rows = [
       reply(1, 1, "2026-10-20", [BLG], { ...FAN, self_declared: 0.9 }),
@@ -213,11 +246,12 @@ describe("declared and activity", () => {
     ];
     const card = run(rows).get(1)!;
     expect(card.declared).toEqual([rows[1]!.pid, rows[0]!.pid]);
+    expect(card.related).toBeUndefined();
     expect(card.labels).toEqual([]);
   });
 
   it("counts replies including unclassified ones", () => {
     const rows: ReplyRow[] = [1, 2, 3].map((pid) => ({ pid, tid: pid, uid: 5, postdate: at("2026-12-01"), textHash: `t${pid}`, hasImage: false, classification: null }));
-    expect(run(rows).get(5)!.activity).toEqual({ replies: 3 });
+    expect(run(rows).get(5)!.activity).toEqual({ replies: 3, classified: 0 });
   });
 });
