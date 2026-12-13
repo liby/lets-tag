@@ -142,6 +142,27 @@ describe("labels", () => {
     expect(labels([tentative, reply(1, 2, "2026-10-21", [WEI], FAN)])[0]!.tier).toBe(2);
   });
 
+  it("checks strength, conflicting evidence and unseen images for card-only labels", () => {
+    const r = reply(1, 1, "2026-10-20", [BLG, WEI], { stances: [[0.7, 0], [0, 0.95]], strong: [0.6, 0.59] });
+    const card = run([r]).get(1)!;
+    expect(card.labels).toEqual([]);
+    expect(card.cardOnly).toEqual([{ name: "BLG", dir: 1, tier: 1, n: 1, evidence: [r.pid] }]);
+    expect(card.related).toEqual([r.pid]);
+    expect(run([r], ["1\u0000BLG 粉"]).get(1)!.cardOnly?.[0]?.disputed).toBe(true);
+    expect(run([{ ...r, hasImage: true }]).get(1)!.cardOnly).toBeUndefined();
+    const unsure = { ...r, classification: { ...r.classification!, unconfirmed: [BLG.key] } };
+    expect(run([unsure]).get(1)!.cardOnly).toBeUndefined();
+    const opposite = reply(1, 2, "2026-10-21", [BLG], { stances: [[0, 0.9]] });
+    expect(run([r, opposite]).get(1)!.cardOnly).toBeUndefined();
+  });
+
+  it("keeps the latest card-only period even when the same argument has two replies", () => {
+    const earlier = reply(1, 1, "2026-10-21", [BLG], { ...FAN, strong: [0.6] });
+    const recent = spread(1, 2, 1, "2026-12-01", [WEI], { stances: [[0, 0.85]], strong: [0.6] }, 2);
+    const card = run([earlier, ...recent]).get(1)!;
+    expect(card.cardOnly).toMatchObject([{ name: "Wei", dir: -1, tier: 1, n: 2 }]);
+  });
+
   it("under a prompt that did not ask how strongly, labels 疑似 黑 from one reply that attacks and insults at p ≥ 0.7", () => {
     const attack = { stances: [[0, 0.95]], purpose: ATTACK, insult: 0.95 } satisfies AnswerSpec;
     expect(labels([reply(1, 1, "2026-10-20", [BLG], attack)]).map((l) => [l.dir, l.tier])).toEqual([[-1, 1]]);
@@ -188,9 +209,11 @@ describe("current period", () => {
     const rows = [
       ...spread(1, 9, 3, "2026-08-01", [WEI], FAN, 1),
       ...spread(1, 9, 3, "2026-10-20", [BLG], FAN, 10),
-      reply(1, 20, "2026-12-01", [TES], FAN), // too few to count in the latest period
+      reply(1, 20, "2026-12-01", [TES], { ...FAN, strong: [0.6] }),
     ];
-    expect(labels(rows).map((l) => l.name)).toEqual(["BLG"]);
+    const card = run(rows).get(1)!;
+    expect(card.labels.map((l) => l.name)).toEqual(["BLG"]);
+    expect(card.cardOnly).toBeUndefined();
   });
 
   it("marks a label disputed by its label text", () => {
@@ -201,10 +224,12 @@ describe("current period", () => {
 });
 
 describe("style", () => {
-  it("calls an even-handed reasoner 端水大师 (neutral)", () => {
-    const card = run([...spread(1, 4, 2, "2026-10-20", [BLG], REASONED, 1), ...spread(1, 4, 2, "2026-10-20", [TES], REASONED, 3)]).get(1)!;
+  it("shows a 端水大师's related reply alongside the style", () => {
+    const remark = reply(1, 5, "2026-10-21", [WEI], FAN);
+    const card = run([...spread(1, 4, 2, "2026-10-20", [BLG], REASONED, 1), ...spread(1, 4, 2, "2026-10-20", [TES], REASONED, 3), remark]).get(1)!;
     expect(card.labels).toEqual([]);
     expect(card.style).toBe("neutral");
+    expect(card.related).toEqual([remark.pid]);
   });
 
   it("needs stances on two different teams and 8 classified replies in 3 threads", () => {

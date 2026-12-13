@@ -23,9 +23,9 @@ const tableItem = storage.defineItem<LabelTable | null>("local:table", { fallbac
 /** `full`: last successful full download; `ok`: whether the last sync of either kind succeeded. */
 const syncItem = storage.defineItem<{ full: number; ok: boolean }>("local:sync", {
   fallback: { full: 0, ok: false },
-  version: 2,
+  version: 3,
   // Older clients kept the table version but stripped new card fields that a delta won't restore.
-  migrations: { 2: (last) => ({ ...last, full: 0 }) },
+  migrations: { 3: (last) => ({ ...last, full: 0 }) },
 });
 const queueItem = storage.defineItem<QueuedPage[]>("local:queue", { fallback: [] });
 

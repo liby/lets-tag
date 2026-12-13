@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HotReply, Label, UserCard } from "@lets-tag/shared";
-import { barSides, cardStatus, floorTags, headcount, hotLine } from "./view.ts";
+import { barSides, cardStatus, floorTags, headcount, hotLine, visibleLabels } from "./view.ts";
 
 const label = (name: string, dir: 1 | -1, tier: 1 | 2, n = 10, disputed = false): Label => ({ name, dir, tier, n, evidence: [], disputed });
 const card = (labels: Label[], extra: Partial<UserCard> = {}): UserCard => ({
@@ -9,12 +9,31 @@ const card = (labels: Label[], extra: Partial<UserCard> = {}): UserCard => ({
 const opts = { showMid: false, showStyle: false };
 
 describe("floorTags", () => {
-  it("writes up to three labels, the strongest 粉 and 黑 first, and leaves a fourth to the card", () => {
-    const three = [label("BLG", 1, 2, 20), label("T1", 1, 2, 15), label("TES", -1, 2)];
-    expect(floorTags(card(three), opts)).toMatchObject({ tags: [{ text: "BLG 粉" }, { text: "TES 黑" }, { text: "T1 粉" }], more: false });
-    const four = floorTags(card([...three, label("JDG", -1, 1, 5)]), { ...opts, showMid: true });
-    expect(four.tags.map((t) => t.text)).toEqual(["BLG 粉", "TES 黑", "T1 粉"]);
-    expect(four.more).toBe(true);
+  it("keeps the card's tier and count order even if that leaves all 粉 below the fold", () => {
+    const c = card([label("BLG", 1, 1, 20), label("JDG", -1, 2, 1), label("TES", -1, 2, 5), label("T1", -1, 2, 3)]);
+    expect(visibleLabels(c, true).map((l) => l.name)).toEqual(["TES", "T1", "JDG", "BLG"]);
+    const floor = floorTags(c, { ...opts, showMid: true });
+    expect(floor.tags.map((t) => t.text)).toEqual(["TES 黑", "T1 黑", "JDG 黑"]);
+    expect(floor.more).toBe(true);
+    expect(floorTags(c, opts).more).toBe(false);
+  });
+
+  it.each([1, 2] as const)("breaks tier %i ties by side and then name", (tier) => {
+    const c = card([label("AL", -1, tier), label("TES", 1, tier), label("JDG", 1, tier)]);
+    expect(floorTags(c, { ...opts, showMid: true }).tags.map((t) => t.text)).toEqual(["JDG 粉", "TES 粉", "AL 黑"]);
+  });
+
+  it("keeps a single tentative remark on the card and out of floor and page counts", () => {
+    const c = card([{ ...label("TES", -1, 1, 1), evidence: [12] }]);
+    const settings = { ...opts, showMid: true };
+    expect(floorTags(c, settings)).toEqual({ tags: [], more: false });
+    expect(cardStatus(c, true)).toBe("有迹可循");
+    expect(headcount([{ card: c, floors: 1 }], 0, settings).identified).toBe(0);
+  });
+
+  it("does not promote a card-only label after a second reply in the same thread", () => {
+    const c = card([], { cardOnly: [label("Wei", 1, 1, 2)], related: [12] });
+    expect(floorTags(c, { ...opts, showMid: true }).tags).toEqual([]);
   });
 
   it("hides mid-confidence and disputed labels unless mid is switched on", () => {
