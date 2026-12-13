@@ -134,7 +134,7 @@ describe("labels", () => {
     const unsure = read("claude-haiku-5-5", 0.6);
     const agrees = read("gpt-6.2-sol@low", 0.9);
     const one = reply(1, 1, "2026-10-20", [WEI], FAN);
-    const withPeers = (...peers: StoredClassification[]) => ({ ...one, classification: effective([best, ...peers], null, "s4") });
+    const withPeers = (...peers: StoredClassification[]) => ({ ...one, classification: effective([best, ...peers], null, ["s4"]) });
     const tentative = withPeers(read("claude-haiku-5-5", 0.6, "s2"));
     expect(labels([tentative])).toMatchObject([{ tier: 1, dir: 1, evidence: [one.pid] }]);
     expect(labels([withPeers(unsure, read("gpt-6.2-sol@low", 0.9, "s2"))])[0]!.tier).toBe(1);

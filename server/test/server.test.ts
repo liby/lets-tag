@@ -15,7 +15,7 @@ import { purgeExpired } from "../src/db/queries/retention.ts";
 import { Glossary, type GlossaryData } from "../src/glossary.ts";
 import { ClassifierHttpError, type OnlineClassifier, type Usage } from "../src/claude.ts";
 import { issueToken } from "../src/pow.ts";
-import { PROMPT_VER, type Rendered } from "../src/prompt.ts";
+import { HOT_PROMPT_VER, PROMPT_VER, type Rendered } from "../src/prompt.ts";
 import type { Slice } from "../src/slice.ts";
 import { generateTable, TableStore } from "../src/table.ts";
 import { Worker } from "../src/worker.ts";
@@ -246,9 +246,11 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(classifier.requests.map((r) => [r.kind, r.towardOp])).toEqual([["title", false], ["hot", true], ["reply", false]]);
     expect(asked("hot").sort()).toEqual(["BLG 一般", "TES 才行", "Wei 太强了", "随便说说 blg"]);
     expect(asked("reply").sort()).toEqual(["BLG 一般", "TES 加油", "TES 才行", "Wei 太强了", "随便说说 blg"]);
-    const [j] = await sql`select candidates from hot_classifications where pid = 1001`;
+    expect(await sql`select prompt_ver from title_classifications where tid = 100`).toEqual([{ prompt_ver: HOT_PROMPT_VER }]);
+    const [j] = await sql`select candidates, prompt_ver from hot_classifications where pid = 1001`;
+    expect(j!.prompt_ver).toBe(HOT_PROMPT_VER);
     expect(j!.candidates).toEqual([{ key: "p:wei", name: "Wei" }, { key: "t:blg", name: "BLG" }]);
-    expect(await sql`select classifier, model from classifications where pid = 1001`).toEqual([{ classifier: "claude-haiku-5-5", model: "test-model" }]);
+    expect(await sql`select classifier, model, prompt_ver from classifications where pid = 1001`).toEqual([{ classifier: "claude-haiku-5-5", model: "test-model", prompt_ver: PROMPT_VER }]);
     expect(await worker.runOnce()).toBe(0);
   });
 
@@ -741,6 +743,21 @@ describe.skipIf(!url)("server with Postgres", () => {
       await optOut(db, 1410, NOW + 86400);
       expect(await handed("images")).toBe(false);
       expect(await handed("pending")).toBe(true);
+    });
+
+    it("leaves image-only reclassification to classifiers that can see pictures", async () => {
+      const path = "mon_202612/03/only.jpg";
+      const image = reply(13311, 1331, 1, "[图片]", { image_only: true, images: [`https://img.nga.178.com/attachments/${path}`] });
+      for (const t of [A, B]) await observe(t.token, [thread(1331, 479, "BLG", [image])]);
+      const find = async (scope: string) => (await work({ scope, limit: 50 })).find((s) => s.floors.some((f) => f.target?.pid === 13311));
+      const s = (await find("images"))!;
+      const output = opposing(s);
+      output.targets[0]!.images_seen = true;
+      await submit(s, { attached: [path], output });
+      await sql`update classifications set prompt_ver = 's2' where pid = 13311`;
+      while ((await worker.runOnce()) > 0);
+      expect((await classificationOf(13311))!.imagesSeen).toBe(true);
+      expect(await find("reclassify")).toBeDefined();
     });
 
     it("asks to see a picture again once the glossary changed what the reply names, and not when it changed nothing", async () => {

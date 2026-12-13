@@ -3,14 +3,14 @@ import { AnswerError, distribution, effective, PURPOSES, STANCE_OPTIONS, top, ty
 import type { Candidate } from "../src/glossary.ts";
 import { replyAnswers, stance, type AnswerSpec } from "./fixtures.ts";
 
-const NOW = "s3";
+const NOW = ["s3"] as const;
 
 const SOL = "gpt-6.2-sol@medium";
 const SOL_LOW = "gpt-6.2-sol@low";
 const HAIKU = "claude-haiku-5-5";
 const WEI: Candidate = { key: "p:wei", name: "Wei" };
 const BLG: Candidate = { key: "t:blg", name: "BLG" };
-const classified = (classifier: string, candidates: Candidate[], spec: AnswerSpec, promptVer = NOW): StoredClassification => ({
+const classified = (classifier: string, candidates: Candidate[], spec: AnswerSpec, promptVer: string = NOW[0]): StoredClassification => ({
   classifier,
   promptVer,
   candidates,
@@ -34,8 +34,18 @@ describe("effective", () => {
     expect(e.candidates).toEqual([WEI]);
     expect(e.unconfirmed).toEqual([]);
     expect(e.strong).toEqual({ [WEI.key]: 0.95 });
-    expect(effective([older, current], null, "s4")!.candidates).toEqual([BLG]);
+    expect(effective([older, current], null, ["s4"])!.candidates).toEqual([BLG]);
     expect(effective([older], null, NOW)!.strong).toBeNull();
+  });
+
+  it("keeps the previous answer and its peers until each has a newer reading", () => {
+    const older = classified(SOL, [WEI], { stances: [[0.95, 0]] }, "s2");
+    const previous = classified(SOL_LOW, [WEI], { stances: [[0.9, 0]], strong: [0.95] });
+    const unsure = classified(HAIKU, [WEI], { stances: [[0.3, 0]] });
+    const readings = [older, previous, unsure];
+    expect(effective(readings, null, ["s4", ...NOW])).toMatchObject({ strong: { [WEI.key]: 0.95 }, unconfirmed: [WEI.key] });
+    const updated = { ...previous, promptVer: "s4" };
+    expect(effective([older, updated, unsure], null, ["s4", ...NOW])!.unconfirmed).toEqual([WEI.key]);
   });
 
   it("keeps how strongly the author feels only for entities whose stance it still reads", () => {
