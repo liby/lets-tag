@@ -9,7 +9,7 @@
 //
 // The profile under `--home` is one install: its id (printed, never the token) goes into the server's TRUSTED_INSTALLS.
 // Rerunning with the same home resumes: full pages already read are skipped, and views still queued upload from there.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -49,7 +49,8 @@ interface State {
   done: Record<string, number>;
   /** Reply count of each thread when it was last read through; an unchanged count means nothing new to read. */
   threads: Record<string, number>;
-  /** Per thread, the pid ranges of pages read for `--pids`; a listed reply inside one is already read. */
+  /** Rebuilding the list after a quorum check can request the same replies again. */
+  listRevision?: string;
   covered: Record<string, [number, number][]>;
   /** The earliest `--days` cutoff a board sweep used (unix seconds): pages in `done` hold no replies before it. */
   since?: number;
@@ -67,7 +68,14 @@ const statePath = join(opt.home, "state.json");
 mkdirSync(opt.home, { recursive: true });
 const state: State = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : { server: opt.server, done: {}, threads: {}, covered: {} };
 if (state.server !== opt.server) throw new Error(`${statePath} belongs to ${state.server}; use another --home for ${opt.server}`);
-if (!opt.pids) {
+if (opt.pids) {
+  const { dev, ino, mtimeNs } = statSync(opt.pids, { bigint: true });
+  const revision = `${dev}:${ino}:${mtimeNs}`;
+  if (state.listRevision !== revision) {
+    state.listRevision = revision;
+    state.covered = {};
+  }
+} else {
   if (state.since !== undefined && since < state.since)
     throw new Error(`${statePath} read replies back to ${new Date(state.since * 1000).toISOString()} only; use another --home to go further back`);
   state.since ??= since;
