@@ -33,6 +33,15 @@ describe("floorTags", () => {
 });
 
 describe("cardStatus", () => {
+  it("points to available posts without counting them as a side", () => {
+    for (const c of [card([], { declared: [1], activity: { replies: 1 } }), card([], { related: [2] })]) {
+      expect(cardStatus(c, true)).toBe("有迹可循");
+      expect(floorTags(c, opts).tags).toEqual([]);
+      expect(headcount([{ card: c, floors: 1 }], 0, opts)).toMatchObject({ identified: 0 });
+    }
+    expect(cardStatus(card([label("BLG", 1, 2)], { declared: [1] }), true)).toBeNull();
+  });
+
   it("explains missing tags by how much was seen", () => {
     expect(cardStatus(undefined, false)).toBe("查无此人");
     expect(cardStatus(card([], { activity: { replies: 2 } }), false)).toBe("初来乍到");

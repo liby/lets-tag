@@ -24,4 +24,10 @@ describe("parseHaunts", () => {
     expect(parseHaunts(wrap({ error: { 0: "2048:服务器忙" } }))).toEqual({ error: "NGA 暂时无法查询，请稍后再试" });
     expect(parseHaunts("<html>503</html>")).toEqual({ error: "暂时无法读取回帖记录，请稍后再试" });
   });
+
+  it("links the latest reply per LoL thread, skipping opening posts and keeping the page count", () => {
+    const post = (tid: number, pid: number, fid = 479) => ({ tid, fid, __P: { pid: String(pid), postdate: pid } });
+    const __T = [post(8, 20, 99), post(3, 0), post(7, 19), post(7, 18), post(6, 17, 510557), post(5, 16, -152678), post(4, 15)];
+    expect(parseHaunts(wrap({ data: { __T } }))).toMatchObject({ replies: 7, recent: [19, 17, 16] });
+  });
 });
