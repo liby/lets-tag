@@ -130,13 +130,15 @@ export type Label = z.infer<typeof Label>;
 export const MAX_CARD_POSTS = 3;
 export const UserCard = z.object({
   labels: z.array(Label),
+  /** Older clients can display anything in labels on the floor. */
+  cardOnly: z.array(Label).optional(),
   style: z.enum(["neutral", "troll"]).nullable(),
   /**
    * Floors where the person declared a side, newest first. The card links them and never makes them a tag, because
    * most self-declarations are irony, self-mockery or a disclaimer.
    */
   declared: z.array(pid).max(MAX_CARD_POSTS),
-  /** Remarks to read when there is no label or self-declaration. No entity or direction is implied. */
+  /** Original links stay available when the reader hides tentative labels. */
   related: z.array(pid).max(MAX_CARD_POSTS).optional(),
   activity: z.object({ replies: z.number().int(), classified: z.number().int().optional() }),
 });

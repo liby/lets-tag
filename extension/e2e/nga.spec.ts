@@ -19,7 +19,7 @@ const table = (): LabelTable => ({
     [a!.uid]: card({
       labels: [
         { name: "BLG", dir: 1, tier: 2, n: 23, evidence: [a!.pid] },
-        { name: "TES", dir: -1, tier: 2, n: 9, evidence: [] },
+        { name: "TES", dir: -1, tier: 2, n: 30, evidence: [a!.pid] },
         { name: "JDG", dir: -1, tier: 2, n: 8, evidence: [] },
       ],
       declared: [a!.pid],
@@ -65,8 +65,8 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   const page = await session.context.newPage();
   await page.goto(fixture.url);
 
-  // Floor tags: up to three, the strongest 粉 and 黑 first; a mid label shows by default with `?`.
-  await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(["BLG 粉", "TES 黑", "JDG 黑"]);
+  const order = ["TES 黑", "BLG 粉", "JDG 黑"];
+  await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(order);
   await expect(page.locator(`#posterinfo${a!.i} .more`)).toHaveCount(0);
   await expect(page.locator(`#posterinfo${b!.i} .tag.mid`)).toHaveText(["WBG 粉?"]);
   await expect(page.locator(`#posterinfo${c!.i} .tag`)).toHaveText(["WBG 粉"]);
@@ -80,6 +80,7 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await expect(cardBox).toBeHidden();
   await page.locator(`#postauthor${a!.i}`).hover();
   await expect(cardBox).toBeVisible();
+  await expect(cardBox.locator(".grid b")).toHaveText(order);
   await expect(cardBox.getByText("发言 1", { exact: true }).getByRole("link", { name: "1" })).toHaveAttribute("href", `/read.php?pid=${a!.pid}`);
   await expect(cardBox).toContainText("BLG 粉 实锤，证据 1");
 
@@ -89,7 +90,7 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await note.fill(text);
   await note.blur();
   await expect(page.locator(`#posterinfo${a!.i}`)).not.toContainText("老熟人");
-  await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(["BLG 粉", "TES 黑", "JDG 黑"]);
+  await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(order);
   await page.mouse.move(0, 0);
   await expect(cardBox).toBeHidden();
   await page.locator(`#postauthor${a!.i}`).hover();

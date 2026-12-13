@@ -138,7 +138,7 @@ export function renderCard(opts: {
     // Only the floors: what someone declared is theirs to read in their own words.
     row("自报家门", "发言", ...numberedLinks(card.declared));
   }
-  const related = card && !labels.length ? relatedPosts(card) : [];
+  const related = card ? relatedPosts(card, labels) : [];
   if (related.length) row("相关发言", ...numberedLinks(related));
   if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
   const showHaunts = (x: Haunts) => {
