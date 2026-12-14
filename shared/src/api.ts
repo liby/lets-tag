@@ -9,6 +9,8 @@ export const BOARDS: ReadonlyMap<number, string> = new Map([
 
 /** Most hot replies (热点回复) one upload carries per thread, and one /v1/thread request asks about. */
 export const HOT_MAX = 10;
+export const LOOKUP_MAX = 30;
+export const NAME_MAX = 40;
 export const OBSERVE_MAX_THREADS = 20;
 /** How long a self-removal keeps an account out of the table. */
 export const OPTOUT_DAYS = 90;
@@ -17,6 +19,7 @@ export const DISPUTE_INSTALLS = 3;
 
 const uid = z.number().int().positive();
 const pid = z.number().int().nonnegative(); // the opening post of a thread has pid 0
+const nickname = z.string().max(NAME_MAX);
 
 /** 1 = 粉, -1 = 黑. */
 const Dir = z.union([z.literal(1), z.literal(-1)]);
@@ -50,6 +53,7 @@ export const IMAGE_TEXT = "[图片]";
 export const ReplyObservation = z.object({
   pid,
   uid,
+  name: nickname.optional(),
   lou: z.number().int().nonnegative(),
   postdate: z.number().int().positive(), // unix seconds
   own_text: z.string().max(5000),
@@ -78,6 +82,7 @@ export const ThreadObservation = z.object({
   op_excerpt: z.string().max(300),
   /** The opening post's author, when this page shows the opening post. */
   op_uid: uid.nullable(),
+  op_name: nickname.optional(),
   page: z.number().int().positive(),
   pages_total: z.number().int().positive(),
   replies: z.array(ReplyObservation).max(30),
@@ -92,6 +97,11 @@ export const InstallChallenge = z.object({ challenge: z.string(), difficulty: z.
 export type InstallChallenge = z.infer<typeof InstallChallenge>;
 export const InstallRequest = z.object({ challenge: z.string(), nonce: z.string().max(32) });
 export const InstallResponse = z.object({ token: z.string() });
+
+export const ReadTokenRequest = z.union([InstallRequest.strict(), z.strictObject({ turnstile: z.string() })]);
+export type ReadTokenRequest = z.infer<typeof ReadTokenRequest>;
+export const ReadTokenResponse = z.object({ token: z.string(), expires_at: z.number().int() });
+export type ReadTokenResponse = z.infer<typeof ReadTokenResponse>;
 
 /** Counts leading zero bits; the install proof-of-work asks for `difficulty` of them in sha256(challenge + nonce). */
 export function leadingZeroBits(bytes: Uint8Array): number {
@@ -144,10 +154,36 @@ export const UserCard = z.object({
 });
 export type UserCard = z.infer<typeof UserCard>;
 
-export const LabelTable = z.object({
+const TableMeta = z.object({
   version: z.string(),
   rule_ver: z.string(),
   generated_at: z.number().int(),
+});
+
+export const UsersLookupRequest = z.object({
+  uids: z.array(uid).min(1).max(LOOKUP_MAX).refine((uids) => new Set(uids).size === uids.length),
+});
+export type UsersLookupRequest = z.infer<typeof UsersLookupRequest>;
+
+export const UsersByNameRequest = z.object({ name: z.string().trim().min(1).max(NAME_MAX) });
+export type UsersByNameRequest = z.infer<typeof UsersByNameRequest>;
+
+export const UsersResponse = z.object({
+  table: TableMeta,
+  collect: z.boolean(),
+  users: z.record(
+    z.string().regex(/^[1-9]\d*$/),
+    z
+      .object({
+        card: UserCard.nullable(),
+        names: z.object({ current: nickname, former: z.array(nickname), seen_at: z.number().int() }).nullable(),
+      })
+      .refine((user) => user.card !== null || user.names !== null),
+  ),
+});
+export type UsersResponse = z.infer<typeof UsersResponse>;
+
+export const LabelTable = TableMeta.extend({
   collect: z.boolean(), // remote switch for uploading
   users: z.record(z.string(), UserCard),
 });
@@ -171,6 +207,12 @@ export const HotReply = z.object({
   classified: z.boolean(),
 });
 export type HotReply = z.infer<typeof HotReply>;
+
+export const ThreadHotRequest = z.object({
+  tid: z.number().int().positive(),
+  pids: z.array(z.number().int().positive()).max(HOT_MAX),
+});
+export type ThreadHotRequest = z.infer<typeof ThreadHotRequest>;
 
 export const ThreadHot = z.object({
   tid: z.number().int(),
