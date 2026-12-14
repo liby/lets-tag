@@ -11,7 +11,7 @@ import {
   type ThreadObservation,
   UsersResponse,
 } from "@lets-tag/shared";
-import { API_BASE, LOOKUP_CACHE_MS } from "../lib/config.ts";
+import { API_BASE, LOOKUP_CACHE_MS, LOOKUP_WAIT_MS } from "../lib/config.ts";
 import type { LookupUser, Request, Responses } from "../lib/messages.ts";
 import { enqueue, serialUpdates, settle, takeDue, type QueuedPage } from "../lib/queue.ts";
 import { lastLookup, settings, type Settings } from "../lib/settings.ts";
@@ -19,7 +19,6 @@ import { lastLookup, settings, type Settings } from "../lib/settings.ts";
 const queueItem = storage.defineItem<QueuedPage[]>("local:queue", { fallback: [] });
 const THREAD_CACHE_MS = 5 * 60_000;
 const threadCache = new Map<string, { at: number; hot: ThreadHot }>();
-const READ_TIMEOUT_MS = 2_000;
 const RETRY_DELAY_MS = 500;
 const MAX_RETRY_AFTER_MS = 2_000;
 
@@ -29,8 +28,7 @@ async function request(url: string, init?: RequestInit) {
   return { ok: res.ok, status: res.status, headers: res.headers, data };
 }
 
-async function read(url: string, init?: RequestInit) {
-  const send = () => request(url, { ...init, signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+async function withRetry(send: () => ReturnType<typeof request>) {
   const res = await send().catch(() => null);
   let delay = RETRY_DELAY_MS;
   if (res?.status === 429) {
@@ -49,17 +47,21 @@ const json = (body: unknown, headers?: Record<string, string>) => ({
 
 function client(kind: "install" | "read-token") {
   const saved = storage.defineItem<string>(kind === "install" ? "local:token" : "local:readToken");
-  const call = kind === "install" ? request : read;
   const schema = kind === "install" ? InstallResponse : ReadTokenResponse;
   const path = `${API_BASE}/v1/${kind}`;
   let pending: Promise<string> | null = null;
 
-  async function issue(): Promise<string> {
-    const res = await call(`${path}/challenge`);
-    if (!res.ok) throw new Error(`challenge ${res.status}`);
+  async function prove() {
+    const res = await request(`${path}/challenge`);
+    if (!res.ok) return res;
     const { challenge, difficulty } = InstallChallenge.parse(res.data);
     const nonce = await solvePow(challenge, difficulty);
-    const issued = await call(path, json({ challenge, nonce }));
+    return request(path, json({ challenge, nonce }));
+  }
+
+  async function issue(): Promise<string> {
+    // The server may have redeemed the challenge before its response was lost.
+    const issued = kind === "install" ? await prove() : await withRetry(prove);
     if (!issued.ok) throw new Error(`${kind} ${issued.status}`);
     const { token } = schema.parse(issued.data);
     await saved.setValue(token);
@@ -74,10 +76,13 @@ function client(kind: "install" | "read-token") {
   }
 
   async function post(route: string, body: unknown, stillWanted?: () => Promise<boolean>) {
+    const signal = kind === "read-token" ? AbortSignal.timeout(LOOKUP_WAIT_MS) : undefined;
     const send = async (value: string) => {
       // The reader may have withdrawn consent while the proof of work ran.
       if (stillWanted && !(await stillWanted())) return null;
-      return call(`${API_BASE}${route}`, json(body, { authorization: `Bearer ${value}` }));
+      const init = json(body, { authorization: `Bearer ${value}` });
+      const url = `${API_BASE}${route}`;
+      return signal ? withRetry(() => request(url, { ...init, signal })) : request(url, init);
     };
     const value = await token();
     const res = await send(value);
@@ -190,7 +195,7 @@ async function thread(tid: number, pids: number[]): Promise<ThreadHot | null> {
   const hit = threadCache.get(init.body);
   if (hit && Date.now() - hit.at < THREAD_CACHE_MS) return hit.hot;
   try {
-    const res = await read(`${API_BASE}/v1/threads/hot`, init);
+    const res = await withRetry(() => request(`${API_BASE}/v1/threads/hot`, init));
     if (!res.ok) return null;
     const hot = ThreadHot.parse(res.data);
     threadCache.set(init.body, { at: Date.now(), hot });

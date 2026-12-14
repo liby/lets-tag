@@ -1,6 +1,7 @@
 import { browser } from "wxt/browser";
 import { z } from "zod";
 import { HOT_MAX, LOOKUP_MAX, type FeedbackRequest, type ThreadHot, type ThreadObservation, type UserCard } from "@lets-tag/shared";
+import { LOOKUP_WAIT_MS } from "./config.ts";
 
 /** What the MAIN-world script reads from NGA's page variables. The page can write these too, so it is validated. */
 export const PageData = z.object({
@@ -59,9 +60,6 @@ export interface Responses {
 
 export const send = <T extends Request>(msg: T): Promise<Responses[T["type"]]> => browser.runtime.sendMessage(msg);
 
-// Token renewal and its retries can outlive the page's wait for labels.
-const LOOKUP_WAIT_MS = 6_000;
-
 async function requestUsers(type: "cached" | "lookup", uids: number[]): Promise<Users> {
   try {
     return (await send({ type, uids })) ?? {};
@@ -75,6 +73,7 @@ export async function lookupUsers(uids: number[]) {
   const missing = uids.filter((uid) => !users[uid]);
   if (!missing.length) return { users };
 
+  // Token renewal and its retries can outlive the page's wait for labels.
   const pending = new Promise<Users>((resolve) => {
     const timer = setTimeout(() => resolve({}), LOOKUP_WAIT_MS);
     requestUsers("lookup", missing).then((found) => {

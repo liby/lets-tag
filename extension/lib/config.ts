@@ -2,6 +2,7 @@
 export const API_BASE: string = import.meta.env.WXT_API_BASE ?? "http://localhost:7457";
 
 export const LOOKUP_CACHE_MS = 10 * 60_000;
+export const LOOKUP_WAIT_MS = 6_000;
 
 // Every page: NGA opens threads in place from lists and other pages, so a script matched to read.php alone would miss them.
 export const NGA_MATCHES = ["*://bbs.nga.cn/*", "*://ngabbs.com/*"];
