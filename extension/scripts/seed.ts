@@ -102,7 +102,7 @@ async function noteInstall(s: Session): Promise<void> {
 
 // With collection switched off the extension queues nothing, and every thread would count as read with nothing on it.
 async function stopIfCollectOff(s: Session): Promise<void> {
-  if ((await storageGet(s.sw, "table"))?.collect === false) throw new Stop("the server has collection switched off");
+  if ((await storageGet(s.sw, "lastLookup"))?.collect === false) throw new Stop("the server has collection switched off");
 }
 
 /** Waits before each load: the steady pause, then for the upload queue to drain if uploads are failing. */

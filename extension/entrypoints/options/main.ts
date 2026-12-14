@@ -2,9 +2,8 @@ import "../../lib/ui.css";
 import "../../lib/page.css";
 import { browser } from "wxt/browser";
 import { BOARDS } from "@lets-tag/shared";
-import { send } from "../../lib/messages.ts";
 import { DELAY_MS } from "../../lib/queue.ts";
-import { hidden, notes, settings, update, type Settings } from "../../lib/settings.ts";
+import { hidden, lastLookup, notes, settings, update, type Settings } from "../../lib/settings.ts";
 import { fmtTime, h, type Child } from "../../lib/ui.ts";
 
 const app = document.getElementById("app")!;
@@ -16,8 +15,8 @@ const section = (title: string, tip: string | null, ...children: Child[]) =>
   [h("h2", {}, tip ? h("span", { "data-tip": tip }, title) : title), h("section", {}, ...children)];
 
 async function render(): Promise<void> {
-  const [s, myNotes, hiddenList, { meta }] = await Promise.all([settings.getValue(), notes.getValue(), hidden.getValue(), send({ type: "lookup", uids: [] })]);
-  const ruleVersion = meta.rule_ver?.replace(/^S\d+$/, "$&.0");
+  const [s, myNotes, hiddenList, last] = await Promise.all([settings.getValue(), notes.getValue(), hidden.getValue(), lastLookup.getValue()]);
+  const ruleVersion = last?.table.rule_ver.replace(/^S\d+$/, "$&.0");
   const save = (patch: (current: Settings) => Partial<Settings>) => void update(settings, (current) => ({ ...current, ...patch(current) }));
 
   const check = (text: string, on: boolean, patch: (v: boolean, current: Settings) => Partial<Settings>) => {
@@ -86,9 +85,7 @@ async function render(): Promise<void> {
         hiddenPage < pages - 1 && h("button", { onclick: turn(1) }, "下一页"),
       ),
     ),
-    h("p", { class: "note" }, meta.generated_at
-      ? `成分表 ${ruleVersion ? `${ruleVersion} 版本 · ` : ""}${fmtTime(meta.generated_at)} 更新${meta.synced ? "" : " · 皮城女警掉线了"}`
-      : "成分表尚未同步。"),
+    ...(last ? [h("p", { class: "note" }, `成分表 ${ruleVersion} 版本 · ${fmtTime(last.table.generated_at)} 更新`)] : []),
   );
 }
 

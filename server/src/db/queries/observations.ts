@@ -1,8 +1,9 @@
-import { and, arrayOverlaps, desc, gte, inArray, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, arrayOverlaps, desc, gte, inArray, isNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { MAX_OBSERVERS, type Quorum } from "../../config.ts";
-import type { Db } from "../client.ts";
-import { hotReplies, posts, threadFields } from "../schema.ts";
+import type { Db, Tx } from "../client.ts";
+import { hotReplies, optouts, posts, threadFields, userNames } from "../schema.ts";
+import { optedOutAmong } from "./installs.ts";
 
 type Observed = { observers: PgColumn; lastSeen: PgColumn };
 
@@ -44,32 +45,61 @@ export function hotWinners<Q extends PgSelect>(q: Q, quorum: Quorum, pairs?: SQL
   return q.where(and(reached(hotReplies, quorum), pairs)).orderBy(hotReplies.tid, hotReplies.pid, ...mostObserved(hotReplies));
 }
 
+export function verifyNames(db: Db | Tx, quorum: Quorum, uids?: number[]) {
+  return db
+    .update(userNames)
+    .set({ verifiedAt: sql`clock_timestamp()` })
+    .where(and(isNull(userNames.verifiedAt), uids && inArray(userNames.uid, uids), reached(userNames, quorum)));
+}
+
 type Rows<T extends { $inferInsert: unknown }> = Omit<T["$inferInsert"], "observers" | "firstSeen" | "lastSeen">[];
 
 export interface Observations {
   fields: Rows<typeof threadFields>;
   hot: Rows<typeof hotReplies>;
   posts: Rows<typeof posts>;
+  names: Rows<typeof userNames>;
 }
 
-/** One row per key, in key order. Rows with one key are identical, since the key hashes everything stored. */
 function byKey<T>(rows: T[], key: (r: T) => string): T[] {
   return [...new Map(rows.map((r) => [key(r), r])).entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, r]) => r);
 }
 
 /**
- * Adds one install's upload. Each table gets one statement that commits on its own: the upserts are idempotent per
- * install, one transaction per upload let concurrent uploads of the same page deadlock, and rows in key order lock in
- * the same order in every upload. A multi-row upsert cannot touch one row twice, hence one row per key.
+ * One transaction per upload let concurrent uploads of the same page deadlock. Each table now commits separately,
+ * locking rows in key order. A multi-row upsert cannot touch one row twice, hence one row per key.
  */
-export async function addObservations(db: Db, install: string, o: Observations): Promise<void> {
+export async function addObservations(db: Db, install: string, o: Observations, quorum: Quorum): Promise<void> {
   const observer = (t: Observed) => sql`case when ${install}::text = any(${t.observers}) or ${observerCount(t)} >= ${MAX_OBSERVERS}
     then ${t.observers} else ${t.observers} || ${install}::text end`;
   const seen = { observers: [install] };
   const fields = byKey(o.fields, (r) => JSON.stringify([r.tid, r.field, r.contentHash]));
   const hot = byKey(o.hot, (r) => JSON.stringify([r.tid, r.pid, r.contentHash]));
   const replies = byKey(o.posts, (r) => JSON.stringify([r.pid, r.contentHash]));
+  const names = byKey(o.names, (r) => JSON.stringify([r.uid, r.name]));
   await Promise.all([
+    names.length &&
+      db.transaction(async (tx) => {
+        // Keep an opt-out from committing between the check and the upsert.
+        await tx.execute(sql`lock table ${optouts} in share mode`);
+        const hidden = await optedOutAmong(tx, names.map((r) => r.uid));
+        const visible = names.filter((r) => !hidden.has(r.uid));
+        if (!visible.length) return;
+        await tx
+          .insert(userNames)
+          .values(visible.map((r) => ({ ...r, ...seen })))
+          .onConflictDoUpdate({
+            target: [userNames.uid, userNames.name],
+            set: {
+              observers: sql`(array_prepend(${install}::text, array_remove(${userNames.observers}, ${install})))[1:${MAX_OBSERVERS}]`,
+              observedAt: sql`(array[clock_timestamp()] || array(
+                select seen from unnest(${userNames.observers}, ${userNames.observedAt}) as s(id, seen) where id <> ${install}
+              ))[1:${MAX_OBSERVERS}]`,
+              lastSeen: sql`clock_timestamp()`,
+            },
+          });
+        await verifyNames(tx, quorum, visible.map((r) => r.uid));
+      }),
     fields.length &&
       db
         .insert(threadFields)

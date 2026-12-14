@@ -1,6 +1,6 @@
 import { leadingZeroBits, solvePow } from "@lets-tag/shared";
 import { describe, expect, it } from "vitest";
-import { issueChallenge, issueToken, verifyChallenge, verifyToken } from "../src/pow.ts";
+import { issueChallenge, issueReadToken, issueToken, verifyChallenge, verifyReadToken, verifyToken } from "../src/pow.ts";
 
 const SECRET = "test-secret";
 const NOW = 1_800_000_000;
@@ -40,4 +40,12 @@ describe("install token", () => {
     expect(verifyToken(SECRET, `x${token}`)).toBeNull();
     expect(verifyToken(SECRET, "nodot")).toBeNull();
   });
+});
+
+it("binds a read token to its expiry", () => {
+  const { token, expires_at } = issueReadToken(SECRET, NOW);
+  expect(expires_at).toBe(NOW + 30 * 86400);
+  expect(verifyReadToken(SECRET, token, expires_at - 1)).toBe(token.split(".")[0]);
+  expect(verifyReadToken(SECRET, token, expires_at)).toBeNull();
+  expect(verifyReadToken(SECRET, token.replace(String(expires_at), String(expires_at + 1)), NOW)).toBeNull();
 });

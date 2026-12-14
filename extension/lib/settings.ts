@@ -1,5 +1,7 @@
 import { storage } from "wxt/utils/storage";
-import { BOARDS } from "@lets-tag/shared";
+import { BOARDS, type UsersResponse } from "@lets-tag/shared";
+
+export const lastLookup = storage.defineItem<Pick<UsersResponse, "table" | "collect">>("local:lastLookup");
 
 export interface Settings {
   boards: number[]; // fids the extension is active on

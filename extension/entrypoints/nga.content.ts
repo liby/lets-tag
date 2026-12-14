@@ -5,7 +5,7 @@ import { hoverCard, renderCard } from "../lib/card.ts";
 import { collect, type Floor } from "../lib/collect.ts";
 import { NGA_MATCHES, PAGE_MESSAGE, PAGE_REQUEST } from "../lib/config.ts";
 import { fetchHaunts, type Haunts } from "../lib/haunts.ts";
-import { PageData, send } from "../lib/messages.ts";
+import { lookupUsers, PageData, send } from "../lib/messages.ts";
 import { hidden, notes, settings, update } from "../lib/settings.ts";
 import { hotSwitch, keyedHosts, OFFLINE, renderBar, renderHotLine, renderTags, type HostItem } from "../lib/ui.ts";
 import { floorTags, headcount, hotLine } from "../lib/view.ts";
@@ -85,9 +85,8 @@ export default defineContentScript({
       if ((obs.replies.length || obs.hot.length) && !singleReply) void send({ type: "observe", obs });
 
       const uids = [...new Set(floors.map((f) => f.uid))];
-      const { cards, meta } = await send({ type: "lookup", uids });
+      const { users, pending } = await lookupUsers(uids);
       if (id !== run) return;
-      // Read after the lookup: the watchers below start only once this run renders, and nothing awaits in between.
       const [latest, savedNotes, savedHidden] = await Promise.all([settings.getValue(), notes.getValue(), hidden.getValue()]);
       if (id !== run) return;
       s = latest;
@@ -106,8 +105,7 @@ export default defineContentScript({
         renderCard({
           uid: f.uid,
           name: f.author.textContent?.trim() || `UID:${f.uid}`,
-          card: cards[f.uid],
-          meta,
+          user: users[f.uid] ?? pending?.then((found) => found[f.uid]),
           showMid: s.showMid,
           note: myNotes[f.uid] ?? "",
           hidden: hiddenSet.has(f.uid),
@@ -156,8 +154,9 @@ export default defineContentScript({
         const rowItems: HostItem<number>[] = [];
         for (const f of floors) {
           if (s.display === "hover" || hiddenSet.has(f.uid)) continue;
-          const c = cards[f.uid];
-          const content = renderTags(c ? floorTags(c, s) : { tags: [], more: false }, cardStatus(c, s.showMid));
+          const c = users[f.uid]?.card;
+          if (c === undefined) continue;
+          const content = renderTags(c ? floorTags(c, s) : { tags: [], more: false }, cardStatus(c ?? undefined, s.showMid));
           rowItems.push([f.i, content, (host) => {
             host.dataset.row = "";
             // After NGA's 级别/威望 fields, as one more of them; the level bar stays with the fields it belongs to.
@@ -169,11 +168,11 @@ export default defineContentScript({
         }
         rows.render(rowItems);
         const barItems: HostItem<"bar">[] = [];
-        if (s.showBar) {
+        if (s.showBar && uids.every((uid) => users[uid])) {
           // Replies only: the opening post is not a reply.
           const floorsByUid = new Map<number, number>();
           for (const f of floors) if (f.lou !== 0) floorsByUid.set(f.uid, (floorsByUid.get(f.uid) ?? 0) + 1);
-          const people = [...floorsByUid].map(([uid, n]) => ({ card: hiddenSet.has(uid) ? undefined : cards[uid], floors: n }));
+          const people = [...floorsByUid].map(([uid, n]) => ({ card: hiddenSet.has(uid) ? null : users[uid]!.card, floors: n }));
           const content = renderBar({ count: headcount(people, anonymousReplies, s), anonymous: anonymousReplies });
           barItems.push(["bar", content, (host) => document.getElementById("m_posts_c")?.prepend(host)]);
         }
@@ -198,6 +197,10 @@ export default defineContentScript({
       };
       render();
       fetchOpenHot();
+      void pending?.then((found) => {
+        Object.assign(users, found);
+        render();
+      });
 
       async function toggleHot(): Promise<void> {
         hotOpen = !hotOpen;
