@@ -7,7 +7,6 @@ export const BOARDS: ReadonlyMap<number, string> = new Map([
   [510557, "场外杂谈"],
 ]);
 
-/** Most hot replies (热点回复) one upload carries per thread, and one /v1/thread request asks about. */
 export const HOT_MAX = 10;
 export const LOOKUP_MAX = 30;
 export const NAME_MAX = 40;

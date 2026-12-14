@@ -87,7 +87,8 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
   app.use("*", async (c, next) => {
     const key = `op-auth:${ip(c)}`;
     // Once the failures run out, no token from that address is checked, right or wrong, until the window ends.
-    if (limiter.full(key, AUTH_FAILURES_PER_IP.n)) return c.json({ error: "too_many_requests" }, 429);
+    const wait = limiter.retryAfter(key, AUTH_FAILURES_PER_IP.n);
+    if (wait) return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(wait) });
     const h = c.req.header("authorization") ?? "";
     if (!(h.startsWith("Bearer ") && sameSig(h.slice(7), token))) {
       limiter.take(key, AUTH_FAILURES_PER_IP.n, AUTH_FAILURES_PER_IP.ms);

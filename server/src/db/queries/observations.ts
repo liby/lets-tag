@@ -2,7 +2,8 @@ import { and, arrayOverlaps, desc, gte, inArray, or, sql, type SQL, type SQLWrap
 import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { MAX_OBSERVERS, type Quorum } from "../../config.ts";
 import type { Db } from "../client.ts";
-import { hotReplies, posts, threadFields } from "../schema.ts";
+import { hotReplies, optouts, posts, threadFields, userNames } from "../schema.ts";
+import { optedOutAmong } from "./installs.ts";
 
 type Observed = { observers: PgColumn; lastSeen: PgColumn };
 
@@ -50,17 +51,16 @@ export interface Observations {
   fields: Rows<typeof threadFields>;
   hot: Rows<typeof hotReplies>;
   posts: Rows<typeof posts>;
+  names: Rows<typeof userNames>;
 }
 
-/** One row per key, in key order. Rows with one key are identical, since the key hashes everything stored. */
 function byKey<T>(rows: T[], key: (r: T) => string): T[] {
   return [...new Map(rows.map((r) => [key(r), r])).entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, r]) => r);
 }
 
 /**
- * Adds one install's upload. Each table gets one statement that commits on its own: the upserts are idempotent per
- * install, one transaction per upload let concurrent uploads of the same page deadlock, and rows in key order lock in
- * the same order in every upload. A multi-row upsert cannot touch one row twice, hence one row per key.
+ * One transaction per upload let concurrent uploads of the same page deadlock. Each table now commits separately,
+ * locking rows in key order. A multi-row upsert cannot touch one row twice, hence one row per key.
  */
 export async function addObservations(db: Db, install: string, o: Observations): Promise<void> {
   const observer = (t: Observed) => sql`case when ${install}::text = any(${t.observers}) or ${observerCount(t)} >= ${MAX_OBSERVERS}
@@ -69,7 +69,23 @@ export async function addObservations(db: Db, install: string, o: Observations):
   const fields = byKey(o.fields, (r) => JSON.stringify([r.tid, r.field, r.contentHash]));
   const hot = byKey(o.hot, (r) => JSON.stringify([r.tid, r.pid, r.contentHash]));
   const replies = byKey(o.posts, (r) => JSON.stringify([r.pid, r.contentHash]));
+  const names = byKey(o.names, (r) => JSON.stringify([r.uid, r.name]));
   await Promise.all([
+    names.length &&
+      db.transaction(async (tx) => {
+        // Uploads may overlap, but an opt-out must either precede this check or delete the names after the insert.
+        await tx.execute(sql`lock table ${optouts} in share mode`);
+        const hidden = await optedOutAmong(tx, names.map((r) => r.uid));
+        const visible = names.filter((r) => !hidden.has(r.uid));
+        if (!visible.length) return;
+        await tx
+          .insert(userNames)
+          .values(visible.map((r) => ({ ...r, ...seen })))
+          .onConflictDoUpdate({
+            target: [userNames.uid, userNames.name],
+            set: { observers: observer(userNames), lastSeen: sql`greatest(${userNames.lastSeen}, now())` },
+          });
+      }),
     fields.length &&
       db
         .insert(threadFields)

@@ -5,8 +5,7 @@ import { connect, migrate } from "./db/client.ts";
 import { purgeExpired } from "./db/queries/retention.ts";
 import { Glossary, loadGlossaryData } from "./glossary.ts";
 import { haikuClassifier } from "./claude.ts";
-import { RateLimiter } from "./ratelimit.ts";
-import { generateTable, TABLE_EVERY_MS, TableStore } from "./table.ts";
+import { TABLE_EVERY_MS, TableStore } from "./table.ts";
 import { Worker } from "./worker.ts";
 
 const PURGE_EVERY_MS = 60 * 60_000;
@@ -17,10 +16,9 @@ const db = connect(config.databaseUrl);
 await migrate(db);
 
 const nowSec = () => Math.floor(Date.now() / 1000);
-const limiter = new RateLimiter();
 const tables = new TableStore(db);
 const glossary = new Glossary(loadGlossaryData());
-const app = createApp({ db, config, tables, glossary, limiter });
+const app = createApp({ db, config, tables, glossary });
 
 /**
  * Runs `fn` now and again after `delay(result)` ms, never overlapping itself; an error is logged, the result is then
@@ -42,17 +40,14 @@ function loop<T>(name: string, fn: () => Promise<T>, delay: (result: T | undefin
 loop(
   "table",
   async () => {
-    const version = await generateTable(db, { quorum: config.quorum, collect: config.collect, nowSec: nowSec(), glossaryVer: glossary.version, teamOf: (key) => glossary.teamOf(key) });
+    const version = await tables.generate({ quorum: config.quorum, collect: config.collect, nowSec: nowSec(), glossaryVer: glossary.version, teamOf: (key) => glossary.teamOf(key) });
     console.log(`table version ${version}`);
   },
   () => TABLE_EVERY_MS,
 );
 loop(
   "purge",
-  async () => {
-    await purgeExpired(db, nowSec(), glossary.version);
-    limiter.sweep();
-  },
+  () => purgeExpired(db, nowSec(), glossary.version),
   () => PURGE_EVERY_MS,
 );
 

@@ -26,9 +26,8 @@ function picturePaths(urls: string[] | undefined): string[] | null {
 }
 
 /**
- * Computed here, never taken from the client. One version of a reply is everything the server takes from it, so
- * quorum confirms who wrote it and where as well as what it says. Changing the fields re-versions every stored reply:
- * new reports no longer join the old rows' quorum.
+ * The author ID, thread and board count toward quorum. A rename must not split a reply's votes.
+ * Changing the fields re-versions every stored reply.
  */
 function contentHash(t: { tid: number; fid: number }, r: ReplyObservation, images: string[] | null, quotedImages: string[] | null): string {
   const fields: unknown[] = [t.tid, t.fid, r.uid, r.lou, r.postdate, r.image_only, r.own_text, r.quoted?.pid ?? null, r.quoted?.uid ?? null, r.quoted?.text ?? null];
@@ -44,15 +43,21 @@ function hotContentHash(h: HotObservation): string {
 
 /** Stores one upload. Threads outside BOARDS are ignored. */
 export async function ingest(db: Db, install: string, req: ObserveRequest, nowSec: number): Promise<void> {
-  const o: Observations = { fields: [], hot: [], posts: [] };
+  const o: Observations = { fields: [], hot: [], posts: [], names: [] };
+  function recordName(uid: number, raw?: string) {
+    const name = raw?.trim();
+    if (name && !/^UID\d+$/.test(name)) o.names.push({ uid, name });
+  }
   for (const t of req.batch) {
     if (!BOARDS.has(t.fid)) continue;
+    if (t.op_uid) recordName(t.op_uid, t.op_name);
     o.fields.push({ tid: t.tid, field: "subject", contentHash: sha256(t.subject), value: t.subject });
     // Readers who disagree on who wrote the opening post report different versions of it.
     if (t.op_excerpt.trim()) o.fields.push({ tid: t.tid, field: "op_excerpt", contentHash: sha256(JSON.stringify([t.op_uid, t.op_excerpt])), value: t.op_excerpt, uid: t.op_uid });
     for (const h of t.hot) o.hot.push({ tid: t.tid, pid: h.pid, contentHash: hotContentHash(h), uid: h.uid, text: h.text, imageOnly: h.image_only });
     for (const r of t.replies) {
       if (r.postdate > nowSec + MAX_CLOCK_AHEAD_SEC) continue;
+      recordName(r.uid, r.name);
       const images = picturePaths(r.images);
       const quotedImages = picturePaths(r.quoted?.images);
       o.posts.push({

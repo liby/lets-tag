@@ -1,8 +1,12 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
-import { FeedbackRequest, HOT_MAX, InstallRequest, ObserveRequest, OPTOUT_DAYS, OptoutRequest } from "@lets-tag/shared";
+import {
+  FeedbackRequest, InstallRequest, ObserveRequest, OPTOUT_DAYS, OptoutRequest, ReadTokenRequest, ThreadHotRequest, UsersByNameRequest, UsersLookupRequest,
+} from "@lets-tag/shared";
 import { DrizzleQueryError } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { cors } from "hono/cors";
+import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Config } from "./config.ts";
@@ -11,9 +15,9 @@ import { optOut, redeemChallenge, saveFeedback } from "./db/queries/installs.ts"
 import type { Glossary } from "./glossary.ts";
 import { ingest } from "./observe.ts";
 import { operatorRoutes } from "./op.ts";
-import { issueChallenge, issueToken, verifyChallenge, verifyToken } from "./pow.ts";
+import { issueChallenge, issueReadToken, issueToken, READ_POW_DIFFICULTY, verifyChallenge, verifyReadToken, verifyToken, type ChallengePurpose } from "./pow.ts";
 import { RateLimiter } from "./ratelimit.ts";
-import { TABLE_EVERY_MS, type TableStore } from "./table.ts";
+import type { TableStore } from "./table.ts";
 import { threadHot } from "./thread.ts";
 
 const HOUR = 3600_000;
@@ -25,12 +29,15 @@ const LIMITS = {
   observeRequestsPerToken: { n: 120, ms: HOUR },
   observeRepliesPerToken: { n: 3000, ms: HOUR },
   observeRepliesPerIp: { n: 10000, ms: HOUR },
+  readTokenPerIp: { n: 30, ms: HOUR },
+  lookupUidsPerToken: { n: 3000, ms: HOUR },
+  lookupUidsPerIp: { n: 30000, ms: HOUR },
+  byNamePerToken: { n: 60, ms: HOUR },
+  byNamePerIp: { n: 600, ms: HOUR },
   threadPerIp: { n: 600, ms: HOUR },
   feedbackPerInstall: { n: 20, ms: DAY },
   optoutPerInstall: { n: 3, ms: DAY },
 };
-/** The table changes at most once a generation; CDN and browser may reuse it that long. */
-const TABLE_CACHE = `public, max-age=${TABLE_EVERY_MS / 1000}`;
 /** Room for a realistic full batch of CJK text; a batch at every ObserveRequest limit at once can exceed it and is refused. */
 const OBSERVE_MAX_BYTES = 12 * 1024 * 1024;
 
@@ -39,15 +46,30 @@ interface AppDeps {
   config: Config;
   tables: TableStore;
   glossary: Glossary;
-  limiter?: RateLimiter;
 }
 
-type Env = { Variables: { install: string } };
+type Env = { Variables: { install: string; reader: string } };
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 
-export function createApp({ db, config, tables, glossary, limiter = new RateLimiter() }: AppDeps) {
+async function checkTurnstile(secret: string, token: string, ip: string, hosts: Set<string>): Promise<boolean> {
+  try {
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: new URLSearchParams({ secret, response: token, remoteip: ip }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return false;
+    const result = await res.json() as { success: boolean; hostname: string };
+    return result.success === true && hosts.has(result.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function createApp({ db, config, tables, glossary }: AppDeps) {
   const app = new Hono<Env>();
+  const limiter = new RateLimiter();
   // As Hono's default handler, except that a failed query is logged without its parameters (client.ts loggable).
   app.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
@@ -57,8 +79,19 @@ export function createApp({ db, config, tables, glossary, limiter = new RateLimi
 
   const ip = (c: Context) =>
     config.ipHeader ? (c.req.header(config.ipHeader)?.split(",")[0]?.trim() ?? "unknown") : (getConnInfo(c).remote.address ?? "unknown");
-  const take = (key: string, limit: { n: number; ms: number }, cost = 1) => limiter.take(key, limit.n, limit.ms, cost);
-  const tooMany = (c: Context) => c.json({ error: "rate_limited" }, 429);
+  function take(key: string, limit: { n: number; ms: number }, cost = 1) {
+    const wait = limiter.take(key, limit.n, limit.ms, cost);
+    if (wait) {
+      const res = Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(wait) } });
+      throw new HTTPException(429, { res });
+    }
+  }
+
+  async function redeem(req: { challenge: string; nonce: string }, purpose: ChallengePurpose) {
+    const check = verifyChallenge(config.secret, req.challenge, req.nonce, nowSec(), purpose);
+    if (!check.ok) return `challenge_${check.reason}`;
+    if (!(await redeemChallenge(db, req.challenge, check.expiresAt))) return "challenge_used";
+  }
 
   async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T> | null> {
     const raw = await c.req.json().catch(() => undefined);
@@ -72,57 +105,83 @@ export function createApp({ db, config, tables, glossary, limiter = new RateLimi
   });
 
   app.get("/v1/install/challenge", (c) => {
-    if (!take(`challenge:${ip(c)}`, LIMITS.challengePerIp)) return tooMany(c);
+    take(`challenge:${ip(c)}`, LIMITS.challengePerIp);
     return c.json(issueChallenge(config.secret, config.powDifficulty, nowSec()));
   });
 
   app.post("/v1/install", async (c) => {
-    if (!take(`install:${ip(c)}`, LIMITS.installPerIp)) return tooMany(c);
+    take(`install:${ip(c)}`, LIMITS.installPerIp);
     const req = await body(c, InstallRequest);
     if (!req) return c.json({ error: "bad_request" }, 400);
-    const check = verifyChallenge(config.secret, req.challenge, req.nonce, nowSec());
-    if (!check.ok) return c.json({ error: `challenge_${check.reason}` }, 400);
-    if (!(await redeemChallenge(db, req.challenge, check.expiresAt))) return c.json({ error: "challenge_used" }, 400);
+    const error = await redeem(req, "challenge");
+    if (error) return c.json({ error }, 400);
     return c.json({ token: issueToken(config.secret).token });
   });
 
-  app.get("/v1/table", async (c) => {
-    const t = await tables.fullTable();
-    if (!t) return c.json({ error: "not_ready" }, 503);
-    const etag = `"${t.version}"`;
-    c.header("cache-control", TABLE_CACHE);
-    c.header("etag", etag);
-    if (c.req.header("if-none-match") === etag) return c.body(null, 304);
-    c.header("content-type", "application/json; charset=utf-8");
-    return c.body(t.body);
+  const hosts = new Set(["localhost", "127.0.0.1", ...config.webOrigins.map((origin) => new URL(origin).hostname)]);
+  const web = cors({
+    origin: (origin) => config.webOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ? origin : null,
+    allowMethods: ["GET", "POST"],
+    exposeHeaders: ["Retry-After"],
+    maxAge: 7200,
+  });
+  app.use("/v1/read-token/*", web);
+  app.get("/v1/read-token/challenge", (c) => {
+    take(`read-challenge:${ip(c)}`, LIMITS.challengePerIp);
+    return c.json(issueChallenge(config.secret, READ_POW_DIFFICULTY, nowSec(), "read-challenge"));
   });
 
-  app.get("/v1/table/delta", async (c) => {
-    const since = c.req.query("since");
-    const d = since ? await tables.delta(since) : null;
-    c.header("cache-control", TABLE_CACHE);
-    if (!d) return c.json({ error: "unknown_base" }, 404);
-    c.header("content-type", "application/json; charset=utf-8");
-    return c.body(d.body);
-  });
-
-  // No install token: hot replies are read on a click, and a token would tie the reader to the thread.
-  app.get("/v1/thread/:tid", async (c) => {
-    if (!take(`thread:${ip(c)}`, LIMITS.threadPerIp)) return tooMany(c);
-    const tid = Number(c.req.param("tid"));
-    // The hot pids come from the reader's own page: NGA lists them on the thread's first page.
-    const pids = (c.req.query("pids") ?? "").split(",").filter(Boolean).map(Number);
-    if (!Number.isSafeInteger(tid) || tid <= 0 || pids.length > HOT_MAX || !pids.every((p) => Number.isSafeInteger(p) && p > 0)) {
-      return c.json({ error: "bad_request" }, 400);
+  app.post("/v1/read-token", async (c) => {
+    take(`read-token:${ip(c)}`, LIMITS.readTokenPerIp);
+    const req = await body(c, ReadTokenRequest);
+    if (!req) return c.json({ error: "bad_request" }, 400);
+    if ("turnstile" in req) {
+      if (!config.turnstileSecret) return c.json({ error: "turnstile_unavailable" }, 400);
+      if (!(await checkTurnstile(config.turnstileSecret, req.turnstile, ip(c), hosts))) return c.json({ error: "turnstile_failed" }, 400);
+    } else {
+      const error = await redeem(req, "read-challenge");
+      if (error) return c.json({ error }, 400);
     }
+    return c.json(issueReadToken(config.secret, nowSec()));
+  });
+
+  app.use("/v1/users/*", web, async (c, next) => {
+    const h = c.req.header("authorization");
+    const reader = h?.startsWith("Bearer ") ? verifyReadToken(config.secret, h.slice(7), nowSec()) : null;
+    if (!reader) return c.json({ error: "unauthorized" }, 401);
+    c.set("reader", reader);
+    await next();
+  });
+
+  app.post("/v1/users/lookup", async (c) => {
+    const req = await body(c, UsersLookupRequest);
+    if (!req) return c.json({ error: "bad_request" }, 400);
+    take(`lookup:${c.get("reader")}`, LIMITS.lookupUidsPerToken, req.uids.length);
+    take(`lookup-ip:${ip(c)}`, LIMITS.lookupUidsPerIp, req.uids.length);
+    const result = tables.lookup(req.uids);
+    return result ? c.json(result) : c.json({ error: "not_ready" }, 503);
+  });
+
+  app.post("/v1/users/by-name", async (c) => {
+    const req = await body(c, UsersByNameRequest);
+    if (!req) return c.json({ error: "bad_request" }, 400);
+    take(`by-name:${c.get("reader")}`, LIMITS.byNamePerToken);
+    take(`by-name-ip:${ip(c)}`, LIMITS.byNamePerIp);
+    const result = tables.lookup(req.name);
+    return result ? c.json(result) : c.json({ error: "not_ready" }, 503);
+  });
+
+  app.post("/v1/threads/hot", async (c) => {
+    take(`thread:${ip(c)}`, LIMITS.threadPerIp);
+    const req = await body(c, ThreadHotRequest);
+    if (!req) return c.json({ error: "bad_request" }, 400);
     c.header("cache-control", "private, no-store");
-    return c.json(await threadHot(db, config.quorum, tid, [...new Set(pids)], glossary.version));
+    return c.json(await threadHot(db, config.quorum, req.tid, [...new Set(req.pids)], glossary.version));
   });
 
   if (config.operatorToken) app.route("/op/v1", operatorRoutes({ db, config, glossary, limiter, ip }));
 
-  // Registered after the public routes: Hono runs middleware in registration order, so those never reach it.
-  app.use("/v1/*", async (c, next) => {
+  const requireInstall = createMiddleware<Env>(async (c, next) => {
     const h = c.req.header("authorization");
     const install = h?.startsWith("Bearer ") ? verifyToken(config.secret, h.slice(7)) : null;
     if (!install) return c.json({ error: "unauthorized" }, 401);
@@ -130,34 +189,34 @@ export function createApp({ db, config, tables, glossary, limiter = new RateLimi
     await next();
   });
 
-  app.post("/v1/observe", bodyLimit({ maxSize: OBSERVE_MAX_BYTES }), async (c) => {
+  app.post("/v1/observe", requireInstall, bodyLimit({ maxSize: OBSERVE_MAX_BYTES }), async (c) => {
     const install = c.get("install");
     if (!config.collect) return c.body(null, 202);
-    if (!take(`observe:${install}`, LIMITS.observeRequestsPerToken)) return tooMany(c);
+    take(`observe:${install}`, LIMITS.observeRequestsPerToken);
     const req = await body(c, ObserveRequest);
     if (!req) return c.json({ error: "bad_request" }, 400);
     const replies = req.batch.reduce((n, t) => n + t.replies.length, 0);
-    if (!take(`observe-replies:${install}`, LIMITS.observeRepliesPerToken, replies)) return tooMany(c);
-    if (!take(`observe-replies-ip:${ip(c)}`, LIMITS.observeRepliesPerIp, replies)) return tooMany(c);
+    take(`observe-replies:${install}`, LIMITS.observeRepliesPerToken, replies);
+    take(`observe-replies-ip:${ip(c)}`, LIMITS.observeRepliesPerIp, replies);
     await ingest(db, install, req, nowSec());
     return c.body(null, 202);
   });
 
-  app.post("/v1/feedback", async (c) => {
+  app.post("/v1/feedback", requireInstall, async (c) => {
     const install = c.get("install");
-    if (!take(`feedback:${install}`, LIMITS.feedbackPerInstall)) return tooMany(c);
+    take(`feedback:${install}`, LIMITS.feedbackPerInstall);
     const req = await body(c, FeedbackRequest);
     if (!req) return c.json({ error: "bad_request" }, 400);
     await saveFeedback(db, install, req);
     return c.body(null, 204);
   });
 
-  app.post("/v1/optout", async (c) => {
-    if (!take(`optout:${c.get("install")}`, LIMITS.optoutPerInstall)) return tooMany(c);
+  app.post("/v1/optout", requireInstall, async (c) => {
+    take(`optout:${c.get("install")}`, LIMITS.optoutPerInstall);
     const req = await body(c, OptoutRequest);
     if (!req) return c.json({ error: "bad_request" }, 400);
-    // No verification: a false claim only hides someone's tags.
     await optOut(db, req.uid, nowSec() + OPTOUT_DAYS * 86400);
+    tables.hide(req.uid);
     return c.body(null, 204);
   });
 

@@ -1,0 +1,10 @@
+CREATE TABLE "user_names" (
+	"uid" bigint NOT NULL,
+	"name" text NOT NULL,
+	"observers" text[] NOT NULL,
+	"first_seen" timestamp with time zone DEFAULT now() NOT NULL,
+	"last_seen" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "user_names_pkey" PRIMARY KEY("uid","name")
+);
+--> statement-breakpoint
+DROP TABLE "card_changes";

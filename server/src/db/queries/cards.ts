@@ -1,13 +1,13 @@
 import type { UserCard } from "@lets-tag/shared";
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { ReplyRow } from "../../aggregate.ts";
 import { effective, type Override, type StoredClassification } from "../../answers.ts";
 import type { Quorum } from "../../config.ts";
 import { REPLY_PROMPTS } from "../../prompt.ts";
-import type { Db, Tx } from "../client.ts";
-import { cardChanges, feedback, classifications, optouts, overrides, posts, tableVersions, userCards } from "../schema.ts";
+import type { Db } from "../client.ts";
+import { classifications, feedback, optouts, overrides, posts, tableVersions, userCards, userNames } from "../schema.ts";
 import { listedRank } from "./classifications.ts";
-import { postWinners } from "./observations.ts";
+import { postWinners, reached } from "./observations.ts";
 
 /**
  * Quorum-reached replies dated from `sinceSec` on, each with what aggregation reads of it (answers.ts `effective`): its
@@ -93,29 +93,32 @@ export async function currentCards(db: Db): Promise<{ uid: number; card: UserCar
   return db.select().from(userCards);
 }
 
+export function qualifiedNames(db: Db, quorum: Quorum) {
+  return db
+    .select({ uid: userNames.uid, name: userNames.name, lastSeen: userNames.lastSeen })
+    .from(userNames)
+    .where(reached(userNames, quorum))
+    .orderBy(userNames.uid, desc(userNames.lastSeen), userNames.name);
+}
+
 export interface Version {
   version: string;
   generatedAt: number; // unix seconds
   collect: boolean;
 }
 
-export async function latestVersion(db: Db | Tx): Promise<Version | null> {
+export async function latestVersion(db: Db): Promise<Version | null> {
   const [v] = await db.select().from(tableVersions).orderBy(desc(tableVersions.version)).limit(1);
   return v ? { ...v, generatedAt: v.generatedAt.getTime() / 1000 } : null;
 }
 
 const INSERT_CHUNK = 2000;
 
-/**
- * Publishes `version` in one transaction: the version, its card changes (`card: null` removes a user), the current
- * cards, and the pruning of versions generated before `pruneBeforeSec`, whose changes go with them.
- */
 export async function publish(db: Db, v: Version, changes: { uid: number; card: UserCard | null }[], pruneBeforeSec: number): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.insert(tableVersions).values({ ...v, generatedAt: new Date(v.generatedAt * 1000) });
     for (let i = 0; i < changes.length; i += INSERT_CHUNK) {
       const chunk = changes.slice(i, i + INSERT_CHUNK);
-      await tx.insert(cardChanges).values(chunk.map((c) => ({ version: v.version, ...c })));
       const kept = chunk.flatMap((c) => (c.card ? [{ uid: c.uid, card: c.card }] : []));
       if (kept.length) await tx.insert(userCards).values(kept).onConflictDoUpdate({ target: userCards.uid, set: { card: sql`excluded.card` } });
       const removed = chunk.filter((c) => !c.card).map((c) => c.uid);
@@ -123,36 +126,4 @@ export async function publish(db: Db, v: Version, changes: { uid: number; card: 
     }
     await tx.delete(tableVersions).where(and(lt(tableVersions.generatedAt, new Date(pruneBeforeSec * 1000)), ne(tableVersions.version, v.version)));
   });
-}
-
-/** The latest version and every current card, from one snapshot; null before the first generation. */
-export async function fullTable(db: Db): Promise<{ v: Version; cards: { uid: number; card: UserCard }[] } | null> {
-  return db.transaction(
-    async (tx) => {
-      const v = await latestVersion(tx);
-      return v && { v, cards: await tx.select().from(userCards).orderBy(asc(userCards.uid)) };
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
-}
-
-/**
- * The latest version and each user's latest change since `since`, from one snapshot, so a generation that prunes in
- * between cannot shorten it; null when `since` is unknown or already pruned, or nothing is published.
- */
-export async function changesSince(db: Db, since: string): Promise<{ v: Version; changes: { uid: number; card: UserCard | null }[] } | null> {
-  return db.transaction(
-    async (tx) => {
-      const v = await latestVersion(tx);
-      const [base] = await tx.select({ version: tableVersions.version }).from(tableVersions).where(eq(tableVersions.version, since));
-      if (!v || !base) return null;
-      const changes = await tx
-        .selectDistinctOn([cardChanges.uid], { uid: cardChanges.uid, card: cardChanges.card })
-        .from(cardChanges)
-        .where(and(gt(cardChanges.version, since), lte(cardChanges.version, v.version)))
-        .orderBy(cardChanges.uid, desc(cardChanges.version));
-      return { v, changes };
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
 }
