@@ -24,6 +24,10 @@ export class TableStore {
     this.db = db;
   }
 
+  get ready(): boolean {
+    return this.version !== null;
+  }
+
   async generate(opts: { quorum: Quorum; collect: boolean; nowSec: number; glossaryVer: string; teamOf: (key: string) => string }): Promise<string> {
     const { quorum, collect, nowSec, glossaryVer, teamOf } = opts;
     const db = this.db;
@@ -39,16 +43,18 @@ export class TableStore {
     const current = new Map(currentRows.map((r) => [r.uid, JSON.stringify(r.card)]));
     const changes: { uid: number; card: UserCard | null }[] = [];
     for (const [uid, card] of cards) if (current.get(uid) !== JSON.stringify(card)) changes.push({ uid, card });
-    for (const uid of current.keys()) if (!cards.has(uid)) changes.push({ uid, card: null });
+    for (const uid of current.keys()) if (!cards.has(uid) && !hidden.has(uid)) changes.push({ uid, card: null });
 
     const names = new Map<number, Names>();
     for (const { uid, name, lastSeen } of sightings) {
+      if (hidden.has(uid)) continue;
       const known = names.get(uid);
       if (known) known.former.push(name);
       else names.set(uid, { current: name, former: [], seen_at: Math.floor(lastSeen.getTime() / 1000) });
     }
-    // On restart there is no snapshot of the previously published names to compare against.
-    if (this.version?.collect === collect && !changes.length && !this.withdrawn.size && isDeepStrictEqual(names, this.names)) return this.version.version;
+    // A card can reappear after an opt-out expires without any change on disk.
+    const sameCards = !changes.length && !this.withdrawn.size && cards.size === this.cards.size;
+    if (this.version?.collect === collect && sameCards && isDeepStrictEqual(names, this.names)) return this.version.version;
 
     const generatedAt = Math.max(nowSec, (latest?.generatedAt ?? 0) + 1);
     const version = new Date(generatedAt * 1000).toISOString().replace(/\D/g, "").slice(0, 14);

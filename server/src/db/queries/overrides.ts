@@ -183,9 +183,13 @@ export async function labeledSet(db: Db) {
   return { items, classifications: js };
 }
 
+export function visibleCards(db: Db, uid?: number) {
+  return db.select().from(userCards).where(and(not(optedOut(db, userCards.uid)), uid === undefined ? undefined : eq(userCards.uid, uid)));
+}
+
 /** A user's published card and the reports on it. */
 export async function userDetail(db: Db, uid: number) {
-  const [card] = await db.select({ card: userCards.card }).from(userCards).where(eq(userCards.uid, uid));
+  const [card] = await visibleCards(db, uid);
   const reports = await db
     .select({ label: feedback.label, reason: feedback.reason, updatedAt: feedback.updatedAt })
     .from(feedback)

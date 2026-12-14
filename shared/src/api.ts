@@ -11,8 +11,8 @@ export const HOT_MAX = 10;
 export const LOOKUP_MAX = 30;
 export const NAME_MAX = 40;
 export const OBSERVE_MAX_THREADS = 20;
-/** How long a self-removal keeps an account out of the table. */
-export const OPTOUT_DAYS = 90;
+/** How long a self-removal hides a card and its nicknames. */
+export const OPTOUT_DAYS = 30;
 /** Feedback from this many distinct installs on one uid + label marks it disputed. */
 export const DISPUTE_INSTALLS = 3;
 

@@ -229,21 +229,31 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect((await observe(token, [])).status).toBe(401);
   });
 
-  it("requires Turnstile success on a configured host", async () => {
+  it("allows a Turnstile test key off-host and distinguishes an outage from a rejection", async () => {
     const body = { turnstile: "test" };
     expect(await (await call(app, "/v1/read-token", null, body)).json()).toEqual({ error: "turnstile_unavailable" });
     const web = createApp({ db, config: { ...config, turnstileSecret: "test" }, tables, glossary });
-    const verify = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    const verify = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const redeem = async (response?: Response) => {
+      if (response) verify.mockResolvedValueOnce(response);
+      return (await call(web, "/v1/read-token", null, body)).json();
+    };
     try {
-      const redeem = async (success: boolean, hostname: string) => {
-        verify.mockResolvedValueOnce(Response.json({ success, hostname }));
-        return (await call(web, "/v1/read-token", null, body)).json();
-      };
-      expect(await redeem(true, "other.example")).toEqual({ error: "turnstile_failed" });
-      expect(await redeem(false, "test.example")).toEqual({ error: "turnstile_failed" });
-      expect(await redeem(true, "test.example")).toMatchObject({ token: expect.any(String) });
-      expect(await (await call(web, "/v1/read-token", null, body)).json()).toEqual({ error: "turnstile_failed" });
+      const success = { success: true, hostname: "test.example" };
+      const testKey = { success: true, hostname: "other.example", metadata: { result_with_testing_key: true } };
+      expect(await redeem(Response.json(success))).toMatchObject({ token: expect.any(String) });
+      expect(await redeem(Response.json({ ...success, hostname: "other.example" }))).toEqual({ error: "turnstile_failed" });
+      expect(await redeem(Response.json(testKey))).toMatchObject({ token: expect.any(String) });
+      expect(await redeem(Response.json({ ...testKey, success: false }))).toEqual({ error: "turnstile_failed" });
+      expect(await redeem(new Response(null, { status: 503 }))).toEqual({ error: "turnstile_unavailable" });
+      expect(await redeem()).toEqual({ error: "turnstile_unavailable" });
+      expect(await redeem(Response.json({}))).toEqual({ error: "turnstile_unavailable" });
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).toMatch(/503.*TypeError.*SyntaxError/);
+      expect(logged).not.toMatch(/test|192\.0\.2\.1|offline/);
     } finally {
+      warn.mockRestore();
       verify.mockRestore();
     }
   });
@@ -398,7 +408,7 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await classificationOf(6601)).not.toBeNull();
     while ((await reclassifying.runOnce()) > 0);
     expect(await classificationOf(6601)).toBeNull();
-    await purgeExpired(db, NOW, "gtest-later"); // the next glossary version drops the corrected one's skips
+    await purgeExpired(db, NOW, "gtest-later", config.quorum); // the next glossary version drops the corrected one's skips
     expect(await classificationOf(6601)).toBeNull();
     while ((await worker.runOnce()) > 0); // a glossary that names someone in it again asks again
     expect(await classificationOf(6601)).not.toBeNull();
@@ -736,7 +746,7 @@ describe.skipIf(!url)("server with Postgres", () => {
       expect(await label(13601)).toMatchObject({ frozen: false }); // the title is still the opted-out author's
       // A purged excerpt read again comes back with its author, still left out.
       await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = 1360`;
-      await purgeExpired(db, NOW, glossary.version);
+      await purgeExpired(db, NOW, glossary.version, config.quorum);
       expect(await sql`select uid from thread_fields where tid = 1360 and field = 'op_excerpt'`).toEqual([{ uid: null }]);
       await observe(A.token, [opened(1360, 13601, 1360)]);
       expect(await sql`select uid from thread_fields where tid = 1360 and field = 'op_excerpt'`).toEqual([{ uid: "1360" }]);
@@ -911,7 +921,7 @@ describe.skipIf(!url)("server with Postgres", () => {
       await sql`insert into model_requests (classifier, input_tokens, output_tokens, usd, created_at) values
         ('kept', 0, 0, 1, date_trunc('month', to_timestamp(${NOW}), 'UTC') + interval '1 minute'),
         ('dropped', 0, 0, 1, date_trunc('month', to_timestamp(${NOW}), 'UTC') - interval '2 days')`;
-      await purgeExpired(db, NOW, glossary.version);
+      await purgeExpired(db, NOW, glossary.version, config.quorum);
       expect(await sql`select classifier from model_requests`).toEqual([{ classifier: "kept" }]);
       await sql`delete from model_requests`;
     });
@@ -985,25 +995,63 @@ describe.skipIf(!url)("server with Postgres", () => {
       expect(await sql`select 1 from user_names where name = 'UID123'`).toHaveLength(0);
     });
 
-    it("withdraws names seen only by a trusted install when trust ends", async () => {
-      const seed = issueToken(config.secret);
-      await observe(seed.token, [{ ...thread(410, 479, "虚构", []), op_uid: 8889, op_name: "预装" }]);
-      await generate(true, { n: 2, trusted: [seed.install] });
-      expect((await lookup([8889])).users[8889]!.names!.current).toBe("预装");
+    it("requires a fresh quorum to make a former name current again", async () => {
+      const report = (token: string, name: string) => observe(token, [{ ...thread(412, 479, "虚构", []), op_uid: 8890, op_name: name }]);
+      for (const name of ["先前", "后来"]) {
+        await report(A.token, name);
+        await report(B.token, name);
+      }
+      for (let i = 0; i < 2; i++) await report(A.token, "先前");
       await generate();
-      expect((await lookup([8889])).users).toEqual({});
+      expect((await lookup([8890])).users[8890]!.names!.current).toBe("后来");
+      await report(C.token, "先前");
+      await generate();
+      expect((await lookup([8890])).users[8890]!.names!.current).toBe("先前");
     });
 
-    it("removes a user immediately from both indexes and ignores later sightings", async () => {
+    it("withdraws names seen only by a trusted install when trust ends", async () => {
+      const seed = issueToken(config.secret);
+      const report = (op_name: string) => ({ ...thread(410, 479, "虚构", []), op_uid: 8889, op_name });
+      await observe(seed.token, [report("预装")]);
+      await observe(A.token, [report("新名")]);
+      await observe(B.token, [report("新名")]);
+      const trusted = { n: 2, trusted: [seed.install] };
+      await generate(true, trusted);
+      expect((await lookup([8889])).users[8889]!.names!.current).toBe("新名");
+      await observe(seed.token, [report("预装")]);
+      await generate(true, trusted);
+      expect((await lookup([8889])).users[8889]!.names!.current).toBe("预装");
+      await generate();
+      expect((await lookup([8889])).users[8889]!.names).toMatchObject({ current: "新名", former: [] });
+    });
+
+    it("hides the user from both indexes, ignores new sightings and restores the user on expiry", async () => {
+      const before = (await lookup([fan])).users[fan];
       expect((await call(app, "/v1/optout", C.token, { uid: fan })).status).toBe(204);
       expect((await lookup([fan])).users).toEqual({});
       expect((await byName("现名")).users).toEqual({});
       expect(Object.keys((await byName("虚构Äbc")).users)).toEqual(["8888"]);
       const retry = await observe(A.token, [{ ...thread(411, 479, "虚构", []), op_uid: fan, op_name: "重传" }]);
       expect(retry.status).toBe(202);
-      expect(await sql`select 1 from user_names where uid = ${fan}`).toHaveLength(0);
+      expect(await sql`select 1 from user_names where uid = ${fan} and name = '重传'`).toHaveLength(0);
       await generate();
       expect((await lookup([fan])).users).toEqual({});
+      await generate();
+      expect((await byName("现名")).users).toEqual({});
+      expect(await sql`select 1 from user_cards where uid = ${fan}`).toHaveLength(1);
+      expect(await (await op("GET", `/users/${fan}`)).json()).toMatchObject({ card: null });
+      await sql`update optouts set expires_at = to_timestamp(${NOW}) where uid = ${fan}`;
+      await generate();
+      expect((await byName("现名")).users[fan]).toEqual(before);
+    });
+
+    it("restores a card without a nickname even when its contents have not changed", async () => {
+      await call(app, "/v1/optout", C.token, { uid: 778 });
+      await generate();
+      expect((await lookup([778])).users).toEqual({});
+      await sql`update optouts set expires_at = to_timestamp(${NOW}) where uid = 778`;
+      await generate();
+      expect((await lookup([778])).users[778]!.card).not.toBeNull();
     });
 
     it("flips the collect flag with a new version", async () => {
@@ -1015,18 +1063,33 @@ describe.skipIf(!url)("server with Postgres", () => {
       const reader = issueReadToken(config.secret, NOW).token;
       const uids = Array.from({ length: 30 }, (_, i) => i + 1);
       const query = (ip: string) => call(app, "/v1/users/lookup", reader, { uids }, { "x-test-ip": ip });
-      for (let i = 0; i < 100; i++) expect((await query("192.0.2.2")).status).toBe(200);
+      for (let i = 0; i < 200; i++) expect((await query("192.0.2.2")).status).toBe(200);
       const blocked = await query("192.0.2.3");
       expect(blocked.status).toBe(429);
       expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
     });
   });
 
-  it("rate-limits self-removal per install", async () => {
+  it("limits self-removals per install and preserves longer opt-outs", async () => {
     const D = issueToken(config.secret);
+    await optOut(db, 961, NOW + 90 * 86400);
     for (const uid of [961, 962, 963]) expect((await call(app, "/v1/optout", D.token, { uid })).status).toBe(204);
     expect((await call(app, "/v1/optout", D.token, { uid: 964 })).status).toBe(429);
-    expect(await sql`select 1 from optouts where uid = 963`).toHaveLength(1);
+    const rows = await sql`select round(extract(epoch from (expires_at - now())) / 86400)::int as days from optouts where uid in (961, 963) order by uid`;
+    expect(rows).toEqual([{ days: 90 }, { days: 30 }]);
+  });
+
+  it("purges only unverified names after 30 days without a sighting", async () => {
+    const cutoff = NOW - 30 * 86400;
+    const then = sql`to_timestamp(${cutoff})`;
+    await sql`insert into user_names (uid, name, observers, observed_at, first_seen, last_seen) values
+      (8891, '过期', array['a'], array[${then}], ${then}, ${then}),
+      (8891, '最近', array['a'], array[to_timestamp(${cutoff + 1})], ${then}, to_timestamp(${cutoff + 1})),
+      (8891, '核验', array['a','b'], array[${then}, ${then}], ${then}, ${then}),
+      (8891, '可信', array['seed'], array[${then}], ${then}, ${then})`;
+    await purgeExpired(db, NOW, glossary.version, { n: 2, trusted: ["seed"] });
+    const kept = await sql`select name from user_names where uid = 8891`;
+    expect(kept.map((row) => row.name).sort()).toEqual(["可信", "最近", "核验"]);
   });
 
   it("purges raw text after 30 days and skips of other glossary versions, and takes a thread's title back when it is read again", async () => {
@@ -1034,7 +1097,7 @@ describe.skipIf(!url)("server with Postgres", () => {
     await sql`update posts set first_seen = now() - interval '31 days' where pid = 1001`;
     await sql`update hot_replies set first_seen = now() - interval '31 days' where pid = 1001`;
     await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = 100`;
-    await purgeExpired(db, NOW, GLOSSARY.version);
+    await purgeExpired(db, NOW, GLOSSARY.version, config.quorum);
     const [p] = await sql`select own_text from posts where pid = 1001`;
     expect(p).toEqual({ own_text: null });
     expect(await sql`select count(*)::int as n, count(why)::int as why from classifications where pid = 1001`).toEqual([{ n: 2, why: 0 }]);

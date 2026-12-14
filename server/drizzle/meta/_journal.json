@@ -15,6 +15,13 @@
       "when": 1797222135126,
       "tag": "0001_user_names",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797225190081,
+      "tag": "0002_name_observer_times",
+      "breakpoints": true
     }
   ]
 }

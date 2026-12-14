@@ -94,11 +94,14 @@ export async function currentCards(db: Db): Promise<{ uid: number; card: UserCar
 }
 
 export function qualifiedNames(db: Db, quorum: Quorum) {
+  // Observers are newest first. The first trusted observer or the nth distinct one confirms the name, whichever comes first.
+  const positions = [sql`${quorum.n}::int`, ...quorum.trusted.map((id) => sql`array_position(${userNames.observers}, ${id})`)];
+  const confirmedAt = sql`${userNames.observedAt}[least(${sql.join(positions, sql`, `)})]`;
   return db
     .select({ uid: userNames.uid, name: userNames.name, lastSeen: userNames.lastSeen })
     .from(userNames)
     .where(reached(userNames, quorum))
-    .orderBy(userNames.uid, desc(userNames.lastSeen), userNames.name);
+    .orderBy(userNames.uid, desc(confirmedAt), userNames.name);
 }
 
 export interface Version {

@@ -15,6 +15,7 @@ export interface Quorum {
 export interface Config {
   databaseUrl: string;
   port: number;
+  /** Rotating the HMAC key invalidates every install token and read token. */
   secret: string;
   turnstileSecret: string | null;
   webOrigins: string[];

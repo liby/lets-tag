@@ -245,6 +245,8 @@ export const userNames = pgTable(
     uid: nga("uid").notNull(),
     name: text("name").notNull(),
     observers: text("observers").array().notNull(),
+    /** Parallel to observers, most recent first. */
+    observedAt: at("observed_at").array().notNull().default(sql`array[now()]`),
     firstSeen: at("first_seen").notNull().defaultNow(),
     lastSeen: at("last_seen").notNull().defaultNow(),
   },

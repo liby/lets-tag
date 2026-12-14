@@ -73,7 +73,7 @@ export async function addObservations(db: Db, install: string, o: Observations):
   await Promise.all([
     names.length &&
       db.transaction(async (tx) => {
-        // Uploads may overlap, but an opt-out must either precede this check or delete the names after the insert.
+        // Keep an opt-out from committing between the check and the upsert.
         await tx.execute(sql`lock table ${optouts} in share mode`);
         const hidden = await optedOutAmong(tx, names.map((r) => r.uid));
         const visible = names.filter((r) => !hidden.has(r.uid));
@@ -83,7 +83,13 @@ export async function addObservations(db: Db, install: string, o: Observations):
           .values(visible.map((r) => ({ ...r, ...seen })))
           .onConflictDoUpdate({
             target: [userNames.uid, userNames.name],
-            set: { observers: observer(userNames), lastSeen: sql`greatest(${userNames.lastSeen}, now())` },
+            set: {
+              observers: sql`(array_prepend(${install}::text, array_remove(${userNames.observers}, ${install})))[1:${MAX_OBSERVERS}]`,
+              observedAt: sql`(array[clock_timestamp()] || array(
+                select seen from unnest(${userNames.observers}, ${userNames.observedAt}) as s(id, seen) where id <> ${install}
+              ))[1:${MAX_OBSERVERS}]`,
+              lastSeen: sql`clock_timestamp()`,
+            },
           });
       }),
     fields.length &&
