@@ -9,7 +9,7 @@ import { close, connect, migrate, type Db } from "../src/db/client.ts";
 import { replyRows } from "../src/db/queries/cards.ts";
 import { pendingReplies } from "../src/db/queries/classifications.ts";
 import { optOut } from "../src/db/queries/installs.ts";
-import { confirmedPids } from "../src/db/queries/observations.ts";
+import { confirmedPids, verifyNames } from "../src/db/queries/observations.ts";
 import { saveOverride } from "../src/db/queries/overrides.ts";
 import { purgeExpired } from "../src/db/queries/retention.ts";
 import { Glossary, type GlossaryData } from "../src/glossary.ts";
@@ -414,7 +414,7 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await classificationOf(6601)).not.toBeNull();
     while ((await reclassifying.runOnce()) > 0);
     expect(await classificationOf(6601)).toBeNull();
-    await purgeExpired(db, NOW, "gtest-later", config.quorum); // the next glossary version drops the corrected one's skips
+    await purgeExpired(db, NOW, "gtest-later"); // the next glossary version drops the corrected one's skips
     expect(await classificationOf(6601)).toBeNull();
     while ((await worker.runOnce()) > 0); // a glossary that names someone in it again asks again
     expect(await classificationOf(6601)).not.toBeNull();
@@ -752,7 +752,7 @@ describe.skipIf(!url)("server with Postgres", () => {
       expect(await label(13601)).toMatchObject({ frozen: false }); // the title is still the opted-out author's
       // A purged excerpt read again comes back with its author, still left out.
       await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = 1360`;
-      await purgeExpired(db, NOW, glossary.version, config.quorum);
+      await purgeExpired(db, NOW, glossary.version);
       expect(await sql`select uid from thread_fields where tid = 1360 and field = 'op_excerpt'`).toEqual([{ uid: null }]);
       await observe(A.token, [opened(1360, 13601, 1360)]);
       expect(await sql`select uid from thread_fields where tid = 1360 and field = 'op_excerpt'`).toEqual([{ uid: "1360" }]);
@@ -927,7 +927,7 @@ describe.skipIf(!url)("server with Postgres", () => {
       await sql`insert into model_requests (classifier, input_tokens, output_tokens, usd, created_at) values
         ('kept', 0, 0, 1, date_trunc('month', to_timestamp(${NOW}), 'UTC') + interval '1 minute'),
         ('dropped', 0, 0, 1, date_trunc('month', to_timestamp(${NOW}), 'UTC') - interval '2 days')`;
-      await purgeExpired(db, NOW, glossary.version, config.quorum);
+      await purgeExpired(db, NOW, glossary.version);
       expect(await sql`select classifier from model_requests`).toEqual([{ classifier: "kept" }]);
       await sql`delete from model_requests`;
     });
@@ -1085,15 +1085,21 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(rows).toEqual([{ days: 90 }, { days: 30 }]);
   });
 
-  it("purges only unverified names after 30 days without a sighting", async () => {
+  it("keeps verified names through a quorum increase and removal of a trusted install", async () => {
+    const report = (token: string, op_name: string) => observe(token, [{ ...thread(413, 479, "虚构", []), op_uid: 8891, op_name }]);
+    await report(A.token, "过期");
+    await report(A.token, "最近");
+    await report(A.token, "核验");
+    await report(B.token, "核验");
+    await report(A.token, "核验");
+    expect(await sql`select 1 from user_names where uid = 8891 and name = '核验' and verified_at < last_seen`).toHaveLength(1);
+    await report(C.token, "可信");
+    await verifyNames(db, { n: 3, trusted: [C.install] });
+    await generate(true, { n: 3, trusted: [] });
+    expect(tables.lookup([8891])!.users).toEqual({});
     const cutoff = NOW - 30 * 86400;
-    const then = sql`to_timestamp(${cutoff})`;
-    await sql`insert into user_names (uid, name, observers, observed_at, first_seen, last_seen) values
-      (8891, '过期', array['a'], array[${then}], ${then}, ${then}),
-      (8891, '最近', array['a'], array[to_timestamp(${cutoff + 1})], ${then}, to_timestamp(${cutoff + 1})),
-      (8891, '核验', array['a','b'], array[${then}, ${then}], ${then}, ${then}),
-      (8891, '可信', array['seed'], array[${then}], ${then}, ${then})`;
-    await purgeExpired(db, NOW, glossary.version, { n: 2, trusted: ["seed"] });
+    await sql`update user_names set last_seen = to_timestamp(${cutoff} + (name = '最近')::int) where uid = 8891`;
+    await purgeExpired(db, NOW, glossary.version);
     const kept = await sql`select name from user_names where uid = 8891`;
     expect(kept.map((row) => row.name).sort()).toEqual(["可信", "最近", "核验"]);
   });
@@ -1103,7 +1109,7 @@ describe.skipIf(!url)("server with Postgres", () => {
     await sql`update posts set first_seen = now() - interval '31 days' where pid = 1001`;
     await sql`update hot_replies set first_seen = now() - interval '31 days' where pid = 1001`;
     await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = 100`;
-    await purgeExpired(db, NOW, GLOSSARY.version, config.quorum);
+    await purgeExpired(db, NOW, GLOSSARY.version);
     const [p] = await sql`select own_text from posts where pid = 1001`;
     expect(p).toEqual({ own_text: null });
     expect(await sql`select count(*)::int as n, count(why)::int as why from classifications where pid = 1001`).toEqual([{ n: 2, why: 0 }]);

@@ -1,7 +1,7 @@
-import { and, arrayOverlaps, desc, gte, inArray, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, arrayOverlaps, desc, gte, inArray, isNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { MAX_OBSERVERS, type Quorum } from "../../config.ts";
-import type { Db } from "../client.ts";
+import type { Db, Tx } from "../client.ts";
 import { hotReplies, optouts, posts, threadFields, userNames } from "../schema.ts";
 import { optedOutAmong } from "./installs.ts";
 
@@ -45,6 +45,13 @@ export function hotWinners<Q extends PgSelect>(q: Q, quorum: Quorum, pairs?: SQL
   return q.where(and(reached(hotReplies, quorum), pairs)).orderBy(hotReplies.tid, hotReplies.pid, ...mostObserved(hotReplies));
 }
 
+export function verifyNames(db: Db | Tx, quorum: Quorum, uids?: number[]) {
+  return db
+    .update(userNames)
+    .set({ verifiedAt: sql`clock_timestamp()` })
+    .where(and(isNull(userNames.verifiedAt), uids && inArray(userNames.uid, uids), reached(userNames, quorum)));
+}
+
 type Rows<T extends { $inferInsert: unknown }> = Omit<T["$inferInsert"], "observers" | "firstSeen" | "lastSeen">[];
 
 export interface Observations {
@@ -62,7 +69,7 @@ function byKey<T>(rows: T[], key: (r: T) => string): T[] {
  * One transaction per upload let concurrent uploads of the same page deadlock. Each table now commits separately,
  * locking rows in key order. A multi-row upsert cannot touch one row twice, hence one row per key.
  */
-export async function addObservations(db: Db, install: string, o: Observations): Promise<void> {
+export async function addObservations(db: Db, install: string, o: Observations, quorum: Quorum): Promise<void> {
   const observer = (t: Observed) => sql`case when ${install}::text = any(${t.observers}) or ${observerCount(t)} >= ${MAX_OBSERVERS}
     then ${t.observers} else ${t.observers} || ${install}::text end`;
   const seen = { observers: [install] };
@@ -91,6 +98,7 @@ export async function addObservations(db: Db, install: string, o: Observations):
               lastSeen: sql`clock_timestamp()`,
             },
           });
+        await verifyNames(tx, quorum, visible.map((r) => r.uid));
       }),
     fields.length &&
       db

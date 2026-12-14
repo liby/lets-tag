@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { HAIKU_MONTHLY_USD, loadConfig } from "./config.ts";
 import { connect, migrate } from "./db/client.ts";
+import { verifyNames } from "./db/queries/observations.ts";
 import { purgeExpired } from "./db/queries/retention.ts";
 import { Glossary, loadGlossaryData } from "./glossary.ts";
 import { haikuClassifier } from "./claude.ts";
@@ -15,6 +16,8 @@ const WORKER_IDLE_MS = 15_000;
 const config = loadConfig();
 const db = connect(config.databaseUrl);
 await migrate(db);
+// A new quorum or trusted install can qualify existing names before the first purge.
+await verifyNames(db, config.quorum);
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 const tables = new TableStore(db);
@@ -48,7 +51,7 @@ loop(
 );
 loop(
   "purge",
-  () => purgeExpired(db, nowSec(), glossary.version, config.quorum),
+  () => purgeExpired(db, nowSec(), glossary.version),
   () => PURGE_EVERY_MS,
 );
 

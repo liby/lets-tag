@@ -210,7 +210,7 @@ export function createApp({ db, config, tables, glossary }: AppDeps) {
     const replies = req.batch.reduce((n, t) => n + t.replies.length, 0);
     take(`observe-replies:${install}`, LIMITS.observeRepliesPerToken, replies);
     take(`observe-replies-ip:${ip(c)}`, LIMITS.observeRepliesPerIp, replies);
-    await ingest(db, install, req, nowSec());
+    await ingest(db, install, req, nowSec(), config.quorum);
     return c.body(null, 202);
   });
 
