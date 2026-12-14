@@ -3,12 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderCard } from "./card.ts";
 import type { Haunts } from "./haunts.ts";
 
-const profile = (history: Haunts, card?: UserCard, ask?: () => Promise<Haunts>, showMid = false) =>
+const profile = (history: Haunts, card?: UserCard | null, ask?: () => Promise<Haunts>, showMid = false) =>
   renderCard({
     uid: 1,
     name: "a",
     card,
-    meta: { rule_ver: null, generated_at: null, synced: true },
     showMid,
     note: "",
     hidden: false,
@@ -21,8 +20,10 @@ const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTim
 describe("renderCard", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("shows the missing record status on the card", () => {
-    expect(cardText({ replies: 0, since: null, boards: [] })).toContain("查无此人");
+  it("distinguishes an unavailable lookup from a missing record", () => {
+    const history = { replies: 0, since: null, boards: [] };
+    expect(profile(history, null).textContent).toContain("查无此人");
+    expect(profile(history).textContent).toContain("皮城女警掉线了");
   });
 
   it("separates shared remarks from local history fetched only on demand", async () => {

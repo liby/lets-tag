@@ -17,8 +17,7 @@ span[data-tip] { border-bottom: 1px dotted currentColor; }
   opacity: 0; visibility: hidden; transition: opacity .1s ease-in, visibility 0s .1s; }
 [data-tip]:hover::after { opacity: 1; visibility: visible; transition: opacity .1s ease-out .15s, visibility 0s .15s; }
 
-/* Hosts added after a page's first render ease in (`enter`); [data-leaving] eases them out before they are removed.
-   Height moves through grid rows because Firefox cannot transition to `height: auto`. */
+/* Height moves through grid rows because Firefox cannot transition to `height: auto`. */
 .fold { display: grid; grid-template-rows: 1fr; }
 .fold > * { min-height: 0; overflow: hidden; }
 .fold, .fade { transition: grid-template-rows .16s ease-out, opacity .16s ease-out; }
@@ -43,7 +42,6 @@ span[data-tip] { border-bottom: 1px dotted currentColor; }
 .card a { color: #1a3959; text-decoration: none; }
 .card a:hover { text-decoration: underline; }
 
-.card .stale { color: #591804; margin-top: 4px; }
 .card .foot { margin-top: 8px; color: #9c958b; font-size: 11px; border-top: 1px dashed #eacfbb; padding-top: 6px; }
 .card .btns { display: flex; gap: 6px; margin-top: 8px; align-items: baseline; }
 .card button, .hot-toggle { font: inherit; padding: 0 8px; border: 0; border-radius: 2.5px; background: #591804; color: #fff8e7; cursor: pointer; line-height: 1.8; }

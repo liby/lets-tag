@@ -85,7 +85,7 @@ export default defineContentScript({
       if ((obs.replies.length || obs.hot.length) && !singleReply) void send({ type: "observe", obs });
 
       const uids = [...new Set(floors.map((f) => f.uid))];
-      const { cards, meta } = await send({ type: "lookup", uids });
+      const users = await send({ type: "lookup", uids });
       if (id !== run) return;
       // Read after the lookup: the watchers below start only once this run renders, and nothing awaits in between.
       const [latest, savedNotes, savedHidden] = await Promise.all([settings.getValue(), notes.getValue(), hidden.getValue()]);
@@ -106,8 +106,8 @@ export default defineContentScript({
         renderCard({
           uid: f.uid,
           name: f.author.textContent?.trim() || `UID:${f.uid}`,
-          card: cards[f.uid],
-          meta,
+          card: users[f.uid]?.card,
+          former: users[f.uid]?.former,
           showMid: s.showMid,
           note: myNotes[f.uid] ?? "",
           hidden: hiddenSet.has(f.uid),
@@ -156,7 +156,8 @@ export default defineContentScript({
         const rowItems: HostItem<number>[] = [];
         for (const f of floors) {
           if (s.display === "hover" || hiddenSet.has(f.uid)) continue;
-          const c = cards[f.uid];
+          const c = users[f.uid]?.card;
+          if (c === undefined) continue;
           const content = renderTags(c ? floorTags(c, s) : { tags: [], more: false }, cardStatus(c, s.showMid));
           rowItems.push([f.i, content, (host) => {
             host.dataset.row = "";
@@ -169,11 +170,11 @@ export default defineContentScript({
         }
         rows.render(rowItems);
         const barItems: HostItem<"bar">[] = [];
-        if (s.showBar) {
+        if (s.showBar && uids.every((uid) => users[uid])) {
           // Replies only: the opening post is not a reply.
           const floorsByUid = new Map<number, number>();
           for (const f of floors) if (f.lou !== 0) floorsByUid.set(f.uid, (floorsByUid.get(f.uid) ?? 0) + 1);
-          const people = [...floorsByUid].map(([uid, n]) => ({ card: hiddenSet.has(uid) ? undefined : cards[uid], floors: n }));
+          const people = [...floorsByUid].map(([uid, n]) => ({ card: hiddenSet.has(uid) ? null : users[uid]!.card, floors: n }));
           const content = renderBar({ count: headcount(people, anonymousReplies, s), anonymous: anonymousReplies });
           barItems.push(["bar", content, (host) => document.getElementById("m_posts_c")?.prepend(host)]);
         }

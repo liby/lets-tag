@@ -48,7 +48,7 @@ export function relatedPosts(card: UserCard, shown: Label[] = []): number[] {
   return [...new Set(lone)].slice(0, MAX_CARD_POSTS);
 }
 
-export function cardStatus(card: UserCard | undefined, showMid: boolean): "查无此人" | "初来乍到" | "扑朔迷离" | "有迹可循" | null {
+export function cardStatus(card: UserCard | null, showMid: boolean): "查无此人" | "初来乍到" | "扑朔迷离" | "有迹可循" | null {
   if (!card) return "查无此人";
   if (floorLabels(card, showMid).length > 0) return null;
   if (card.declared.length || relatedPosts(card).length) return "有迹可循";
@@ -90,7 +90,7 @@ export type Headcount =
  * each poster's share is measured against.
  */
 export function headcount(
-  people: { card: UserCard | undefined; floors: number }[],
+  people: { card: UserCard | null; floors: number }[],
   anonymous: number,
   opts: { showMid: boolean; showStyle: boolean },
 ): Headcount {
@@ -126,5 +126,3 @@ export function barSides(rows: HeadcountRow[]): { dir: 1 | -1 | 0; shown: Headco
     return [many.length && singles.length > BAR_SINGLES_MAX ? { dir, shown: many, folded: singles } : { dir, shown: mine, folded: [] }];
   });
 }
-
-export const daysAgo = (unixSeconds: number, now = Date.now()): number => Math.floor((now / 1000 - unixSeconds) / 86400);

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BOARDS, ObserveRequest, type LabelTable, type ThreadHot, type UserCard } from "@lets-tag/shared";
+import { BOARDS, ObserveRequest, type UsersResponse, type ThreadHot, type UserCard } from "@lets-tag/shared";
 import { agreeToContribute, buildExtension, launch, loadFixture, makeQueueDue, storageGet, storageSet, storageSetInTurn, type Session } from "./launch.ts";
 import { startMockApi, type MockApi } from "./mock-api.ts";
 
@@ -10,13 +10,15 @@ const fixture = FIXTURE ? loadFixture(FIXTURE) : null!;
 const { tid, floors, hot: hotPids } = fixture ?? { tid: 0, floors: [], hot: [] };
 const [a, b, c] = [...new Map(floors.map((f) => [f.uid, f])).values()];
 
-const card = (patch: Partial<UserCard>): UserCard => ({
-  labels: [], style: null, declared: [], activity: { replies: 30 }, ...patch,
+const user = (patch: Partial<UserCard>): UsersResponse["users"][string] => ({
+  card: { labels: [], style: null, declared: [], activity: { replies: 30 }, ...patch },
+  names: null,
 });
-const table = (): LabelTable => ({
-  version: "v1", rule_ver: "S16", generated_at: Math.floor(Date.now() / 1000) - 3600, collect: true,
+const lookup = (): UsersResponse => ({
+  table: { version: "v1", rule_ver: "S16", generated_at: Math.floor(Date.now() / 1000) - 3600 },
+  collect: true,
   users: {
-    [a!.uid]: card({
+    [a!.uid]: user({
       labels: [
         { name: "BLG", dir: 1, tier: 2, n: 23, evidence: [a!.pid] },
         { name: "TES", dir: -1, tier: 2, n: 30, evidence: [a!.pid] },
@@ -24,8 +26,8 @@ const table = (): LabelTable => ({
       ],
       declared: [a!.pid],
     }),
-    [b!.uid]: card({ labels: [{ name: "WBG", dir: 1, tier: 1, n: 3, evidence: [] }], activity: { replies: 3 } }),
-    [c!.uid]: card({ labels: [{ name: "WBG", dir: 1, tier: 2, n: 12, evidence: [] }] }),
+    [b!.uid]: user({ labels: [{ name: "WBG", dir: 1, tier: 1, n: 3, evidence: [] }], activity: { replies: 3 } }),
+    [c!.uid]: user({ labels: [{ name: "WBG", dir: 1, tier: 2, n: 12, evidence: [] }] }),
   },
 });
 const hot = (): ThreadHot => ({
@@ -43,7 +45,7 @@ let session: Session;
 test.beforeAll(async () => {
   expect(floors.length, "fixture floors parsed").toBeGreaterThan(5);
   expect(hotPids.length, "fixture is a first page with NGA hot replies").toBeGreaterThan(2);
-  api = await startMockApi(table(), hot());
+  api = await startMockApi(lookup(), hot());
   buildExtension(api.url);
   session = await launch(fixture);
   const welcome = await session.context.newPage();
@@ -53,7 +55,7 @@ test.beforeAll(async () => {
   expect((await storageGet(session.sw, "settings"))?.upload ?? false).toBe(false);
   await welcome.close();
   await agreeToContribute(session);
-  await expect.poll(async () => Boolean(await storageGet(session.sw, "table"))).toBe(true);
+  await expect.poll(async () => storageGet(session.sw, "readToken")).toBe("t-read");
 });
 
 test.afterAll(async () => {

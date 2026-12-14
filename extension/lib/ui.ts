@@ -42,14 +42,10 @@ async function leave(host: Element, box: Element): Promise<void> {
 /** A host to show: its key, its content, and how a new host is put into the page. */
 export type HostItem<K> = [key: K, content: HTMLElement, place: (host: HTMLElement) => void];
 
-/**
- * Hosts on the page keyed by what they stand for, so a redraw touches only what changed: a host whose content renders
- * the same is left alone, a changed one gets the new content in place, a new one eases in (except on the first render,
- * so a page does not open with every row sliding in), and a missing one eases out.
- */
+/** Keep unchanged hosts in place so a redraw doesn't interrupt a hover. */
 export function keyedHosts<K>(kind: "fold" | "fade") {
   const placed = new Map<K, { host: HTMLElement; box: HTMLElement; html: string }>();
-  let animate = false;
+  let animate = kind === "fold";
   return {
     render(items: HostItem<K>[]): void {
       const keys = new Set(items.map(([k]) => k));
@@ -84,7 +80,6 @@ export function keyedHosts<K>(kind: "fold" | "fade") {
   };
 }
 
-/** One line in the poster's 级别/威望 block; `status` stands in when there is no tag, so every floor says something without hovering. */
 export function renderTags(floor: FloorTags, status: string | null): HTMLElement {
   const value = h("span", { class: "row-v" });
   floor.tags.forEach((t, i) => value.append(i ? " · " : "", h("span", { class: `tag${t.mid ? " mid" : ""}` }, t.mid ? `${t.text}?` : t.text)));

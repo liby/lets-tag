@@ -1,9 +1,10 @@
 import { DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, STYLE_TEXT, type FeedbackRequest, type UserCard } from "@lets-tag/shared";
-import type { TableMeta } from "./messages.ts";
+import { LOOKUP_CACHE_MS } from "./config.ts";
 import type { Haunts } from "./haunts.ts";
 import { h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
-import { cardStatus, daysAgo, relatedPosts, visibleLabels } from "./view.ts";
+import { cardStatus, relatedPosts, visibleLabels } from "./view.ts";
 
+const CACHE_MINUTES = LOOKUP_CACHE_MS / 60_000;
 const HOVER_MS = 300;
 const LEAVE_MS = 250;
 
@@ -100,8 +101,8 @@ interface CardActions {
 export function renderCard(opts: {
   uid: number;
   name: string;
-  card: UserCard | undefined;
-  meta: TableMeta;
+  card: UserCard | null | undefined;
+  former?: string[];
   showMid: boolean;
   note: string;
   hidden: boolean;
@@ -109,8 +110,9 @@ export function renderCard(opts: {
   haunts: Haunts | undefined;
   actions: CardActions;
 }): HTMLElement {
-  const { uid, name, card, meta, showMid, note, hidden, actions } = opts;
+  const { uid, name, card, former, showMid, note, hidden, actions } = opts;
   const el = h("div", {}, h("h4", {}, `${name} 的成分`));
+  if (former?.length) el.append(h("div", {}, `曾用名：${former.join("、")}`));
   const form = h("div", {});
   const hideMine = h("button", { class: "link", onclick: () => form.replaceChildren(optoutForm(actions, form)) }, "隐藏我的成分");
 
@@ -132,7 +134,7 @@ export function renderCard(opts: {
       ),
     );
   } else if (!card?.style) {
-    row("成分", cardStatus(card, showMid));
+    row("成分", card === undefined ? OFFLINE : cardStatus(card, showMid));
   }
   if (card?.declared.length) {
     // Only the floors: what someone declared is theirs to read in their own words.
@@ -159,8 +161,6 @@ export function renderCard(opts: {
   area.addEventListener("change", () => actions.saveNote(area.value.trim()));
   row("小本本", area);
   el.append(grid);
-
-  if (!meta.synced && meta.generated_at) el.append(h("div", { class: "stale" }, `皮城女警掉线了，显示的是 ${daysAgo(meta.generated_at)} 天前的成分表`));
 
   const shown = [...labels.map((l) => labelText(l.name, l.dir)), ...(card?.style ? [STYLE_TEXT[card.style]] : [])];
   el.append(
@@ -205,7 +205,7 @@ function feedbackForm(uid: number, shown: string[], actions: CardActions, slot: 
     const reason = (radios.map((r) => r.querySelector("input")!).find((i) => i.checked)?.value ?? "stance_wrong") as FeedbackRequest["reason"];
     submit.disabled = true;
     const ok = await actions.feedback({ uid, label: labelSel.value, reason });
-    answer(slot, ok ? `已提交。累计 ${DISPUTE_INSTALLS} 份独立反馈后，这个标签会暂时隐藏。` : OFFLINE);
+    answer(slot, ok ? `已提交。累计 ${DISPUTE_INSTALLS} 份独立反馈后，下次生成成分表时会暂时隐藏这个标签。浏览器最多再缓存 ${CACHE_MINUTES} 分钟。` : OFFLINE);
   });
   return motion("fold", true, h("div", { class: "sec" }, h("div", {}, "哪个标签不准？ ", labelSel), ...radios, h("div", { class: "btns" }, submit)));
 }
@@ -215,12 +215,11 @@ function optoutForm(actions: CardActions, slot: HTMLElement): HTMLElement {
   submit.addEventListener("click", async () => {
     submit.disabled = true;
     const ok = await actions.optout();
-    answer(slot, ok ? `已隐藏。${OPTOUT_DAYS} 天内不再判断这个账号的立场。其他人同步成分表后生效，已打开的帖子需要刷新。` : OFFLINE);
+    answer(slot, ok ? `服务器已隐藏你的成分，${OPTOUT_DAYS} 天内不再判断你的立场。浏览器最多缓存 ${CACHE_MINUTES} 分钟，已打开的帖子需要刷新。` : OFFLINE);
   });
-  // A false claim only removes someone's tags, so no proof is asked.
   return motion(
     "fold",
     true,
-    h("div", { class: "sec" }, h("div", {}, `这是你的账号吗？其他人同步成分表后，${OPTOUT_DAYS} 天内所有人都看不到你的成分。`), h("div", { class: "btns" }, submit)),
+    h("div", { class: "sec" }, h("div", {}, `这是你的账号吗？确认后服务器会立即隐藏你的成分，删除现用名和曾用名。浏览器最多缓存 ${CACHE_MINUTES} 分钟。`), h("div", { class: "btns" }, submit)),
   );
 }
