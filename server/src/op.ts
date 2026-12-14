@@ -9,9 +9,9 @@ import type { Config } from "./config.ts";
 import type { Db } from "./db/client.ts";
 import { optedOutAmong } from "./db/queries/installs.ts";
 import { addClassification } from "./db/queries/classifications.ts";
-import { deleteOverride, drawReplies, labeledSet, replyDetail, reportedLabels, saveOverride, userDetail, versionAuthor, winnerOf } from "./db/queries/overrides.ts";
+import { deleteOverride, drawReplies, labeledSet, replyDetail, reportedLabels, saveOverride, userDetail, versionAuthor, visibleCards, winnerOf } from "./db/queries/overrides.ts";
 import { threadContexts, threadFloors } from "./db/queries/threads.ts";
-import { currentCards, replyRows } from "./db/queries/cards.ts";
+import { replyRows } from "./db/queries/cards.ts";
 import type { Glossary } from "./glossary.ts";
 import { sameSig } from "./pow.ts";
 import { parseReplies, PROMPT_VER } from "./prompt.ts";
@@ -239,7 +239,7 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
    */
   app.get("/review", async (c) => {
     const since = Math.floor(Date.now() / 1000) - MAX_AGE_SEC;
-    const [reported, cards, rows] = await Promise.all([reportedLabels(db, DISPUTE_INSTALLS), currentCards(db), replyRows(db, config.quorum, since, glossary.version)]);
+    const [reported, cards, rows] = await Promise.all([reportedLabels(db, DISPUTE_INSTALLS), visibleCards(db), replyRows(db, config.quorum, since, glossary.version)]);
     const conflicts = rows.flatMap((r) => (r.classification?.conflicts.length ? [{ pid: r.pid, tid: r.tid, uid: r.uid, entities: r.classification.conflicts }] : []));
     const single = cards.flatMap(({ uid, card }) => (card.cardOnly ?? card.labels).filter((l) => l.evidence.length === 1).map((l) => ({ uid, label: l })));
     return c.json({ reported, single_evidence: single, conflicts });

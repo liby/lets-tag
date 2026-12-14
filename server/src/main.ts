@@ -9,6 +9,7 @@ import { TABLE_EVERY_MS, TableStore } from "./table.ts";
 import { Worker } from "./worker.ts";
 
 const PURGE_EVERY_MS = 60 * 60_000;
+const TABLE_RETRY_MS = 30_000;
 const WORKER_IDLE_MS = 15_000;
 
 const config = loadConfig();
@@ -43,11 +44,11 @@ loop(
     const version = await tables.generate({ quorum: config.quorum, collect: config.collect, nowSec: nowSec(), glossaryVer: glossary.version, teamOf: (key) => glossary.teamOf(key) });
     console.log(`table version ${version}`);
   },
-  () => TABLE_EVERY_MS,
+  () => tables.ready ? TABLE_EVERY_MS : TABLE_RETRY_MS,
 );
 loop(
   "purge",
-  () => purgeExpired(db, nowSec(), glossary.version),
+  () => purgeExpired(db, nowSec(), glossary.version, config.quorum),
   () => PURGE_EVERY_MS,
 );
 

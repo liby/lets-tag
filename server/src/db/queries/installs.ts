@@ -1,7 +1,7 @@
 import type { FeedbackRequest } from "@lets-tag/shared";
 import { and, eq, exists, gt, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { Db, Tx } from "../client.ts";
-import { feedback, optouts, overrides, usedChallenges, userNames } from "../schema.ts";
+import { feedback, optouts, overrides, usedChallenges } from "../schema.ts";
 
 /** Records a redeemed challenge; false if it was redeemed before. */
 export async function redeemChallenge(db: Db, challenge: string, expiresAtSec: number): Promise<boolean> {
@@ -40,7 +40,6 @@ export async function optOut(db: Db, uid: number, untilSec: number): Promise<voi
       .insert(optouts)
       .values({ uid, expiresAt: new Date(untilSec * 1000) })
       .onConflictDoUpdate({ target: optouts.uid, set: { expiresAt: sql`greatest(${optouts.expiresAt}, excluded.expires_at)` } });
-    await tx.delete(userNames).where(eq(userNames.uid, uid));
     await tx.update(overrides).set({ item: null, itemUids: null }).where(sql`${uid} = any(${overrides.itemUids})`);
   });
 }

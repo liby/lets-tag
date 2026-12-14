@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { HotReply, Label, UserCard } from "@lets-tag/shared";
-import { barSides, cardStatus, floorTags, headcount, hotLine, visibleLabels } from "./view.ts";
+import { cardStatus, visibleLabels, type HotReply, type Label, type UserCard } from "@lets-tag/shared";
+import { barSides, floorTags, headcount, hotLine } from "./view.ts";
 
 const label = (name: string, dir: 1 | -1, tier: 1 | 2, n = 10, disputed = false): Label => ({ name, dir, tier, n, evidence: [], disputed });
 const card = (labels: Label[], extra: Partial<UserCard> = {}): UserCard => ({
@@ -62,7 +62,7 @@ describe("cardStatus", () => {
   });
 
   it("explains missing tags by how much was seen", () => {
-    expect(cardStatus(null, false)).toBe("查无此人");
+    expect(cardStatus(undefined, false)).toBe("查无此人");
     expect(cardStatus(card([], { activity: { replies: 2 } }), false)).toBe("初来乍到");
     expect(cardStatus(card([]), false)).toBe("扑朔迷离");
     expect(cardStatus(card([label("BLG", 1, 2)]), false)).toBeNull();

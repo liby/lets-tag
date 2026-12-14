@@ -1,9 +1,8 @@
-import { DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, STYLE_TEXT, type FeedbackRequest, type UserCard } from "@lets-tag/shared";
+import { cardStatus, DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, relatedPosts, STYLE_TEXT, visibleLabels, type FeedbackRequest, type UserCard } from "@lets-tag/shared";
 import { LOOKUP_CACHE_MS } from "./config.ts";
 import type { Haunts } from "./haunts.ts";
 import type { LookupUser } from "./messages.ts";
 import { h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
-import { cardStatus, relatedPosts, visibleLabels } from "./view.ts";
 
 const CACHE_MINUTES = LOOKUP_CACHE_MS / 60_000;
 const HOVER_MS = 300;
@@ -170,7 +169,7 @@ export function renderCard(opts: {
         ),
       );
     } else if (!card?.style) {
-      row(details, "成分", card === undefined ? OFFLINE : cardStatus(card, showMid));
+      row(details, "成分", card === undefined ? OFFLINE : cardStatus(card ?? undefined, showMid));
     }
     if (card?.declared.length) {
       // Only the floors: what someone declared is theirs to read in their own words.

@@ -1,5 +1,5 @@
 {
-  "id": "3e531304-e332-488c-8e7d-50bd2fdfce84",
+  "id": "28fa2800-c76e-4025-a8d8-6f3d80482f82",
   "prevId": "c388cf4b-0533-4ad2-b646-9ab25a1fc035",
   "version": "7",
   "dialect": "postgresql",
@@ -1001,6 +1001,13 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": true
+        },
+        "observed_at": {
+          "name": "observed_at",
+          "type": "timestamp with time zone[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "array[now()]"
         },
         "first_seen": {
           "name": "first_seen",

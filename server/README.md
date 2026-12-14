@@ -14,8 +14,8 @@ Defaults are in `loadConfig` (`src/config.ts`).
 | `QUORUM` | Distinct installs that must report the same reply version or nickname for a uid before it counts. The server accepts 1 to `MAX_OBSERVERS` |
 | `TRUSTED_INSTALLS` | Comma-separated install ids of the operator's seed runs; one of them alone reaches quorum but never outweighs readers. Remove an id to withdraw, at the next table generation, what only it reported |
 | `POW_DIFFICULTY` | Leading zero bits of `sha256(challenge + nonce)` an install must find, 0–256; each bit doubles the client's work |
-| `TURNSTILE_SECRET` | Server-side Turnstile key. Without it, `/v1/read-token` returns `turnstile_unavailable` for Turnstile requests so the browser can fall back to proof of work |
-| `WEB_ORIGINS` | Comma-separated origins for read tokens and user lookups. Defaults to `https://liby.github.io`. HTTP on `localhost` and `127.0.0.1` is also allowed on any port. Turnstile must confirm an allowed hostname |
+| `TURNSTILE_SECRET` | Server-side key for verifying Turnstile responses |
+| `WEB_ORIGINS` | Comma-separated origins for read tokens and user lookups. Defaults to `https://liby.github.io`. HTTP on `localhost` and `127.0.0.1` is also allowed on any port |
 | `COLLECT` | Set to `off` to tell clients to stop uploading in lookup responses and discard incoming observations |
 | `IP_HEADER` | Header carrying the client IP behind a proxy; unset uses the socket address |
 | `ANTHROPIC_API_KEY` | Key of the online classifier; without it the server classifies nothing itself and only the operator's local classifiers do |
@@ -49,7 +49,9 @@ In one Railway project:
 
 Deploy the new clients with the server. The migration drops `card_changes`, and older clients can no longer download the table or fetch hot replies by URL. Keep the Turnstile secret on the server. When moving the web page, update both `WEB_ORIGINS` and the hostnames configured in Turnstile.
 
-The first table generation after startup rebuilds both indexes and publishes a fresh version. Until it finishes, lookups return 503 `not_ready`. If that persists, check the table generation logs. An opt-out takes effect immediately in the running process.
+Turnstile must report success on an allowed hostname. For local development, a successful response marked `metadata.result_with_testing_key: true` by Cloudflare skips the hostname check. A rejection or hostname mismatch returns `turnstile_failed`. A missing secret, network error, timeout or non-2xx response returns `turnstile_unavailable` so the client can switch to proof of work.
+
+Lookups return 503 `not_ready` until the first index build succeeds. After a failed first build, the server retries every 30 seconds (`TABLE_RETRY_MS` in `src/main.ts`). Once the index is ready, builds run every `TABLE_EVERY_MS`. If a build fails, lookups keep using the previous index. Opt-outs take effect immediately.
 
 Keep request bodies and authorization headers out of logs. The server sends the visitor’s IP and Turnstile response to Cloudflare for verification. Read tokens expire after `READ_TOKEN_DAYS` (`src/pow.ts`). A 429 response gives the remaining wait in seconds in `Retry-After`.
 

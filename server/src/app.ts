@@ -30,7 +30,7 @@ const LIMITS = {
   observeRepliesPerToken: { n: 3000, ms: HOUR },
   observeRepliesPerIp: { n: 10000, ms: HOUR },
   readTokenPerIp: { n: 30, ms: HOUR },
-  lookupUidsPerToken: { n: 3000, ms: HOUR },
+  lookupUidsPerToken: { n: 6000, ms: HOUR },
   lookupUidsPerIp: { n: 30000, ms: HOUR },
   byNamePerToken: { n: 60, ms: HOUR },
   byNamePerIp: { n: 600, ms: HOUR },
@@ -52,18 +52,23 @@ type Env = { Variables: { install: string; reader: string } };
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 
-async function checkTurnstile(secret: string, token: string, ip: string, hosts: Set<string>): Promise<boolean> {
+async function checkTurnstile(secret: string, token: string, ip: string, hosts: Set<string>) {
   try {
     const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
       body: new URLSearchParams({ secret, response: token, remoteip: ip }),
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return false;
-    const result = await res.json() as { success: boolean; hostname: string };
-    return result.success === true && hosts.has(result.hostname);
-  } catch {
-    return false;
+    if (!res.ok) {
+      console.warn("Turnstile unavailable: HTTP", res.status);
+      return "turnstile_unavailable";
+    }
+    const result = await res.json() as { success: boolean; hostname: string; metadata?: { result_with_testing_key?: boolean } };
+    if (typeof result.success !== "boolean") throw new SyntaxError();
+    if (!result.success || (result.metadata?.result_with_testing_key !== true && !hosts.has(result.hostname))) return "turnstile_failed";
+  } catch (error) {
+    console.warn("Turnstile unavailable:", error instanceof Error ? error.name : "unknown");
+    return "turnstile_unavailable";
   }
 }
 
@@ -137,7 +142,8 @@ export function createApp({ db, config, tables, glossary }: AppDeps) {
     if (!req) return c.json({ error: "bad_request" }, 400);
     if ("turnstile" in req) {
       if (!config.turnstileSecret) return c.json({ error: "turnstile_unavailable" }, 400);
-      if (!(await checkTurnstile(config.turnstileSecret, req.turnstile, ip(c), hosts))) return c.json({ error: "turnstile_failed" }, 400);
+      const error = await checkTurnstile(config.turnstileSecret, req.turnstile, ip(c), hosts);
+      if (error) return c.json({ error }, 400);
     } else {
       const error = await redeem(req, "read-challenge");
       if (error) return c.json({ error }, 400);
@@ -215,6 +221,7 @@ export function createApp({ db, config, tables, glossary }: AppDeps) {
     take(`optout:${c.get("install")}`, LIMITS.optoutPerInstall);
     const req = await body(c, OptoutRequest);
     if (!req) return c.json({ error: "bad_request" }, 400);
+    // Verifying ownership would link an install to an account. A false claim hides the user temporarily and drops labeled samples.
     await optOut(db, req.uid, nowSec() + OPTOUT_DAYS * 86400);
     tables.hide(req.uid);
     return c.body(null, 204);
