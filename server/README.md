@@ -11,8 +11,8 @@ Defaults are in `loadConfig` (`src/config.ts`).
 | `DATABASE_URL` | Required. PostgreSQL connection string |
 | `SECRET` | Required. HMAC key for challenges, install tokens and read tokens. Rotation invalidates all three |
 | `PORT` | Listening port |
-| `QUORUM` | Distinct installs that must report the same reply version or nickname for a uid before it counts. The server accepts 1 to `MAX_OBSERVERS` |
-| `TRUSTED_INSTALLS` | Comma-separated install ids of the operator's seed runs; one of them alone reaches quorum but never outweighs readers. Remove an id to withdraw, at the next table generation, what only it reported |
+| `QUORUM` | Distinct installs required to confirm the same reply version or the same nickname for a uid, from 1 to `MAX_OBSERVERS` |
+| `TRUSTED_INSTALLS` | Comma-separated install ids of the operator's seed runs. One alone reaches quorum but never outweighs readers. Removing an id withdraws reports that relied on it at the next table generation |
 | `POW_DIFFICULTY` | Leading zero bits of `sha256(challenge + nonce)` an install must find, 0–256; each bit doubles the client's work |
 | `TURNSTILE_SECRET` | Server-side key for verifying Turnstile responses |
 | `WEB_ORIGINS` | Comma-separated origins for read tokens and user lookups. Defaults to `https://liby.github.io`. HTTP on `localhost` and `127.0.0.1` is also allowed on any port |
@@ -21,6 +21,8 @@ Defaults are in `loadConfig` (`src/config.ts`).
 | `ANTHROPIC_API_KEY` | Key of the online classifier; without it the server classifies nothing itself and only the operator's local classifiers do |
 | `HAIKU_DAILY_USD` | US dollars the online classifier may spend per rolling 24 hours, unusable answers included. Larger = more spent, up to `HAIKU_MONTHLY_USD` (`src/config.ts`) per UTC calendar month whatever this is set to |
 | `OPERATOR_TOKEN` | Bearer token of the operator routes (`/op/v1`, `src/op.ts`); unset, those routes do not exist |
+
+Raising `QUORUM` or removing a trusted install can hide a nickname. The server keeps every nickname that ever qualified, even if it no longer meets the current threshold.
 
 ## Run
 
@@ -49,7 +51,7 @@ In one Railway project:
 
 Deploy the new clients with the server. The migration drops `card_changes`, and older clients can no longer download the table or fetch hot replies by URL. Keep the Turnstile secret on the server. When moving the web page, update both `WEB_ORIGINS` and the hostnames configured in Turnstile.
 
-Turnstile must report success on an allowed hostname. For local development, a successful response marked `metadata.result_with_testing_key: true` by Cloudflare skips the hostname check. A rejection or hostname mismatch returns `turnstile_failed`. A missing secret, network error, timeout or non-2xx response returns `turnstile_unavailable` so the client can switch to proof of work.
+Turnstile must report success on an allowed hostname. For local development, a successful response marked `metadata.result_with_testing_key: true` by Cloudflare skips the hostname check. A missing, invalid, expired or reused token or a hostname mismatch returns `turnstile_failed`. Other failures, including a missing secret, network error, timeout or non-2xx response, return `turnstile_unavailable` so the client can switch to proof of work. If the server logs `invalid-input-secret`, check `TURNSTILE_SECRET`.
 
 Lookups return 503 `not_ready` until the first index build succeeds. After a failed first build, the server retries every 30 seconds (`TABLE_RETRY_MS` in `src/main.ts`). Once the index is ready, builds run every `TABLE_EVERY_MS`. If a build fails, lookups keep using the previous index. Opt-outs take effect immediately.
 

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { BOARDS, IMAGE_TEXT, type HotObservation, type ObserveRequest, type ReplyObservation } from "@lets-tag/shared";
+import type { Quorum } from "./config.ts";
 import type { Db } from "./db/client.ts";
 import { addObservations, type Observations } from "./db/queries/observations.ts";
 
@@ -42,7 +43,7 @@ function hotContentHash(h: HotObservation): string {
 }
 
 /** Stores one upload. Threads outside BOARDS are ignored. */
-export async function ingest(db: Db, install: string, req: ObserveRequest, nowSec: number): Promise<void> {
+export async function ingest(db: Db, install: string, req: ObserveRequest, nowSec: number, quorum: Quorum): Promise<void> {
   const o: Observations = { fields: [], hot: [], posts: [], names: [] };
   function recordName(uid: number, raw?: string) {
     const name = raw?.trim();
@@ -81,5 +82,5 @@ export async function ingest(db: Db, install: string, req: ObserveRequest, nowSe
       });
     }
   }
-  await addObservations(db, install, o);
+  await addObservations(db, install, o, quorum);
 }

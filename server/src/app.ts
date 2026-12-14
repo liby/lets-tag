@@ -63,9 +63,15 @@ async function checkTurnstile(secret: string, token: string, ip: string, hosts: 
       console.warn("Turnstile unavailable: HTTP", res.status);
       return "turnstile_unavailable";
     }
-    const result = await res.json() as { success: boolean; hostname: string; metadata?: { result_with_testing_key?: boolean } };
+    const result = await res.json() as { success: boolean; hostname: string; "error-codes"?: string[]; metadata?: { result_with_testing_key?: boolean } };
     if (typeof result.success !== "boolean") throw new SyntaxError();
-    if (!result.success || (result.metadata?.result_with_testing_key !== true && !hosts.has(result.hostname))) return "turnstile_failed";
+    if (!result.success) {
+      const codes = result["error-codes"] ?? [];
+      if (codes.some((code) => code === "invalid-input-response" || code === "timeout-or-duplicate" || code === "missing-input-response")) return "turnstile_failed";
+      console.warn("Turnstile unavailable:", codes);
+      return "turnstile_unavailable";
+    }
+    if (result.metadata?.result_with_testing_key !== true && !hosts.has(result.hostname)) return "turnstile_failed";
   } catch (error) {
     console.warn("Turnstile unavailable:", error instanceof Error ? error.name : "unknown");
     return "turnstile_unavailable";
@@ -204,7 +210,7 @@ export function createApp({ db, config, tables, glossary }: AppDeps) {
     const replies = req.batch.reduce((n, t) => n + t.replies.length, 0);
     take(`observe-replies:${install}`, LIMITS.observeRepliesPerToken, replies);
     take(`observe-replies-ip:${ip(c)}`, LIMITS.observeRepliesPerIp, replies);
-    await ingest(db, install, req, nowSec());
+    await ingest(db, install, req, nowSec(), config.quorum);
     return c.body(null, 202);
   });
 
