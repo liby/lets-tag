@@ -7,7 +7,7 @@ const profile = (history: Haunts, card?: UserCard | null, ask?: () => Promise<Ha
   renderCard({
     uid: 1,
     name: "a",
-    card,
+    user: card === undefined ? undefined : { card, former: [] },
     showMid,
     note: "",
     hidden: false,

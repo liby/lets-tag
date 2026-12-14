@@ -3,6 +3,7 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -23,15 +24,36 @@ it("caches cards and known absences for ten minutes but retries unknown users on
   await fakeBrowser.storage.local.set({ readToken: "test" });
   const { default: background } = await import("../entrypoints/background.ts");
   background.main();
-  const lookup = (...uids: number[]) => fakeBrowser.runtime.sendMessage({ type: "lookup", uids });
+  const { lookupUsers } = await import("./messages.ts");
 
   const known = { 1: { card, former: [] }, 2: { card: null, former: ["B", "A"] }, 3: { card: null, former: [] } };
-  expect(await lookup(1, 2, 3)).toEqual(known);
+  const first = await lookupUsers([1, 2, 3]);
+  expect(await first.pending).toEqual(known);
   vi.advanceTimersByTime(10 * 60_000 - 1);
-  await lookup(1, 2, 3);
-  expect(await lookup(1, 2, 3, 4)).toEqual(known);
-  expect(await lookup(4)).toEqual({ 4: { card: null, former: [] } });
+  const cached = await lookupUsers([1, 2, 3]);
+  expect(cached.users).toEqual(known);
+  const mixed = await lookupUsers([1, 2, 3, 4]);
+  expect(mixed.users).toEqual(known);
+  expect(await mixed.pending).toEqual({});
+  const next = await lookupUsers([4]);
+  expect(await next.pending).toEqual({ 4: { card: null, former: [] } });
   vi.advanceTimersByTime(1);
-  await lookup(1, 2, 3, 4);
+  const expired = await lookupUsers([1, 2, 3, 4]);
+  await expired.pending;
   expect(request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).uids)).toEqual([[1, 2, 3], [4], [4], [1, 2, 3]]);
+});
+
+it.each(["rejected", "null"])("keeps cached users on a %s lookup message", async (failure) => {
+  vi.stubGlobal("chrome", fakeBrowser);
+  const { lookupUsers } = await import("./messages.ts");
+  const cached = { 1: { card: null, former: [] } };
+  vi.spyOn(fakeBrowser.runtime, "sendMessage")
+    .mockImplementationOnce(async () => cached)
+    .mockImplementationOnce(async () => {
+      if (failure === "rejected") throw new Error("channel closed");
+      return null;
+    });
+  const { users, pending } = await lookupUsers([1, 2]);
+  expect(users).toEqual(cached);
+  expect(await pending).toEqual({});
 });

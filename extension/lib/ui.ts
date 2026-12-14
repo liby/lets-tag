@@ -42,10 +42,14 @@ async function leave(host: Element, box: Element): Promise<void> {
 /** A host to show: its key, its content, and how a new host is put into the page. */
 export type HostItem<K> = [key: K, content: HTMLElement, place: (host: HTMLElement) => void];
 
-/** Keep unchanged hosts in place so a redraw doesn't interrupt a hover. */
+/**
+ * Hosts on the page keyed by what they stand for, so a redraw touches only what changed: a host whose content renders
+ * the same is left alone, a changed one gets the new content in place, a new one eases in (except on the first render,
+ * so a page does not open with every row sliding in), and a missing one eases out.
+ */
 export function keyedHosts<K>(kind: "fold" | "fade") {
   const placed = new Map<K, { host: HTMLElement; box: HTMLElement; html: string }>();
-  let animate = kind === "fold";
+  let animate = false;
   return {
     render(items: HostItem<K>[]): void {
       const keys = new Set(items.map(([k]) => k));

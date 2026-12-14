@@ -19,6 +19,7 @@ import { lastLookup, settings, type Settings } from "../lib/settings.ts";
 const queueItem = storage.defineItem<QueuedPage[]>("local:queue", { fallback: [] });
 const THREAD_CACHE_MS = 5 * 60_000;
 const threadCache = new Map<string, { at: number; hot: ThreadHot }>();
+const READ_TIMEOUT_MS = 2_000;
 const RETRY_DELAY_MS = 500;
 const MAX_RETRY_AFTER_MS = 2_000;
 
@@ -29,7 +30,7 @@ async function request(url: string, init?: RequestInit) {
 }
 
 async function read(url: string, init?: RequestInit) {
-  const send = () => request(url, { ...init, signal: AbortSignal.timeout(10_000) });
+  const send = () => request(url, { ...init, signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
   const res = await send().catch(() => null);
   let delay = RETRY_DELAY_MS;
   if (res?.status === 429) {
@@ -145,25 +146,26 @@ async function observe(obs: ThreadObservation): Promise<void> {
 
 type Cache = Record<string, { expires: number; user: LookupUser }>;
 
-async function lookup(uids: number[]): Promise<Responses["lookup"]> {
+async function cached(uids: number[]): Promise<Responses["cached"]> {
   const cache = await browser.storage.session.get<Cache>(uids.map(String));
-  const users: Responses["lookup"] = {};
-  const missing: number[] = [];
+  const users: Responses["cached"] = {};
   for (const uid of uids) {
     const hit = cache[uid];
     if (hit && hit.expires > Date.now()) users[uid] = hit.user;
-    else missing.push(uid);
   }
-  if (!missing.length) return users;
+  return users;
+}
 
+async function lookup(uids: number[]): Promise<Responses["lookup"]> {
+  const users: Responses["lookup"] = {};
   try {
-    const res = await reader.post("/v1/users/lookup", { uids: missing });
+    const res = await reader.post("/v1/users/lookup", { uids });
     if (!res?.ok) return users;
     const { table, collect, users: found } = UsersResponse.parse(res.data);
     await lastLookup.setValue({ table, collect });
     const expires = Date.now() + LOOKUP_CACHE_MS;
     const fresh: Cache = {};
-    for (const uid of missing) {
+    for (const uid of uids) {
       const entry = found[uid];
       const user = { card: entry?.card ?? null, former: entry?.names?.former ?? [] };
       users[uid] = user;
@@ -208,6 +210,8 @@ async function post(path: string, body: unknown): Promise<boolean> {
 
 async function handle(msg: Request): Promise<Responses[Request["type"]]> {
   switch (msg.type) {
+    case "cached":
+      return cached(msg.uids);
     case "lookup":
       return lookup(msg.uids);
     case "observe":

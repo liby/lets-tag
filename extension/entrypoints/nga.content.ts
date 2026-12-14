@@ -5,7 +5,7 @@ import { hoverCard, renderCard } from "../lib/card.ts";
 import { collect, type Floor } from "../lib/collect.ts";
 import { NGA_MATCHES, PAGE_MESSAGE, PAGE_REQUEST } from "../lib/config.ts";
 import { fetchHaunts, type Haunts } from "../lib/haunts.ts";
-import { PageData, send } from "../lib/messages.ts";
+import { lookupUsers, PageData, send } from "../lib/messages.ts";
 import { hidden, notes, settings, update } from "../lib/settings.ts";
 import { hotSwitch, keyedHosts, OFFLINE, renderBar, renderHotLine, renderTags, type HostItem } from "../lib/ui.ts";
 import { cardStatus, floorTags, headcount, hotLine } from "../lib/view.ts";
@@ -85,9 +85,8 @@ export default defineContentScript({
       if ((obs.replies.length || obs.hot.length) && !singleReply) void send({ type: "observe", obs });
 
       const uids = [...new Set(floors.map((f) => f.uid))];
-      const users = await send({ type: "lookup", uids });
+      const { users, pending } = await lookupUsers(uids);
       if (id !== run) return;
-      // Read after the lookup: the watchers below start only once this run renders, and nothing awaits in between.
       const [latest, savedNotes, savedHidden] = await Promise.all([settings.getValue(), notes.getValue(), hidden.getValue()]);
       if (id !== run) return;
       s = latest;
@@ -106,8 +105,7 @@ export default defineContentScript({
         renderCard({
           uid: f.uid,
           name: f.author.textContent?.trim() || `UID:${f.uid}`,
-          card: users[f.uid]?.card,
-          former: users[f.uid]?.former,
+          user: users[f.uid] ?? pending?.then((found) => found[f.uid]),
           showMid: s.showMid,
           note: myNotes[f.uid] ?? "",
           hidden: hiddenSet.has(f.uid),
@@ -199,6 +197,10 @@ export default defineContentScript({
       };
       render();
       fetchOpenHot();
+      void pending?.then((found) => {
+        Object.assign(users, found);
+        render();
+      });
 
       async function toggleHot(): Promise<void> {
         hotOpen = !hotOpen;

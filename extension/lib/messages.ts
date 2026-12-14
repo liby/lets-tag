@@ -39,15 +39,18 @@ export interface LookupUser {
   former: string[];
 }
 
+type Users = Record<string, LookupUser>;
+
 export type Request =
-  | { type: "lookup"; uids: number[] }
+  | { type: "cached" | "lookup"; uids: number[] }
   | { type: "observe"; obs: ThreadObservation }
   | { type: "thread"; tid: number; pids: number[] }
   | { type: "feedback"; req: FeedbackRequest }
   | { type: "optout"; uid: number };
 
 export interface Responses {
-  lookup: Record<string, LookupUser>;
+  cached: Users;
+  lookup: Users;
   observe: null;
   thread: ThreadHot | null;
   feedback: boolean;
@@ -55,3 +58,29 @@ export interface Responses {
 }
 
 export const send = <T extends Request>(msg: T): Promise<Responses[T["type"]]> => browser.runtime.sendMessage(msg);
+
+// Token renewal and its retries can outlive the page's wait for labels.
+const LOOKUP_WAIT_MS = 6_000;
+
+async function requestUsers(type: "cached" | "lookup", uids: number[]): Promise<Users> {
+  try {
+    return (await send({ type, uids })) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export async function lookupUsers(uids: number[]) {
+  const users = await requestUsers("cached", uids);
+  const missing = uids.filter((uid) => !users[uid]);
+  if (!missing.length) return { users };
+
+  const pending = new Promise<Users>((resolve) => {
+    const timer = setTimeout(() => resolve({}), LOOKUP_WAIT_MS);
+    requestUsers("lookup", missing).then((found) => {
+      clearTimeout(timer);
+      resolve(found);
+    });
+  });
+  return { users, pending };
+}
