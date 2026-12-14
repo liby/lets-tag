@@ -1,4 +1,4 @@
-import { BOARDS, type HotObservation, type ReplyObservation, type ThreadObservation } from "@lets-tag/shared";
+import { BOARDS, NAME_MAX, type HotObservation, type ReplyObservation, type ThreadObservation } from "@lets-tag/shared";
 import type { PageData } from "./messages.ts";
 import { hotText, parseContent } from "./parse.ts";
 
@@ -17,6 +17,7 @@ export function collect(page: PageData): { floors: Floor[]; anonymousReplies: nu
   const replies: ReplyObservation[] = [];
   let opExcerpt = "";
   let opUid: number | null = null;
+  let opName: string | undefined;
   let anonymousReplies = 0;
   for (const p of page.posts) {
     const content = document.getElementById(`postcontent${p.i}`);
@@ -31,13 +32,16 @@ export function collect(page: PageData): { floors: Floor[]; anonymousReplies: nu
     if (!Number.isInteger(lou)) continue;
     const nameLine = author.parentElement;
     if (nameLine) floors.push({ i: p.i, uid: p.uid, lou, author, nameLine });
+    const text = author.textContent.trim();
+    const name = text && text.length <= NAME_MAX && !/^UID\d+$/.test(text) ? text : undefined;
     const c = parseContent(content);
     if (lou === 0) {
       opExcerpt = c.own_text.slice(0, 300);
       opUid = p.uid;
+      opName = name;
     }
-    if (p.pid === 0) continue; // the opening post has no pid of its own; it only provides the excerpt
-    replies.push({ pid: p.pid, uid: p.uid, lou, postdate: p.postTime, own_text: c.own_text, quoted: c.quoted, image_only: c.image_only, images: c.images });
+    if (p.pid === 0) continue;
+    replies.push({ pid: p.pid, uid: p.uid, name, lou, postdate: p.postTime, own_text: c.own_text, quoted: c.quoted, image_only: c.image_only, images: c.images });
   }
 
   const hot: HotObservation[] = [];
@@ -47,6 +51,6 @@ export function collect(page: PageData): { floors: Floor[]; anonymousReplies: nu
   }
 
   const subject = (document.getElementById("postsubject0")?.textContent ?? document.title.replace(/\s*NGA玩家社区\s*$/, "")).trim().slice(0, 200);
-  const obs = { tid: page.tid, fid: page.fid, subject, op_excerpt: opExcerpt, op_uid: opUid, page: page.page, pages_total: page.pages, replies, hot };
+  const obs = { tid: page.tid, fid: page.fid, subject, op_excerpt: opExcerpt, op_uid: opUid, op_name: opName, page: page.page, pages_total: page.pages, replies, hot };
   return { floors, anonymousReplies, obs };
 }
