@@ -1,4 +1,4 @@
-"""Validate entities.jsonl and terms.jsonl and generate glossary.json, the only glossary file the server reads."""
+"""Validate entities.jsonl and terms.jsonl and generate glossary.json for the classifier and word cloud."""
 import hashlib, json, pathlib, re, sys
 
 DIR = pathlib.Path(__file__).parent

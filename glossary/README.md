@@ -8,7 +8,8 @@ The words posts use for players, coaches and teams, and the context words (fan g
 | `terms.jsonl` | how posts refer to them, plus context-only words: one entry per line, edited by hand |
 | `chu_words.json` | everyday two-character words with 处 (jieba dictionary frequency ≥ 3), which never carry the 「处」 slur suffix |
 | `build.py` | validates the three files above and generates `glossary.json` |
-| `glossary.json` | generated; the only file the server reads, once at startup |
+| `glossary.json` | generated classifier glossary, read at startup |
+| `words.json` | hand-edited, space-separated game terms, memes and sentence patterns for the public word cloud, read at startup without changing classifier inputs |
 
 ## `entities.jsonl`
 
@@ -82,4 +83,4 @@ Not accepted in the glossary at all:
 - label wording tables: a label shows the entity's `name`;
 - thresholds or other parameters: they are constants in the server code;
 - prompt text, which belongs in `server/src/prompt.ts`;
-- remote URLs to load entries from: the server reads `glossary.json` from its own image and nothing at runtime.
+- remote URLs to load entries from: the server reads both files from its own image.

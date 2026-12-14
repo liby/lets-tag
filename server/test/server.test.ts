@@ -1,8 +1,9 @@
 // Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses its own database and drops it afterwards.
 import { createHash, randomBytes } from "node:crypto";
 import { inspect } from "node:util";
-import { HOT_MAX, solvePow, ReadTokenResponse, UsersResponse, type HotObservation, type ObserveRequest, type ReplyObservation, type ThreadHot } from "@lets-tag/shared";
+import { HOT_MAX, solvePow, ReadTokenResponse, UsersResponse, UserWords, type HotObservation, type ObserveRequest, type ReplyObservation, type ThreadHot } from "@lets-tag/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { MAX_AGE_SEC } from "../src/aggregate.ts";
 import { createApp } from "../src/app.ts";
 import type { Config } from "../src/config.ts";
 import { close, connect, migrate, type Db } from "../src/db/client.ts";
@@ -12,6 +13,7 @@ import { optOut } from "../src/db/queries/installs.ts";
 import { confirmedPids, verifyNames } from "../src/db/queries/observations.ts";
 import { saveOverride } from "../src/db/queries/overrides.ts";
 import { purgeExpired } from "../src/db/queries/retention.ts";
+import { extractWords } from "../src/db/queries/words.ts";
 import { Glossary, type GlossaryData } from "../src/glossary.ts";
 import { ClassifierHttpError, type OnlineClassifier, type Usage } from "../src/claude.ts";
 import { issueChallenge, issueReadToken, issueToken } from "../src/pow.ts";
@@ -19,6 +21,7 @@ import { HOT_PROMPT_VER, PROMPT_VER, type Rendered } from "../src/prompt.ts";
 import type { Slice } from "../src/slice.ts";
 import { TableStore } from "../src/table.ts";
 import { Worker } from "../src/worker.ts";
+import { vocabulary } from "../src/words.ts";
 import { GLOSSARY, hotAnswers, replyAnswers, type AnswerSpec } from "./fixtures.ts";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -140,6 +143,8 @@ const SCRIPT: Record<string, AnswerSpec> = {
 describe.skipIf(!url)("server with Postgres", () => {
   const database = `t_${randomBytes(4).toString("hex")}`;
   const glossary = new Glossary(GLOSSARY);
+  const forms = ["青团 blg", "青团blg"].map((form) => ({ form, term: form, entity: "t:blg", needs_context: false, gloss: "" }));
+  const vocab = vocabulary({ ...GLOSSARY, forms: [...GLOSSARY.forms, ...forms] });
   let admin: Db, db: Db, sql: Db["$client"], tables: TableStore, worker: Worker, classifier: FakeClassifier;
   let app: ReturnType<typeof createApp>, opApp: ReturnType<typeof createApp>;
   const [A, B, C] = [issueToken(config.secret), issueToken(config.secret), issueToken(config.secret)];
@@ -170,8 +175,8 @@ describe.skipIf(!url)("server with Postgres", () => {
     sql = db.$client;
     await migrate(db);
     tables = new TableStore(db);
-    app = createApp({ db, config, tables, glossary });
-    opApp = createApp({ db, config: { ...config, operatorToken: OPERATOR_TOKEN }, tables, glossary });
+    app = createApp({ db, config, tables, glossary, vocab });
+    opApp = createApp({ db, config: { ...config, operatorToken: OPERATOR_TOKEN }, tables, glossary, vocab });
     classifier = new FakeClassifier(SCRIPT);
     worker = newWorker();
   });
@@ -232,7 +237,7 @@ describe.skipIf(!url)("server with Postgres", () => {
   it("allows a Turnstile test key off-host and distinguishes an outage from a rejection", async () => {
     const body = { turnstile: "test" };
     expect(await (await call(app, "/v1/read-token", null, body)).json()).toEqual({ error: "turnstile_unavailable" });
-    const web = createApp({ db, config: { ...config, turnstileSecret: "test" }, tables, glossary });
+    const web = createApp({ db, config: { ...config, turnstileSecret: "test" }, tables, glossary, vocab });
     const verify = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const redeem = async (response?: Response) => {
@@ -394,7 +399,7 @@ describe.skipIf(!url)("server with Postgres", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     await sql`alter table posts rename column own_text to own_text_away`;
     try {
-      const debugApp = createApp({ db: debugDb, config, tables: new TableStore(debugDb), glossary });
+      const debugApp = createApp({ db: debugDb, config, tables: new TableStore(debugDb), glossary, vocab });
       const res = await call(debugApp, "/v1/observe", A.token, { batch: [thread(310, 479, "x", [reply(3101, 1, 1, "一段只在帖子里的话")])] });
       expect(res.status).toBe(500);
       expect(logged).toHaveBeenCalled();
@@ -440,7 +445,7 @@ describe.skipIf(!url)("server with Postgres", () => {
   });
 
   it("drops uploads when collection is switched off", async () => {
-    const off = createApp({ db, config: { ...config, collect: false }, tables, glossary });
+    const off = createApp({ db, config: { ...config, collect: false }, tables, glossary, vocab });
     const res = await call(off, "/v1/observe", A.token, { batch: [thread(300, 479, "x", [reply(3001, 1, 1, "x")])] });
     expect(res.status).toBe(202);
     expect(await sql`select 1 from posts where pid = 3001`).toHaveLength(0);
@@ -1183,5 +1188,98 @@ describe.skipIf(!url)("server with Postgres", () => {
     await observe(B.token, [edited]);
     const chosen = (await replyRows(db, trusted, NOW - 86400, glossary.version)).find((r) => r.pid === 7001);
     expect(chosen!.textHash).toBe(createHash("sha256").update("Wei 是真的强，但 BLG 一般").digest("hex"));
+  });
+
+  const wordsRoute = "/v1/users/words";
+  const reader = issueReadToken(config.secret, NOW).token;
+  const readWords = async (uid: number, server = app) => UserWords.parse(await (await call(server, wordsRoute, reader, { uid })).json());
+
+  it("serves only winning replies on published cards and drops excerpts even before the hourly purge", async () => {
+    const uid = 1501;
+    const batch = [thread(1500, 479, "打野", [
+      reply(15001, uid, 1, "Reply to + by [测试]\n> 上路\n🌱BLG[图片]blg", { quoted: { pid: null, uid: null, text: "下路" } }),
+      reply(15002, uid, 2, "中单 BLG", { postdate: NOW - 7200 }),
+      reply(15003, uid, 3, "路过"),
+      reply(15004, uid, 4, "[图片][s:ac:偷笑]", { image_only: true }),
+      reply(15005, uid, 5, "上单", { postdate: NOW - MAX_AGE_SEC - 1 }),
+    ], [boxed(reply(15006, uid, 6, "上路"))])];
+    const empty = { replies: 0, words: [], posts: [] };
+    const extract = () => extractWords(db, config.quorum, vocab, NOW);
+    expect((await call(app, wordsRoute, A.token, { uid })).status).toBe(401);
+    expect((await call(app, wordsRoute, reader, { uid: -1 })).status).toBe(400);
+    await observe(A.token, batch);
+    await observe(B.token, batch);
+    await observe(C.token, [thread(1500, 479, "打野", [reply(15007, uid, 7, "打野")])]);
+    await extract();
+    expect(await readWords(uid)).toEqual(empty);
+    await generate();
+    const res = await call(app, wordsRoute, reader, { uid }, { origin: config.webOrigins[0]! });
+    expect(res.headers.get("access-control-allow-origin")).toBe(config.webOrigins[0]);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await res.json()).toEqual({
+      replies: 3,
+      words: [{ text: "BLG", kind: "name", n: 2, posts: [0, 1] }, { text: "中单", kind: "game", n: 1, posts: [1] }],
+      posts: [
+        { pid: 15001, tid: 1500, posted_at: NOW - 3600, excerpts: [{ text: "🌱BLG blg", marks: [[2, 5, 0], [6, 9, 0]] }] },
+        { pid: 15002, tid: 1500, posted_at: NOW - 7200, excerpts: [{ text: "中单 BLG", marks: [[0, 2, 1], [3, 6, 0]] }] },
+      ],
+    });
+    await sql`update posts set first_seen = now() - interval '31 days' where pid = 15001`;
+    expect((await readWords(uid)).posts[0]!.excerpts).toEqual([]);
+    await purgeExpired(db, NOW, glossary.version);
+    const changed = vocabulary({ ...GLOSSARY, forms: GLOSSARY.forms.filter((f) => f.form !== "blg") });
+    const updated = createApp({ db, config, tables, glossary, vocab: changed });
+    const refreshed = await readWords(uid, updated);
+    expect(refreshed.words).toMatchObject([{ text: "BLG", posts: [0] }, { text: "中单", posts: [1] }]);
+    await extractWords(db, config.quorum, changed, NOW);
+    await sql`update posts set first_seen = now() - interval '31 days' where pid = 15002`;
+    expect((await readWords(uid, updated)).words).toEqual(refreshed.words);
+    for (const t of [A, B, C]) {
+      await observe(t.token, [thread(1500, 479, "打野", [reply(15001, 1502, 1, "上单"), reply(15002, uid, 2, "上路")])]);
+    }
+    expect(await readWords(uid)).toEqual({ replies: 1, words: [], posts: [] });
+    await extract();
+    expect((await readWords(uid)).words.map((w) => w.text)).toEqual(["上路"]);
+  });
+
+  it("marks distinct spellings by their full-count rank and returns only their newest posts", async () => {
+    const uid = 1504;
+    const recent = Array.from({ length: 20 }, (_, i) => i);
+    const batch = [thread(1504, 479, "测试", [
+      ...recent.map((i) => reply(15100 + i, uid, i + 1, "青团 blg、青团BLG", { postdate: NOW - 60 - i })),
+      reply(15150, uid, 21, "青团blg", { postdate: NOW - 3600 }),
+      reply(15151, uid, 22, "青团blg 上单", { postdate: NOW - 7200 }),
+    ])];
+    for (const t of [A, B]) await observe(t.token, batch);
+    await generate();
+    await extractWords(db, config.quorum, vocab, NOW);
+    const result = await readWords(uid);
+    expect(result.replies).toBe(22);
+    expect(result.words).toMatchObject([
+      { text: "青团blg", n: 22, posts: recent },
+      { text: "青团 blg", n: 20, posts: recent },
+      { text: "上单", n: 1, posts: [20] },
+    ]);
+    expect(result.posts.map((p) => p.pid)).toEqual([...recent.map((i) => 15100 + i), 15151]);
+    expect(result.posts[0]!.excerpts[0]!.marks).toEqual([[0, 6, 1], [7, 12, 0]]);
+  });
+
+  it("hides words immediately and restores both old and newly indexed replies after expiry", async () => {
+    const uid = 1503;
+    const index = async (pid: number, text: string) => {
+      for (const t of [A, B]) await observe(t.token, [thread(pid, 479, "测试", [reply(pid, uid, 1, text)])]);
+      await generate();
+      await extractWords(db, config.quorum, vocab, NOW);
+    };
+    await index(15031, "上单");
+    await sql`update posts set first_seen = now() - interval '31 days' where pid = 15031`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect((await readWords(uid)).replies).toBe(1);
+    expect((await call(app, "/v1/optout", A.token, { uid })).status).toBe(204);
+    expect(await readWords(uid)).toEqual({ replies: 0, words: [], posts: [] });
+    await index(15032, "打野");
+    await sql`update optouts set expires_at = now() - interval '1 minute' where uid = ${uid}`;
+    await generate();
+    expect((await readWords(uid)).words.map((w) => w.text)).toEqual(["打野", "上单"]);
   });
 });

@@ -213,3 +213,25 @@ export const FeedbackRequest = z.object({ uid, label: z.string().max(40), reason
 export type FeedbackRequest = z.infer<typeof FeedbackRequest>;
 
 export const OptoutRequest = z.object({ uid });
+
+export const UserWordsRequest = z.strictObject({ uid });
+export type UserWordsRequest = z.infer<typeof UserWordsRequest>;
+export const EXCERPT_MAX = 160;
+export const WORD_POSTS_MAX = 20;
+const nonnegative = z.int().nonnegative();
+export const UserWords = z.object({
+  replies: nonnegative,
+  words: z.array(z.object({
+    text: z.string(),
+    kind: z.enum(["name", "game", "meme", "lead", "tail"]),
+    n: z.int().positive(),
+    posts: z.array(nonnegative).max(WORD_POSTS_MAX),
+  })),
+  posts: z.array(z.object({
+    pid,
+    tid: z.int().positive(),
+    posted_at: z.int(),
+    excerpts: z.array(z.object({ text: z.string().max(EXCERPT_MAX), marks: z.array(z.tuple([nonnegative, nonnegative, nonnegative])) })),
+  })),
+});
+export type UserWords = z.infer<typeof UserWords>;

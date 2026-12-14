@@ -15,6 +15,13 @@
       "when": 1797226259826,
       "tag": "0001_user_names",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797230421442,
+      "tag": "0002_post_words",
+      "breakpoints": true
     }
   ]
 }

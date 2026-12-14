@@ -27,7 +27,7 @@ export interface GlossaryData {
 
 interface Hit {
   form: Form;
-  pos: number;
+  spans: [number, number][];
 }
 
 export interface Candidate {
@@ -98,10 +98,10 @@ export class Glossary {
     for (const m of this.matchers) {
       const spans = m.find(masked);
       if (spans.length === 0) continue;
-      hits.push({ form: m.form, pos: spans[0]![0] });
+      hits.push({ form: m.form, spans });
       for (const [a, b] of spans) masked = masked.slice(0, a) + "\0".repeat(b - a) + masked.slice(b);
     }
-    return hits.sort((a, b) => a.pos - b.pos);
+    return hits.sort((a, b) => a.spans[0]![0] - b.spans[0]![0]);
   }
 
   /** Entities named in `text` by at least one form that is not also an everyday word. */

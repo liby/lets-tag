@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { bigint, boolean, check, index, integer, json, jsonb, pgTable, primaryKey, real, text, timestamp } from "drizzle-orm/pg-core";
 import type { HotAnswers, Override, ReplyAnswers } from "../answers.ts";
 import type { Candidate } from "../glossary.ts";
+import type { Word } from "../words.ts";
 import type { Slice } from "../slice.ts";
 
 const nga = (name: string) => bigint(name, { mode: "number" });
@@ -49,6 +50,18 @@ export const posts = pgTable(
     // own_text is set on every insert and nulled only by the purge, so this covers the rows not yet purged.
     index("posts_unpurged").on(t.firstSeen).where(sql`${t.ownText} is not null`),
   ],
+);
+
+export const postWords = pgTable(
+  "post_words",
+  {
+    pid: nga("pid").notNull(),
+    contentHash: text("content_hash").notNull(),
+    uid: nga("uid").notNull(),
+    vocabularyVer: text("vocabulary_ver").notNull(),
+    words: json("words").$type<Word[]>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pid, t.contentHash] }), index("post_words_uid").on(t.uid)],
 );
 
 /** Thread title and opening-post excerpt, versioned and quorum-checked like posts. */
