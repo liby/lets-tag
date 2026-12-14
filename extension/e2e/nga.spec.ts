@@ -102,6 +102,7 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await note.blur();
   await expect.poll(async () => (await storageGet(session.sw, "notes"))?.[a!.uid]).toBeUndefined();
   await page.mouse.move(0, 0);
+  await expect(cardBox).toBeHidden();
 
   // Hiding closes the open card; restoring shows the labels again in the open card.
   await page.locator(`#postauthor${b!.i}`).hover();
@@ -145,11 +146,11 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   const boxes = queue[0]!.obs.hot as { pid: number; text: string }[];
   expect(boxes.map((h) => h.pid)).toEqual(hotPids);
   expect(boxes.every((h) => h.text.length > 0 && !h.text.includes("[原帖]"))).toBe(true);
-  const withQuote = replies.find((r) => r.quoted && r.quoted.text.length > 10);
+  // A quote can also contain outside text with no link to a floor.
+  const withQuote = replies.find((r) => r.quoted?.pid && r.quoted.text.length > 10);
   expect(withQuote, "a floor quoting another floor").toBeDefined();
   expect(withQuote!.own_text).not.toContain(withQuote!.quoted!.text.slice(0, 10));
   expect(withQuote!.quoted!.text).not.toMatch(/^(Reply|Post by|by\b)/); // the quote header (link, author, date) is stripped
-  expect(withQuote!.quoted!.pid).toBeGreaterThan(0);
   expect(queue[0]!.due).toBeGreaterThan(Date.now() + 4 * 60_000);
 
   // Make it due; the 1-minute flush alarm uploads it with an install token.
