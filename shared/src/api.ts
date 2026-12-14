@@ -182,18 +182,6 @@ export const UsersResponse = z.object({
 });
 export type UsersResponse = z.infer<typeof UsersResponse>;
 
-export const LabelTable = TableMeta.extend({
-  collect: z.boolean(), // remote switch for uploading
-  users: z.record(z.string(), UserCard),
-});
-export type LabelTable = z.infer<typeof LabelTable>;
-
-export const LabelDelta = LabelTable.extend({
-  base: z.string(),
-  users: z.record(z.string(), UserCard.nullable()), // null = removed
-});
-export type LabelDelta = z.infer<typeof LabelDelta>;
-
 /** One of NGA's hot replies, as the server classified it. */
 export const HotReply = z.object({
   pid,

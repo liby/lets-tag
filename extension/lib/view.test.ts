@@ -89,7 +89,7 @@ describe("headcount", () => {
   const crowd = (n: number) => Array.from({ length: n }, () => person([label("BLG", 1, 2)]));
 
   it("counts each person once per shown label, not just their first", () => {
-    const r = headcount([...crowd(9), person([label("BLG", 1, 2), label("TES", -1, 2)]), person([]), { card: undefined, floors: 1 }], 0, opts);
+    const r = headcount([...crowd(9), person([label("BLG", 1, 2), label("TES", -1, 2)]), person([]), { card: null, floors: 1 }], 0, opts);
     expect(r).toEqual({ ok: true, rows: [{ name: "BLG", dir: 1, n: 10 }, { name: "TES", dir: -1, n: 1 }], identified: 10, people: 12 });
   });
 

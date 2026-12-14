@@ -13,7 +13,6 @@
 - 主楼计入楼主的成分（主楼在页面里没有自己的 pid）。
 - 匿名的热点回复也分类。
 - 赛区立场（LPL、LCK），只在国际赛语境下标。
-- 有真实数据后量出成分表压缩后的大小，决定继续整表下载还是按 uid 前缀分桶。
 - 在真实数据上跑 `EXPLAIN (ANALYZE, BUFFERS)`：worker 空闲时每轮都扫一遍还没清理原文的行；`classifications` 表要不要加按时间排序的索引。
 - 确认 NGA 图床取附件要不要带 Referer。
 - 可选：Tampermonkey 版。它没有 background，只读不上传。

@@ -1,5 +1,6 @@
 import "../../lib/page.css";
-import { CHECK_REPLY, PRIVACY_URL, UPLOAD_CHOICE } from "../../lib/intro.ts";
+import { LOOKUP_CACHE_MS } from "../../lib/config.ts";
+import { CHECK_REPLY, OPTOUT_SUMMARY, PRIVACY_URL, UPLOAD_CHOICE } from "../../lib/intro.ts";
 import { DELAY_MS } from "../../lib/queue.ts";
 import { settings, update } from "../../lib/settings.ts";
 import { h } from "../../lib/ui.ts";
@@ -23,13 +24,15 @@ async function render(): Promise<void> {
   app.replaceChildren(
     h("h2", {}, "要给皮城女警递条线索吗？"),
     h("p", {}, UPLOAD_CHOICE),
-    h("p", {}, "同意后，扩展会上传你在所选版面看到的帖子。项目服务器会收到标题、主楼开头、署名回复、作者编号、引用和图片地址。扩展会尽量把引文和回帖者自己的话分开。"),
+    h("p", {}, "同意后，扩展会上传你在所选版面看到的帖子。项目服务器会收到标题、主楼开头、署名回复、作者编号和昵称、引用和图片地址。扩展会尽量把引文和回帖者自己的话分开。"),
     h("p", {}, "我们会把相关回帖、上下文和配图交给第三方 AI 服务判断立场。维护者会抽查部分回复。"),
     h("details", {},
       h("summary", {}, "上传细节和保存期限"),
       h("p", {}, `每页延迟 ${DELAY_MS[0] / 60_000}–${DELAY_MS[1] / 60_000} 分钟上传。上传内容还包括版面、页码、帖子和回帖编号、楼号、发帖时间、首页热评和随机安装编号。匿名回复不上传。`),
+      h("p", {}, "服务器长期保留经核验的现用名和曾用名。卡片会列出曾用名。从未通过核验的昵称会在最后一次被看到的 30 天后，连同相关的安装编号和时间记录一起删除。"),
+      h("p", {}, OPTOUT_SUMMARY),
       h("p", {}, "发给 AI 时用字母代替作者，不附昵称和账号编号。回复原文通常保存 30 天，判断结果会保留。最多 1000 条人工标注的样本及上下文会长期保存。"),
-      h("p", {}, "点「查看风向」会发送帖子和热评编号。提交纠错或隐藏自己的成分时，会附带随机安装编号。"),
+      h("p", {}, `查询结果在浏览器里缓存 ${LOOKUP_CACHE_MS / 60_000} 分钟。点「查看风向」会发送帖子和热评编号，不带凭证。提交纠错或隐藏自己的成分时，会附带随机安装编号。`),
     ),
     h("div", { class: "actions" },
       h("button", { onclick: () => void update(settings, (current) => ({ ...current, upload: true })) }, "同意上传"),

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BOARDS, ObserveRequest, type LabelTable, type ThreadHot, type UserCard } from "@lets-tag/shared";
+import { BOARDS, ObserveRequest, type UsersResponse, type ThreadHot, type UserCard } from "@lets-tag/shared";
 import { agreeToContribute, buildExtension, launch, loadFixture, makeQueueDue, storageGet, storageSet, storageSetInTurn, type Session } from "./launch.ts";
 import { startMockApi, type MockApi } from "./mock-api.ts";
 
@@ -10,13 +10,15 @@ const fixture = FIXTURE ? loadFixture(FIXTURE) : null!;
 const { tid, floors, hot: hotPids } = fixture ?? { tid: 0, floors: [], hot: [] };
 const [a, b, c] = [...new Map(floors.map((f) => [f.uid, f])).values()];
 
-const card = (patch: Partial<UserCard>): UserCard => ({
-  labels: [], style: null, declared: [], activity: { replies: 30 }, ...patch,
+const user = (patch: Partial<UserCard>): UsersResponse["users"][string] => ({
+  card: { labels: [], style: null, declared: [], activity: { replies: 30 }, ...patch },
+  names: null,
 });
-const table = (): LabelTable => ({
-  version: "v1", rule_ver: "S16", generated_at: Math.floor(Date.now() / 1000) - 3600, collect: true,
+const lookup = (): UsersResponse => ({
+  table: { version: "v1", rule_ver: "S16", generated_at: Math.floor(Date.now() / 1000) - 3600 },
+  collect: true,
   users: {
-    [a!.uid]: card({
+    [a!.uid]: user({
       labels: [
         { name: "BLG", dir: 1, tier: 2, n: 23, evidence: [a!.pid] },
         { name: "TES", dir: -1, tier: 2, n: 30, evidence: [a!.pid] },
@@ -24,8 +26,8 @@ const table = (): LabelTable => ({
       ],
       declared: [a!.pid],
     }),
-    [b!.uid]: card({ labels: [{ name: "WBG", dir: 1, tier: 1, n: 3, evidence: [] }], activity: { replies: 3 } }),
-    [c!.uid]: card({ labels: [{ name: "WBG", dir: 1, tier: 2, n: 12, evidence: [] }] }),
+    [b!.uid]: user({ labels: [{ name: "WBG", dir: 1, tier: 1, n: 3, evidence: [] }], activity: { replies: 3 } }),
+    [c!.uid]: user({ labels: [{ name: "WBG", dir: 1, tier: 2, n: 12, evidence: [] }] }),
   },
 });
 const hot = (): ThreadHot => ({
@@ -43,7 +45,7 @@ let session: Session;
 test.beforeAll(async () => {
   expect(floors.length, "fixture floors parsed").toBeGreaterThan(5);
   expect(hotPids.length, "fixture is a first page with NGA hot replies").toBeGreaterThan(2);
-  api = await startMockApi(table(), hot());
+  api = await startMockApi(lookup(), hot());
   buildExtension(api.url);
   session = await launch(fixture);
   const welcome = await session.context.newPage();
@@ -53,7 +55,7 @@ test.beforeAll(async () => {
   expect((await storageGet(session.sw, "settings"))?.upload ?? false).toBe(false);
   await welcome.close();
   await agreeToContribute(session);
-  await expect.poll(async () => Boolean(await storageGet(session.sw, "table"))).toBe(true);
+  await expect.poll(async () => storageGet(session.sw, "readToken")).toBe("t-read");
 });
 
 test.afterAll(async () => {
@@ -100,6 +102,7 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await note.blur();
   await expect.poll(async () => (await storageGet(session.sw, "notes"))?.[a!.uid]).toBeUndefined();
   await page.mouse.move(0, 0);
+  await expect(cardBox).toBeHidden();
 
   // Hiding closes the open card; restoring shows the labels again in the open card.
   await page.locator(`#postauthor${b!.i}`).hover();
@@ -143,11 +146,11 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   const boxes = queue[0]!.obs.hot as { pid: number; text: string }[];
   expect(boxes.map((h) => h.pid)).toEqual(hotPids);
   expect(boxes.every((h) => h.text.length > 0 && !h.text.includes("[原帖]"))).toBe(true);
-  const withQuote = replies.find((r) => r.quoted && r.quoted.text.length > 10);
+  // A quote can also contain outside text with no link to a floor.
+  const withQuote = replies.find((r) => r.quoted?.pid && r.quoted.text.length > 10);
   expect(withQuote, "a floor quoting another floor").toBeDefined();
   expect(withQuote!.own_text).not.toContain(withQuote!.quoted!.text.slice(0, 10));
   expect(withQuote!.quoted!.text).not.toMatch(/^(Reply|Post by|by\b)/); // the quote header (link, author, date) is stripped
-  expect(withQuote!.quoted!.pid).toBeGreaterThan(0);
   expect(queue[0]!.due).toBeGreaterThan(Date.now() + 4 * 60_000);
 
   // Make it due; the 1-minute flush alarm uploads it with an install token.

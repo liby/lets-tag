@@ -84,7 +84,6 @@ export function keyedHosts<K>(kind: "fold" | "fade") {
   };
 }
 
-/** One line in the poster's 级别/威望 block; `status` stands in when there is no tag, so every floor says something without hovering. */
 export function renderTags(floor: FloorTags, status: string | null): HTMLElement {
   const value = h("span", { class: "row-v" });
   floor.tags.forEach((t, i) => value.append(i ? " · " : "", h("span", { class: `tag${t.mid ? " mid" : ""}` }, t.mid ? `${t.text}?` : t.text)));
