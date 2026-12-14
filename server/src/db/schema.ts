@@ -227,7 +227,6 @@ export const overrides = pgTable(
   (t) => [primaryKey({ name: "overrides_pkey", columns: [t.pid, t.contentHash] }), check("overrides_source", sql`${t.source} in ('random', 'case')`)],
 );
 
-// The published label table: current cards, plus a change log that serves deltas.
 export const tableVersions = pgTable("table_versions", {
   version: text("version").primaryKey(),
   generatedAt: at("generated_at").notNull(),
@@ -240,15 +239,17 @@ export const userCards = pgTable("user_cards", {
   card: json("card").$type<UserCard>().notNull(),
 });
 
-export const cardChanges = pgTable(
-  "card_changes",
+export const userNames = pgTable(
+  "user_names",
   {
-    version: text("version")
-      .notNull()
-      .references(() => tableVersions.version, { onDelete: "cascade" }),
     uid: nga("uid").notNull(),
-    /** null = removed. */
-    card: json("card").$type<UserCard>(),
+    name: text("name").notNull(),
+    observers: text("observers").array().notNull(),
+    /** Parallel to observers, most recent first. */
+    observedAt: at("observed_at").array().notNull().default(sql`array[now()]`),
+    verifiedAt: at("verified_at"),
+    firstSeen: at("first_seen").notNull().defaultNow(),
+    lastSeen: at("last_seen").notNull().defaultNow(),
   },
-  (t) => [primaryKey({ name: "card_changes_pkey", columns: [t.version, t.uid] })],
+  (t) => [primaryKey({ name: "user_names_pkey", columns: [t.uid, t.name] })],
 );

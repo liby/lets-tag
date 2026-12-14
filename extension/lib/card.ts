@@ -1,9 +1,10 @@
 import { cardStatus, DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, relatedPosts, STYLE_TEXT, visibleLabels, type FeedbackRequest, type UserCard } from "@lets-tag/shared";
-import type { TableMeta } from "./messages.ts";
+import { LOOKUP_CACHE_MS } from "./config.ts";
 import type { Haunts } from "./haunts.ts";
+import type { LookupUser } from "./messages.ts";
 import { h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
-import { daysAgo } from "./view.ts";
 
+const CACHE_MINUTES = LOOKUP_CACHE_MS / 60_000;
 const HOVER_MS = 300;
 const LEAVE_MS = 250;
 
@@ -100,8 +101,7 @@ interface CardActions {
 export function renderCard(opts: {
   uid: number;
   name: string;
-  card: UserCard | undefined;
-  meta: TableMeta;
+  user: LookupUser | undefined | Promise<LookupUser | undefined>;
   showMid: boolean;
   note: string;
   hidden: boolean;
@@ -109,8 +109,16 @@ export function renderCard(opts: {
   haunts: Haunts | undefined;
   actions: CardActions;
 }): HTMLElement {
-  const { uid, name, card, meta, showMid, note, hidden, actions } = opts;
-  const el = h("div", {}, h("h4", {}, `${name} 的成分`));
+  const { uid, name, user, showMid, note, hidden, actions } = opts;
+  const title = h("h4", {}, `${name} 的成分`);
+  const el = h("div", {}, title);
+  const whenReady = (show: (result: LookupUser | undefined) => void) => {
+    if (user instanceof Promise) void user.then(show);
+    else show(user);
+  };
+  whenReady((result) => {
+    if (result?.former.length) title.after(h("div", {}, `曾用名：${result.former.join("、")}`));
+  });
   const form = h("div", {});
   const hideMine = h("button", { class: "link", onclick: () => form.replaceChildren(optoutForm(actions, form)) }, "隐藏我的成分");
 
@@ -121,26 +129,10 @@ export function renderCard(opts: {
 
   // One label column for every section, so the card reads as a form rather than loose lines.
   const grid = h("div", { class: "grid" });
-  const row = (k: string, ...v: Child[]) => grid.append(h("span", { class: "k" }, k), h("div", {}, ...v));
-  const labels = card ? visibleLabels(card, showMid) : [];
+  const row = (parent: ParentNode, k: string, ...v: Child[]) => parent.append(h("span", { class: "k" }, k), h("div", {}, ...v));
   const numberedLinks = (pids: number[]) => pids.flatMap((pid, i) => [i ? " / " : " ", postAnchor(pid, String(i + 1))]);
-  if (labels.length) {
-    row(
-      "成分",
-      ...labels.map((l) =>
-        h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...numberedLinks(l.evidence)),
-      ),
-    );
-  } else if (!card?.style) {
-    row("成分", cardStatus(card, showMid));
-  }
-  if (card?.declared.length) {
-    // Only the floors: what someone declared is theirs to read in their own words.
-    row("自报家门", "发言", ...numberedLinks(card.declared));
-  }
-  const related = card ? relatedPosts(card, labels) : [];
-  if (related.length) row("相关发言", ...numberedLinks(related));
-  if (card?.style) row("说话风格", STYLE_TEXT[card.style]);
+  let card: UserCard | null | undefined;
+  let history = opts.haunts;
   const showHaunts = (x: Haunts) => {
     const posts = card && !("error" in x) && x.recent?.length ? h("div", {}, "红叉区近帖 ", ...numberedLinks(x.recent)) : null;
     return h("div", {}, hauntsText(x), posts);
@@ -150,38 +142,63 @@ export function renderCard(opts: {
   ask.addEventListener("click", async () => {
     ask.disabled = true;
     ask.textContent = "查询中…";
-    haunts.replaceChildren(motion("fade", true, showHaunts(await actions.haunts())));
+    history = await actions.haunts();
+    haunts.replaceChildren(motion("fade", true, showHaunts(history)));
   });
-  haunts.append(opts.haunts ? showHaunts(opts.haunts) : ask);
-  row("近期出没", haunts);
+  haunts.append(history ? showHaunts(history) : ask);
+  row(grid, "近期出没", haunts);
   const area = h("textarea", { rows: "1", "aria-label": "小本本", placeholder: "给老熟人记一笔，仅自己可见。" });
   area.value = note;
   area.addEventListener("change", () => actions.saveNote(area.value.trim()));
-  row("小本本", area);
-  el.append(grid);
+  row(grid, "小本本", area);
+  const hide = h("button", { class: "link", onclick: () => actions.setHidden(true) }, "不看 TA 的成分");
+  const controls = links(hide, hideMine);
+  el.append(grid, controls, form);
 
-  if (!meta.synced && meta.generated_at) el.append(h("div", { class: "stale" }, `皮城女警掉线了，显示的是 ${daysAgo(meta.generated_at)} 天前的成分表`));
+  // A reader may already be editing a note or confirming an opt-out when the lookup finishes.
+  whenReady((result) => {
+    card = result?.card;
+    const details = document.createDocumentFragment();
+    const labels = card ? visibleLabels(card, showMid) : [];
+    if (labels.length) {
+      row(
+        details,
+        "成分",
+        ...labels.map((l) =>
+          h("div", {}, h("b", {}, labelText(l.name, l.dir)), " ", h("span", { class: "n" }, TIER_TEXT[l.tier], "，证据"), ...numberedLinks(l.evidence)),
+        ),
+      );
+    } else if (!card?.style) {
+      row(details, "成分", card === undefined ? OFFLINE : cardStatus(card ?? undefined, showMid));
+    }
+    if (card?.declared.length) {
+      // Only the floors: what someone declared is theirs to read in their own words.
+      row(details, "自报家门", "发言", ...numberedLinks(card.declared));
+    }
+    const related = card ? relatedPosts(card, labels) : [];
+    if (related.length) row(details, "相关发言", ...numberedLinks(related));
+    if (card?.style) row(details, "说话风格", STYLE_TEXT[card.style]);
+    grid.prepend(details);
+    if (card && history) haunts.replaceChildren(showHaunts(history));
 
-  const shown = [...labels.map((l) => labelText(l.name, l.dir)), ...(card?.style ? [STYLE_TEXT[card.style]] : [])];
-  el.append(
-    links(
-      shown.length ? h("button", { class: "link", onclick: () => form.replaceChildren(feedbackForm(uid, shown, actions, form)) }, "查错了") : null,
-      h("button", { class: "link", onclick: () => actions.setHidden(true) }, "不看 TA 的成分"),
-      hideMine,
-    ),
-    form,
-  );
-  // The shared table only holds replies someone with the extension has viewed on the LoL boards, not the account's history.
-  if (card?.activity.replies) {
-    const { replies, classified } = card.activity;
-    const detail = classified === undefined ? "" : `，已分类 ${classified} 条`;
-    el.append(h("div", { class: "foot" }, `TA 近一年在红叉区的回复，皮城女警收录 ${replies} 条${detail}`));
-  }
+    const shown = [...labels.map((l) => labelText(l.name, l.dir)), ...(card?.style ? [STYLE_TEXT[card.style]] : [])];
+    if (shown.length) {
+      const feedback = h("button", { class: "link", onclick: () => form.replaceChildren(feedbackForm(uid, shown, actions, form)) }, "查错了");
+      controls.prepend(feedback, separator());
+    }
+    // The shared table only holds replies someone with the extension has viewed on the LoL boards, not the account's history.
+    if (card?.activity.replies) {
+      const { replies, classified } = card.activity;
+      const detail = classified === undefined ? "" : `，已分类 ${classified} 条`;
+      el.append(h("div", { class: "foot" }, `TA 近一年在红叉区的回复，皮城女警收录 ${replies} 条${detail}`));
+    }
+  });
   return el;
 }
 
-const links = (...buttons: (HTMLElement | null)[]) =>
-  h("div", { class: "btns" }, ...buttons.filter((b) => b !== null).flatMap((b, i) => (i ? [h("span", { class: "sep" }, "·"), b] : [b])));
+const separator = () => h("span", { class: "sep" }, "·");
+const links = (...buttons: HTMLElement[]) =>
+  h("div", { class: "btns" }, ...buttons.flatMap((b, i) => (i ? [separator(), b] : [b])));
 
 /** A form folds open below the card's links; what it answers fades in in its place. */
 const answer = (slot: HTMLElement, text: string) => slot.replaceChildren(motion("fade", true, h("div", {}, text)));
@@ -205,7 +222,7 @@ function feedbackForm(uid: number, shown: string[], actions: CardActions, slot: 
     const reason = (radios.map((r) => r.querySelector("input")!).find((i) => i.checked)?.value ?? "stance_wrong") as FeedbackRequest["reason"];
     submit.disabled = true;
     const ok = await actions.feedback({ uid, label: labelSel.value, reason });
-    answer(slot, ok ? `已提交。累计 ${DISPUTE_INSTALLS} 份独立反馈后，这个标签会暂时隐藏。` : OFFLINE);
+    answer(slot, ok ? `已提交。累计 ${DISPUTE_INSTALLS} 份独立反馈后，下次生成成分表时会暂时隐藏这个标签。浏览器最多再缓存 ${CACHE_MINUTES} 分钟。` : OFFLINE);
   });
   return motion("fold", true, h("div", { class: "sec" }, h("div", {}, "哪个标签不准？ ", labelSel), ...radios, h("div", { class: "btns" }, submit)));
 }
@@ -215,12 +232,11 @@ function optoutForm(actions: CardActions, slot: HTMLElement): HTMLElement {
   submit.addEventListener("click", async () => {
     submit.disabled = true;
     const ok = await actions.optout();
-    answer(slot, ok ? `已隐藏。${OPTOUT_DAYS} 天内不再判断这个账号的立场。其他人同步成分表后生效，已打开的帖子需要刷新。` : OFFLINE);
+    answer(slot, ok ? `服务器已隐藏你的成分、现用名和曾用名，${OPTOUT_DAYS} 天后恢复显示。期间不再判断你的立场。旧结果最多缓存 ${CACHE_MINUTES} 分钟，过期后请刷新已打开的帖子。` : OFFLINE);
   });
-  // A false claim only removes someone's tags, so no proof is asked.
   return motion(
     "fold",
     true,
-    h("div", { class: "sec" }, h("div", {}, `这是你的账号吗？其他人同步成分表后，${OPTOUT_DAYS} 天内所有人都看不到你的成分。`), h("div", { class: "btns" }, submit)),
+    h("div", { class: "sec" }, h("div", {}, `这是你的账号吗？冒名申请也会立即隐藏对方的成分、现用名和曾用名 ${OPTOUT_DAYS} 天，不会删除这些信息。浏览器最多缓存 ${CACHE_MINUTES} 分钟。`), h("div", { class: "btns" }, submit)),
   );
 }

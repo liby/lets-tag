@@ -15,8 +15,10 @@ export interface Quorum {
 export interface Config {
   databaseUrl: string;
   port: number;
-  /** HMAC key for install challenges and tokens; rotating it invalidates every token. */
+  /** Rotating the HMAC key invalidates every install token and read token. */
   secret: string;
+  turnstileSecret: string | null;
+  webOrigins: string[];
   quorum: Quorum;
   /** Leading zero bits required of sha256(challenge + nonce); each extra bit doubles the client's work. */
   powDifficulty: number;
@@ -73,6 +75,8 @@ export function loadConfig(): Config {
     databaseUrl: required("DATABASE_URL"),
     port: int("PORT", 7457),
     secret: required("SECRET"),
+    turnstileSecret: process.env.TURNSTILE_SECRET || null,
+    webOrigins: (process.env.WEB_ORIGINS ?? "https://liby.github.io").split(",").map((s) => s.trim()).filter(Boolean),
     quorum: loadQuorum(),
     powDifficulty,
     collect: process.env.COLLECT !== "off",

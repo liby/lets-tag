@@ -62,7 +62,7 @@ export type Headcount =
  * each poster's share is measured against.
  */
 export function headcount(
-  people: { card: UserCard | undefined; floors: number }[],
+  people: { card: UserCard | null; floors: number }[],
   anonymous: number,
   opts: { showMid: boolean; showStyle: boolean },
 ): Headcount {
@@ -98,5 +98,3 @@ export function barSides(rows: HeadcountRow[]): { dir: 1 | -1 | 0; shown: Headco
     return [many.length && singles.length > BAR_SINGLES_MAX ? { dir, shown: many, folded: singles } : { dir, shown: mine, folded: [] }];
   });
 }
-
-export const daysAgo = (unixSeconds: number, now = Date.now()): number => Math.floor((now / 1000 - unixSeconds) / 86400);
