@@ -1,4 +1,4 @@
-import { labelText, MAX_CARD_POSTS, STYLE_TEXT, type HotReply, type Label, type UserCard } from "@lets-tag/shared";
+import { floorLabels, labelText, STYLE_TEXT, type HotReply, type UserCard } from "@lets-tag/shared";
 
 interface Tag {
   text: string;
@@ -16,17 +16,6 @@ const FLOOR_MAX = 3;
 /** One-person entries a 成分栏 line writes out before folding them; see barSides. */
 const BAR_SINGLES_MAX = 3;
 
-/** Below this many replies a person has no settled record yet. */
-const UNSETTLED_REPLIES = 8;
-
-export const visibleLabels = (card: UserCard, showMid: boolean): Label[] =>
-  (card.cardOnly ?? card.labels)
-    .filter((l) => !l.disputed && (l.tier === 2 || showMid))
-    .sort((a, b) => b.tier - a.tier || b.n - a.n || b.dir - a.dir || a.name.localeCompare(b.name, "en"));
-
-const floorLabels = (card: UserCard, showMid: boolean) =>
-  card.cardOnly ? [] : visibleLabels(card, showMid).filter((l) => l.tier === 2 || l.n > 1);
-
 export function floorTags(card: UserCard, opts: { showMid: boolean; showStyle: boolean }): FloorTags {
   const labels = floorLabels(card, opts.showMid);
   const tags: Tag[] = labels.slice(0, FLOOR_MAX).map((l) => ({
@@ -36,23 +25,6 @@ export function floorTags(card: UserCard, opts: { showMid: boolean; showStyle: b
   }));
   if (tags.length === 0 && opts.showStyle && card.style) tags.push({ text: STYLE_TEXT[card.style], dir: 0, mid: false });
   return { tags, more: labels.length > FLOOR_MAX };
-}
-
-export function relatedPosts(card: UserCard, shown: Label[] = []): number[] {
-  if (card.related) return card.related.filter((pid) => !shown.some((l) => l.evidence.includes(pid)));
-  if (shown.length) return [];
-  const lone = (card.cardOnly ?? card.labels)
-    .filter((l) => l.tier === 1 && !l.disputed && l.evidence.length === 1)
-    .flatMap((l) => l.evidence)
-    .filter((pid) => !card.declared.includes(pid));
-  return [...new Set(lone)].slice(0, MAX_CARD_POSTS);
-}
-
-export function cardStatus(card: UserCard | undefined, showMid: boolean): "查无此人" | "初来乍到" | "扑朔迷离" | "有迹可循" | null {
-  if (!card) return "查无此人";
-  if (floorLabels(card, showMid).length > 0) return null;
-  if (card.declared.length || relatedPosts(card).length) return "有迹可循";
-  return card.activity.replies < UNSETTLED_REPLIES ? "初来乍到" : "扑朔迷离";
 }
 
 /**

@@ -1,6 +1,6 @@
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { z } from "zod";
-import { BOARDS, type ThreadHot } from "@lets-tag/shared";
+import { BOARDS, cardStatus, type ThreadHot } from "@lets-tag/shared";
 import { hoverCard, renderCard } from "../lib/card.ts";
 import { collect, type Floor } from "../lib/collect.ts";
 import { NGA_MATCHES, PAGE_MESSAGE, PAGE_REQUEST } from "../lib/config.ts";
@@ -8,7 +8,7 @@ import { fetchHaunts, type Haunts } from "../lib/haunts.ts";
 import { PageData, send } from "../lib/messages.ts";
 import { hidden, notes, settings, update } from "../lib/settings.ts";
 import { hotSwitch, keyedHosts, OFFLINE, renderBar, renderHotLine, renderTags, type HostItem } from "../lib/ui.ts";
-import { cardStatus, floorTags, headcount, hotLine } from "../lib/view.ts";
+import { floorTags, headcount, hotLine } from "../lib/view.ts";
 
 export default defineContentScript({
   matches: NGA_MATCHES,
