@@ -232,11 +232,11 @@ function optoutForm(actions: CardActions, slot: HTMLElement): HTMLElement {
   submit.addEventListener("click", async () => {
     submit.disabled = true;
     const ok = await actions.optout();
-    answer(slot, ok ? `服务器已隐藏你的成分，${OPTOUT_DAYS} 天内不再判断你的立场。浏览器最多缓存 ${CACHE_MINUTES} 分钟，已打开的帖子需要刷新。` : OFFLINE);
+    answer(slot, ok ? `服务器已隐藏你的成分、现用名和曾用名，${OPTOUT_DAYS} 天后恢复显示。期间不再判断你的立场。旧结果最多缓存 ${CACHE_MINUTES} 分钟，过期后请刷新已打开的帖子。` : OFFLINE);
   });
   return motion(
     "fold",
     true,
-    h("div", { class: "sec" }, h("div", {}, `这是你的账号吗？确认后服务器会立即隐藏你的成分，删除现用名和曾用名。浏览器最多缓存 ${CACHE_MINUTES} 分钟。`), h("div", { class: "btns" }, submit)),
+    h("div", { class: "sec" }, h("div", {}, `这是你的账号吗？冒名申请也会立即隐藏对方的成分、现用名和曾用名 ${OPTOUT_DAYS} 天，不会删除这些信息。浏览器最多缓存 ${CACHE_MINUTES} 分钟。`), h("div", { class: "btns" }, submit)),
   );
 }

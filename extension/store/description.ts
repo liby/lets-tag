@@ -1,4 +1,4 @@
-import { PRIVACY_URL, UPLOAD_CHOICE } from "../lib/intro.ts";
+import { OPTOUT_SUMMARY, PRIVACY_URL, UPLOAD_CHOICE } from "../lib/intro.ts";
 
 console.log(`AI 根据坛友的历史回帖判断立场。标签带问号，说明 AI 也拿不准。是真心话还是在串？点「证据」旁的数字，看看当时怎么说的。
 
@@ -12,7 +12,9 @@ console.log(`AI 根据坛友的历史回帖判断立场。标签带问号，说�
 
 · 小本本：记下谁赛前说过「输了我剃光头」，赛后再来对账。备注仅自己可见。
 
-AI 也会误判。发现标签不准，可以点「查错了」反馈。你也可以选择不看某位坛友的成分，或隐藏自己的成分。
+AI 也会误判。发现标签不准，可以点「查错了」反馈。你也可以选择不看某位坛友的成分。
+
+${OPTOUT_SUMMARY}
 
 ${UPLOAD_CHOICE}
 
