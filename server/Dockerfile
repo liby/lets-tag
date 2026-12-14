@@ -10,6 +10,7 @@ COPY shared/src shared/src
 COPY server/src server/src
 COPY server/drizzle server/drizzle
 COPY glossary/glossary.json glossary/glossary.json
+COPY glossary/words.json glossary/words.json
 WORKDIR /app/server
 ENV NODE_ENV=production
 USER node

@@ -1,13 +1,16 @@
 import { serve } from "@hono/node-server";
+import { DrizzleQueryError } from "drizzle-orm";
 import { createApp } from "./app.ts";
 import { HAIKU_MONTHLY_USD, loadConfig } from "./config.ts";
-import { connect, migrate } from "./db/client.ts";
+import { connect, loggable, migrate } from "./db/client.ts";
 import { verifyNames } from "./db/queries/observations.ts";
 import { purgeExpired } from "./db/queries/retention.ts";
+import { extractWords } from "./db/queries/words.ts";
 import { Glossary, loadGlossaryData } from "./glossary.ts";
 import { haikuClassifier } from "./claude.ts";
 import { TABLE_EVERY_MS, TableStore } from "./table.ts";
 import { Worker } from "./worker.ts";
+import { vocabulary } from "./words.ts";
 
 const PURGE_EVERY_MS = 60 * 60_000;
 const TABLE_RETRY_MS = 30_000;
@@ -21,8 +24,10 @@ await verifyNames(db, config.quorum);
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 const tables = new TableStore(db);
-const glossary = new Glossary(loadGlossaryData());
-const app = createApp({ db, config, tables, glossary });
+const data = loadGlossaryData();
+const glossary = new Glossary(data);
+const vocab = vocabulary(data);
+const app = createApp({ db, config, tables, glossary, vocab });
 
 /**
  * Runs `fn` now and again after `delay(result)` ms, never overlapping itself; an error is logged, the result is then
@@ -33,8 +38,8 @@ function loop<T>(name: string, fn: () => Promise<T>, delay: (result: T | undefin
     let result: T | undefined;
     try {
       result = await fn();
-    } catch (e) {
-      console.error(`${name} failed:`, e);
+    } catch (err) {
+      console.error(`${name} failed:`, err instanceof DrizzleQueryError ? loggable(err) : err);
     }
     setTimeout(run, delay(result));
   };
@@ -46,6 +51,7 @@ loop(
   async () => {
     const version = await tables.generate({ quorum: config.quorum, collect: config.collect, nowSec: nowSec(), glossaryVer: glossary.version, teamOf: (key) => glossary.teamOf(key) });
     console.log(`table version ${version}`);
+    await extractWords(db, config.quorum, vocab, nowSec());
   },
   () => tables.ready ? TABLE_EVERY_MS : TABLE_RETRY_MS,
 );

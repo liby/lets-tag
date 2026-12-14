@@ -3,12 +3,7 @@ import type { Db } from "../client.ts";
 import { hotReplies, modelRequests, classifications, optouts, overrides, posts, skippedReplies, threadFields, usedChallenges, userNames } from "../schema.ts";
 import { anyOptedOut } from "./installs.ts";
 
-/**
- * Raw text, with its picture paths and the reasons classifiers gave about it, is kept only for re-classification after
- * a prompt or glossary change, and only this long. Labeled replies keep the slice classifiers were shown
- * (overrides.item).
- */
-const TEXT_RETENTION_SEC = 30 * 86400;
+export const TEXT_RETENTION_SEC = 30 * 86400;
 const UNVERIFIED_NAME_SEC = 30 * 86400;
 
 export async function purgeExpired(db: Db, nowSec: number, glossaryVer: string): Promise<void> {

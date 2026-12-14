@@ -30,7 +30,7 @@ Raising `QUORUM` or removing a trusted install can hide a nickname. The server k
 DATABASE_URL=postgres://… SECRET=dev pnpm -C server dev
 ```
 
-The server applies the migrations in `drizzle/` at startup. The glossary file it reads is described in [glossary/README.md](../glossary/README.md).
+The server applies the migrations in `drizzle/` at startup. See [glossary/README.md](../glossary/README.md) for the two glossary files it reads.
 
 The image builds from the repository root:
 

@@ -1,6 +1,6 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
 import {
-  FeedbackRequest, InstallRequest, ObserveRequest, OPTOUT_DAYS, OptoutRequest, ReadTokenRequest, ThreadHotRequest, UsersByNameRequest, UsersLookupRequest,
+  FeedbackRequest, InstallRequest, ObserveRequest, OPTOUT_DAYS, OptoutRequest, ReadTokenRequest, ThreadHotRequest, UsersByNameRequest, UsersLookupRequest, UserWordsRequest,
 } from "@lets-tag/shared";
 import { DrizzleQueryError } from "drizzle-orm";
 import { Hono, type Context } from "hono";
@@ -12,6 +12,7 @@ import type { z } from "zod";
 import type { Config } from "./config.ts";
 import { loggable, ping, type Db } from "./db/client.ts";
 import { optOut, redeemChallenge, saveFeedback } from "./db/queries/installs.ts";
+import { userWords } from "./db/queries/words.ts";
 import type { Glossary } from "./glossary.ts";
 import { ingest } from "./observe.ts";
 import { operatorRoutes } from "./op.ts";
@@ -19,6 +20,7 @@ import { issueChallenge, issueReadToken, issueToken, READ_POW_DIFFICULTY, verify
 import { RateLimiter } from "./ratelimit.ts";
 import type { TableStore } from "./table.ts";
 import { threadHot } from "./thread.ts";
+import type { Vocabulary } from "./words.ts";
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -34,6 +36,8 @@ const LIMITS = {
   lookupUidsPerIp: { n: 30000, ms: HOUR },
   byNamePerToken: { n: 60, ms: HOUR },
   byNamePerIp: { n: 600, ms: HOUR },
+  wordsPerToken: { n: 300, ms: HOUR },
+  wordsPerIp: { n: 3000, ms: HOUR },
   threadPerIp: { n: 600, ms: HOUR },
   feedbackPerInstall: { n: 20, ms: DAY },
   optoutPerInstall: { n: 3, ms: DAY },
@@ -46,6 +50,7 @@ interface AppDeps {
   config: Config;
   tables: TableStore;
   glossary: Glossary;
+  vocab: Vocabulary;
 }
 
 type Env = { Variables: { install: string; reader: string } };
@@ -78,7 +83,7 @@ async function checkTurnstile(secret: string, token: string, ip: string, hosts: 
   }
 }
 
-export function createApp({ db, config, tables, glossary }: AppDeps) {
+export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
   const app = new Hono<Env>();
   const limiter = new RateLimiter();
   // As Hono's default handler, except that a failed query is logged without its parameters (client.ts loggable).
@@ -181,6 +186,15 @@ export function createApp({ db, config, tables, glossary }: AppDeps) {
     take(`by-name-ip:${ip(c)}`, LIMITS.byNamePerIp);
     const result = tables.lookup(req.name);
     return result ? c.json(result) : c.json({ error: "not_ready" }, 503);
+  });
+
+  app.post("/v1/users/words", async (c) => {
+    const req = await body(c, UserWordsRequest);
+    if (!req) return c.json({ error: "bad_request" }, 400);
+    take(`words:${c.get("reader")}`, LIMITS.wordsPerToken);
+    take(`words-ip:${ip(c)}`, LIMITS.wordsPerIp);
+    c.header("cache-control", "private, no-store");
+    return c.json(await userWords(db, config.quorum, vocab, req.uid, nowSec()));
   });
 
   app.post("/v1/threads/hot", async (c) => {
