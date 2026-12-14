@@ -40,7 +40,7 @@ export function collect(page: PageData): { floors: Floor[]; anonymousReplies: nu
       opUid = p.uid;
       opName = name;
     }
-    if (p.pid === 0) continue;
+    if (p.pid === 0) continue; // the opening post has no pid of its own; it only provides the excerpt
     replies.push({ pid: p.pid, uid: p.uid, name, lou, postdate: p.postTime, own_text: c.own_text, quoted: c.quoted, image_only: c.image_only, images: c.images });
   }
 

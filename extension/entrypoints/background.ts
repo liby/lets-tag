@@ -18,24 +18,24 @@ import { lastLookup, settings, type Settings } from "../lib/settings.ts";
 
 const queueItem = storage.defineItem<QueuedPage[]>("local:queue", { fallback: [] });
 const THREAD_CACHE_MS = 5 * 60_000;
-const threadCache = new Map<string, { at: number; hot: ThreadHot }>();
+const READ_TIMEOUT_MS = 10_000;
 const RETRY_DELAY_MS = 500;
-const MAX_RETRY_AFTER_MS = 2_000;
+
+// The service worker can stop at any time. Only hot replies are cached per wake. User lookups live in storage.session.
+const threadCache = new Map<string, { at: number; hot: ThreadHot }>();
 
 async function request(url: string, init?: RequestInit) {
   const res = await fetch(url, init);
   const data: unknown = res.status === 200 ? await res.json() : null;
-  return { ok: res.ok, status: res.status, headers: res.headers, data };
+  return { ok: res.ok, status: res.status, data };
 }
+
+const timedRead = (url: string, init?: RequestInit) => request(url, { ...init, signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
 
 async function withRetry(send: () => ReturnType<typeof request>) {
   const res = await send().catch(() => null);
-  let delay = RETRY_DELAY_MS;
-  if (res?.status === 429) {
-    delay = Number(res.headers.get("Retry-After")) * 1000;
-    if (!(delay > 0 && delay <= MAX_RETRY_AFTER_MS)) return res;
-  } else if (res && res.status < 500) return res;
-  await new Promise((resolve) => setTimeout(resolve, delay));
+  if (res && res.status < 500) return res;
+  await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
   return send();
 }
 
@@ -52,11 +52,12 @@ function client(kind: "install" | "read-token") {
   let pending: Promise<string> | null = null;
 
   async function prove() {
-    const res = await request(`${path}/challenge`);
+    const call = kind === "install" ? request : timedRead;
+    const res = await call(`${path}/challenge`);
     if (!res.ok) return res;
     const { challenge, difficulty } = InstallChallenge.parse(res.data);
     const nonce = await solvePow(challenge, difficulty);
-    return request(path, json({ challenge, nonce }));
+    return call(path, json({ challenge, nonce }));
   }
 
   async function issue(): Promise<string> {
@@ -195,7 +196,8 @@ async function thread(tid: number, pids: number[]): Promise<ThreadHot | null> {
   const hit = threadCache.get(init.body);
   if (hit && Date.now() - hit.at < THREAD_CACHE_MS) return hit.hot;
   try {
-    const res = await withRetry(() => request(`${API_BASE}/v1/threads/hot`, init));
+    // No install or read token: hot replies must not tie a reader to the threads they read.
+    const res = await withRetry(() => timedRead(`${API_BASE}/v1/threads/hot`, init));
     if (!res.ok) return null;
     const hot = ThreadHot.parse(res.data);
     threadCache.set(init.body, { at: Date.now(), hot });
@@ -261,6 +263,7 @@ export default defineBackground(() => {
       void browser.alarms.clear("sync");
     }
     void reader.token().catch(() => {});
+    // Store policy: nothing is uploaded before the reader agrees to the disclosure, which this page shows.
     if (reason === "install") void browser.tabs.create({ url: browser.runtime.getURL("/welcome.html") });
   });
 });
