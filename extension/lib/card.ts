@@ -1,8 +1,8 @@
-import { DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, STYLE_TEXT, type FeedbackRequest, type UserCard } from "@lets-tag/shared";
+import { cardStatus, DISPUTE_INSTALLS, labelText, OPTOUT_DAYS, relatedPosts, STYLE_TEXT, visibleLabels, type FeedbackRequest, type UserCard } from "@lets-tag/shared";
 import type { TableMeta } from "./messages.ts";
 import type { Haunts } from "./haunts.ts";
 import { h, motion, OFFLINE, shadowHost, type Child } from "./ui.ts";
-import { cardStatus, daysAgo, relatedPosts, visibleLabels } from "./view.ts";
+import { daysAgo } from "./view.ts";
 
 const HOVER_MS = 300;
 const LEAVE_MS = 250;
