@@ -49,7 +49,7 @@ In one Railway project:
 
 Deploy the new clients with the server. The migration drops `card_changes`, and older clients can no longer download the table or fetch hot replies by URL. Keep the Turnstile secret on the server. When moving the web page, update both `WEB_ORIGINS` and the hostnames configured in Turnstile.
 
-Turnstile must report success on an allowed hostname. For local development, a successful response marked `metadata.result_with_testing_key: true` by Cloudflare skips the hostname check. A rejection or hostname mismatch returns `turnstile_failed`. A missing secret, network error, timeout or non-2xx response returns `turnstile_unavailable` so the client can switch to proof of work.
+Turnstile must report success on an allowed hostname. For local development, a successful response marked `metadata.result_with_testing_key: true` by Cloudflare skips the hostname check. A missing, invalid, expired or reused token or a hostname mismatch returns `turnstile_failed`. Other failures, including a missing secret, network error, timeout or non-2xx response, return `turnstile_unavailable` so the client can switch to proof of work. If the server logs `invalid-input-secret`, check `TURNSTILE_SECRET`.
 
 Lookups return 503 `not_ready` until the first index build succeeds. After a failed first build, the server retries every 30 seconds (`TABLE_RETRY_MS` in `src/main.ts`). Once the index is ready, builds run every `TABLE_EVERY_MS`. If a build fails, lookups keep using the previous index. Opt-outs take effect immediately.
 

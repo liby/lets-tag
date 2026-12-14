@@ -245,12 +245,18 @@ describe.skipIf(!url)("server with Postgres", () => {
       expect(await redeem(Response.json(success))).toMatchObject({ token: expect.any(String) });
       expect(await redeem(Response.json({ ...success, hostname: "other.example" }))).toEqual({ error: "turnstile_failed" });
       expect(await redeem(Response.json(testKey))).toMatchObject({ token: expect.any(String) });
-      expect(await redeem(Response.json({ ...testKey, success: false }))).toEqual({ error: "turnstile_failed" });
+      const rejected = (codes: string[]) => redeem(Response.json({ success: false, "error-codes": codes }));
+      for (const code of ["invalid-input-response", "timeout-or-duplicate", "missing-input-response"]) {
+        expect(await rejected([code])).toEqual({ error: "turnstile_failed" });
+      }
+      expect(await rejected(["internal-error"])).toEqual({ error: "turnstile_unavailable" });
+      expect(await rejected([])).toEqual({ error: "turnstile_unavailable" });
+      expect(await redeem(Response.json({ ...testKey, success: false }))).toEqual({ error: "turnstile_unavailable" });
       expect(await redeem(new Response(null, { status: 503 }))).toEqual({ error: "turnstile_unavailable" });
       expect(await redeem()).toEqual({ error: "turnstile_unavailable" });
       expect(await redeem(Response.json({}))).toEqual({ error: "turnstile_unavailable" });
       const logged = JSON.stringify(warn.mock.calls);
-      expect(logged).toMatch(/503.*TypeError.*SyntaxError/);
+      expect(logged).toMatch(/internal-error.*503.*TypeError.*SyntaxError/);
       expect(logged).not.toMatch(/test|192\.0\.2\.1|offline/);
     } finally {
       warn.mockRestore();
