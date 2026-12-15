@@ -49,6 +49,7 @@ it("keeps a late loading timer from replacing a quick result or a newer input er
   paste("81000000001");
   await vi.advanceTimersByTimeAsync(300);
   expect(result.textContent).toContain("查无此人");
+  expect(result.querySelector("[role=tablist]")).toBeNull();
   fetchMock.mockImplementation(() => new Promise(() => {}));
   paste("81000000002");
   paste("UID: -88");
@@ -266,7 +267,23 @@ it("distinguishes tentative seals from confirmed ones", async () => {
   await vi.waitFor(() => expect(result.querySelectorAll(".seal")).toHaveLength(2));
   const [confirmed, tentative] = result.querySelectorAll(".seal");
   expect(confirmed!.className).not.toBe(tentative!.className);
+  expect(result.querySelector<HTMLElement>("[role=tablist]")!.hidden).toBe(true);
   expect(confirmed!.closest("[hidden]")).toBeNull();
+});
+
+it("shows every label at once and keeps related links on their own tab", async () => {
+  const labels = Array.from("甲乙丙丁戊己", (name) => ({ name, dir: 1, tier: 2, n: 3, evidence: [] }));
+  const card = { labels, declared: [], related: [82000000002], activity: { replies: 9 }, style: null };
+  fetchMock.mockResolvedValueOnce(users({ 81000000001: { ...person, card } }));
+  await import("./main.ts");
+  paste("81000000001");
+  await vi.waitFor(() => expect(result.querySelector("#panel-labels")).not.toBeNull());
+  expect(result.querySelector("#tab-labels")?.textContent).toBe("成分");
+  const rows = [...result.querySelectorAll("#panel-labels .stamp")];
+  expect(rows.filter((row) => !row.closest("[hidden]"))).toHaveLength(labels.length);
+  expect(result.querySelector("#panel-labels a")).toBeNull();
+  result.querySelector<HTMLButtonElement>("#tab-posts")!.click();
+  expect(result.querySelector("#panel-posts:not([hidden]) a")?.getAttribute("href")).toBe("https://ngabbs.com/read.php?pid=82000000002");
 });
 
 const withPosts = { ...person, card: { labels: [], declared: [82000000001], activity: { replies: 2 }, style: null } };
@@ -281,4 +298,43 @@ it("closes the footer's opt-out note when navigating back from a result", async 
   expect(question.getAttribute("aria-expanded")).toBe("true");
   history.back();
   await vi.waitFor(() => expect(question.getAttribute("aria-expanded")).toBe("false"));
+});
+
+it("opens a tab link and roves focus and panels without adding history entries", async () => {
+  history.replaceState(null, "", "?uid=81000000001&tab=labels");
+  const length = history.length;
+  const card = { ...withPosts.card, declared: [], style: "neutral" };
+  fetchMock.mockResolvedValueOnce(users({ 81000000001: { ...person, card } }));
+  await import("./main.ts");
+  await vi.waitFor(() => expect(result.querySelector("#tab-labels")).not.toBeNull());
+  const tabs = [...result.querySelectorAll<HTMLButtonElement>("[role=tablist] [role=tab]")];
+  const [labels, posts] = tabs;
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["成分", "人设"]);
+  expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1]);
+  expect(result.querySelector("[role=tabpanel]:not([hidden])")!.textContent).toBe("初来乍到");
+  expect(result.querySelector("#panel-posts")!.textContent).toBe("江湖人称端水大师");
+  const trigger = result.querySelector<HTMLButtonElement>(".who button")!;
+  trigger.click();
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  const note = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  expect(note.textContent).toBe("曾用名：晴天饼干");
+  expect(note.id).not.toBe(result.querySelector(".info")!.getAttribute("aria-controls"));
+  trigger.click();
+  labels!.focus();
+  for (const [key, tab, suffix] of [
+    ["ArrowRight", posts, "&tab=posts"], ["ArrowRight", labels, "&tab=labels"],
+    ["ArrowLeft", posts, "&tab=posts"], ["ArrowLeft", labels, "&tab=labels"],
+    ["Home", labels, "&tab=labels"], ["End", posts, "&tab=posts"],
+  ] as const) {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    expect(document.activeElement).toBe(tab);
+    expect(tabs.filter((t) => t.tabIndex === 0)).toEqual([tab]);
+    expect(tabs.filter((t) => t.getAttribute("aria-selected") === "true")).toEqual([tab]);
+    const panel = document.getElementById(tab!.getAttribute("aria-controls")!)!;
+    expect([...result.querySelectorAll("[role=tabpanel]:not([hidden])")]).toEqual([panel]);
+    expect(panel.getAttribute("aria-labelledby")).toBe(tab!.id);
+    expect(panel.tabIndex).toBe(0);
+    expect(location.search).toBe("?uid=81000000001" + suffix);
+  }
+  expect(history.length).toBe(length);
 });
