@@ -17,6 +17,7 @@ import { extractWords } from "../src/db/queries/words.ts";
 import { Glossary, type GlossaryData } from "../src/glossary.ts";
 import { ClassifierHttpError, type OnlineClassifier, type Usage } from "../src/claude.ts";
 import { issueChallenge, issueReadToken, issueToken } from "../src/pow.ts";
+import { RateLimiter } from "../src/ratelimit.ts";
 import { HOT_PROMPT_VER, PROMPT_VER, type Rendered } from "../src/prompt.ts";
 import type { Slice } from "../src/slice.ts";
 import { TableStore } from "../src/table.ts";
@@ -278,6 +279,21 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect((await preflight("/v1/read-token", "https://test.example")).get("access-control-allow-origin")).toBe("https://test.example");
     expect((await preflight("/v1/users/by-name", "http://localhost.example")).has("access-control-allow-origin")).toBe(false);
     expect((await preflight("/v1/observe", "https://test.example")).has("access-control-allow-origin")).toBe(false);
+  });
+
+  it("exposes Retry-After on rate-limited web requests", async ({ onTestFinished }) => {
+    const limit = vi.spyOn(RateLimiter.prototype, "take").mockReturnValue(37);
+    onTestFinished(() => { limit.mockRestore(); });
+    const origin = config.webOrigins[0]!;
+    for (const res of [
+      await call(app, "/v1/users/lookup", reader, { uids: [81000000001] }, { origin }),
+      await call(app, "/v1/read-token", null, { turnstile: "sample" }, { origin }),
+    ]) {
+      expect(res.status).toBe(429);
+      expect(res.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(res.headers.get("access-control-expose-headers")?.toLowerCase().split(/,\s*/)).toContain("retry-after");
+      expect(res.headers.get("retry-after")).toBe("37");
+    }
   });
 
   it("stores observations but classifies nothing before quorum, and ignores other boards", async () => {
