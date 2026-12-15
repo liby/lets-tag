@@ -54,26 +54,34 @@ const WAIT_MIN_MS = 700;
 
 function reticle() {
   const ring = el("i", "ring");
-  let angle = Math.random() * 2 * Math.PI;
-  const point = (a: number, r: number) => `translate(${r * Math.cos(a)}px, ${r * Math.sin(a)}px)`;
-  function aim() {
-    angle += (0.4 + Math.random() * 1.2) * Math.PI;
-    ring.style.setProperty("--drift", point(angle + Math.PI / 2, 4 + Math.random() * 3));
-    ring.style.setProperty("--start", point(angle + Math.PI + Math.random() - 0.5, 7 + Math.random()));
-    ring.style.setProperty("--past", point(angle, 5 + Math.random() * 3.5));
+  const angle = Math.random() * 2 * Math.PI;
+  function point(name: string, a: number, r: number) {
+    ring.style.setProperty(name, `translate(${r * Math.cos(a)}px, ${r * Math.sin(a)}px)`);
   }
-  aim();
-  ring.onanimationiteration = (event) => {
-    if (!event.pseudoElement) aim();
-  };
+  const radius = 10 + Math.random() * 3;
+  point("--start", angle, radius);
+  point("--past", angle + 0.11, -radius * 0.52);
+  point("--near", angle - 0.14, 1.7);
   return ring;
 }
 
 let minimumWait: Promise<void> | undefined;
 let sequence = 0;
+async function lockTarget(id: number) {
+  await minimumWait;
+  if (id !== sequence) return;
+  const ring = result.querySelector(".waiting .ring");
+  if (!ring) return;
+  ring.classList.add("locked");
+  const lock = ring.getAnimations().find((a) => a instanceof CSSAnimation && a.animationName === "lock");
+  await lock?.finished.catch(() => {});
+}
+
 async function run(search: (id: number, font: Promise<string>) => Promise<void>) {
   const id = ++sequence;
-  if (!result.querySelector(".waiting")) minimumWait = undefined;
+  const ring = result.querySelector(".waiting .ring");
+  if (ring) ring.classList.remove("locked");
+  else minimumWait = undefined;
   const timer = setTimeout(() => {
     if (id !== sequence || minimumWait) return;
     const lines = el("span", "lines", reticle());
@@ -110,7 +118,7 @@ function show(person: Person, switcher?: HTMLElement) {
     if (user?.card && !confirmed) {
       confirmed = await (demo?.ngaName ?? ngaName)(person.uid).catch(() => undefined);
     }
-    await minimumWait;
+    await lockTarget(id);
     if (id !== sequence) return;
     const view: Promise<CloudView | null> = vocabulary.then((data) => {
       if (id !== sequence) return null;
@@ -199,7 +207,7 @@ function submit(text: string) {
     if (people.length === 1 && (!unavailable || people[0]!.current)) return select(people[0]!);
     people.sort((a, b) => Number(b.current) - Number(a.current));
     if (people[0]?.current && !people[1]?.current) return showNames(people, users);
-    await minimumWait;
+    await lockTarget(id);
     if (id === sequence) choose(people, select, users, unavailable);
   });
 }
