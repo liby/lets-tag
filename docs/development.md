@@ -18,7 +18,7 @@ Web 端、扩展端和服务端共用 `shared/` 的接口定义。改词表前�
 
 运行 `pnpm -C web dev`，打开终端里以 `/lets-tag/` 结尾的地址。展开「DEV · 虚构样例」就能试查昵称、分享图片或重试失败的查询，无需启动服务端。
 
-要联调，先[启动本地服务端](../server/README.md#run)，再运行 `VITE_API_BASE=http://localhost:7457 pnpm -C web dev`。此时按昵称查人或按 UID 补查昵称都会访问 NGA。Turnstile 默认用 Cloudflare 的测试站点密钥。
+要联调，先[启动本地服务端](../server/README.md#run)，再运行 `VITE_API_BASE=http://localhost:7457 pnpm -C web dev`。此时只有按昵称查人才会访问 NGA。Turnstile 默认用 Cloudflare 的测试站点密钥。
 
 `pnpm -C web build` 把静态文件写到 `web/dist/`。构建时用 `VITE_API_BASE` 指定服务端地址，默认是 `http://localhost:7457`。
 
