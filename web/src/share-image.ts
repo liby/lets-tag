@@ -70,6 +70,10 @@ function rowInk(ctx: Context, { text, seal }: Row, y: number) {
   return { top, bottom };
 }
 
+function drawStampText(ctx: Context, text: string, m: TextMetrics) {
+  ctx.fillText(text, (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+}
+
 function drawHeader(ctx: Context, brush: string) {
   ctx.fillStyle = ink("--brand");
   ctx.font = "700 44px LTRound, sans-serif";
@@ -93,7 +97,7 @@ function drawHeader(ctx: Context, brush: string) {
   ctx.beginPath();
   ctx.roundRect(-w / 2, -JOKE.h / 2, w, JOKE.h, SEAL.radius);
   ctx.stroke();
-  ctx.fillText(SHARE_STAMP, (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  drawStampText(ctx, SHARE_STAMP, m);
   ctx.restore();
 }
 
@@ -206,9 +210,7 @@ function drawRow(ctx: Context, row: Row, y: number, width: number) {
     ctx.stroke();
   }
   ctx.font = "38px LTBrush, KaiTi, serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(seal, 0, 2);
+  drawStampText(ctx, seal, ctx.measureText(seal));
   ctx.restore();
 }
 
