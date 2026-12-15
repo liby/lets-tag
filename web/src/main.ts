@@ -58,11 +58,10 @@ function reticle() {
   function point(name: string, a: number, r: number) {
     ring.style.setProperty(name, `translate(${r * Math.cos(a)}px, ${r * Math.sin(a)}px)`);
   }
-  point("--start", angle, 10 + Math.random() * 2);
-  point("--past", angle + Math.PI + Math.random() * 0.6 - 0.3, 7 + Math.random() * 2);
-  point("--near", angle + 0.5, 4);
-  point("--drift", angle - Math.PI / 2, 8);
-  point("--back", angle + Math.PI / 2, 5);
+  const radius = 10 + Math.random() * 3;
+  point("--start", angle, radius);
+  point("--past", angle + 0.11, -radius * 0.52);
+  point("--near", angle - 0.14, 1.7);
   return ring;
 }
 
