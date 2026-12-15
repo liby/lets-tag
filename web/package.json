@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node brand.mjs && ASTRO_TELEMETRY_DISABLED=1 astro dev",
-    "build": "node brand.mjs && ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "build": "node brand.mjs && ASTRO_TELEMETRY_DISABLED=1 astro build && node budget.mjs",
     "typecheck": "tsc -p .",
     "test": "pnpm build && vitest run"
   },
