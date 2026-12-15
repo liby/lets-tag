@@ -27,19 +27,51 @@
 
 ## 怎么查成分
 
+截图里的账号都是虚构的。
+
 ### Web 端
+
+<details>
+<summary>Web 端也能查成分，点证据编号看原帖。</summary>
+
+![纸鸢七号的成分页列出实锤和疑似标签，每行都有证据链接。](https://github.com/user-attachments/assets/d231c131-04ad-4a8d-bec5-8f3c9173f67d)
+
+</details>
+
+<details>
+<summary>选个词，看看当时怎么说的。</summary>
+
+![词云里选中了「团战」，下方显示四条回复中的第一条摘录、日期和原帖链接。](https://github.com/user-attachments/assets/978ce7c1-430c-4196-a8b4-3bc0b5bac0f6)
+
+</details>
 
 点「分享」预览图片。有词云或招牌语录时，可以选一组放进图里。有标签时也能「只晒成分」。点「保存图片」，浏览器支持时还能「复制图片」。
 
+<details>
+<summary>用词云和成分生成图片，方便分享。</summary>
+
+![纸鸢七号的「张口就来」词云下列出三个标签，右下角是罐头图标。](https://github.com/user-attachments/assets/b8f4ab15-1b43-4420-bdf7-c79b09dee8b6)
+
+</details>
+
 ### 扩展端
 
-安装后刷新已打开的帖子，把鼠标移到坛友昵称上。标签带 `?`，说明 AI 也拿不准。是真心话还是在串？点「证据」旁的数字，点开原帖自己看。有误判就点「查错了」。
+安装后刷新已打开的帖子，把鼠标移到坛友昵称或成分上。标签带 `?`，说明 AI 也拿不准。是真心话还是在串？点「证据」旁的数字，点开原帖自己看。有误判就点「查错了」。
+
+![楼主作者栏下展开成分卡，列出标签和证据编号。](https://github.com/user-attachments/assets/9ef4eb3e-a21e-42cf-be23-a8ea983ad130)
 
 - **标签怎么来的？** AI 根据坛友的历史回复判断立场。
 
 - **这页都是什么成分？** 看顶部的「本页成分」。同一个人回再多，也只算一次。
 
 - **热评站哪边？** 在第一页的「热点回复」旁点「查看风向」，看看谁在附和楼主，谁在反驳。
+
+<details>
+<summary>点「查看风向」，看看热评在帮谁说话。</summary>
+
+![四条热评下分别标出反驳或附和楼主，以及向着哪支队伍或哪位选手。](https://github.com/user-attachments/assets/a7ee91f9-c567-4a60-bd97-8b27dc982545)
+
+</details>
 
 ## 隐私和数据
 
