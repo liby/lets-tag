@@ -9,7 +9,7 @@ export interface Section {
   help: string[];
 }
 
-export function resultTabs(target: HTMLElement, sections: Section[]) {
+export function resultTabs(target: HTMLElement, sections: Section[], share: HTMLElement) {
   const button = el("button", "icon info", "i");
   const note = info(button, "result-info");
   const list = el("div", "tabs");
@@ -17,7 +17,7 @@ export function resultTabs(target: HTMLElement, sections: Section[]) {
   list.setAttribute("aria-label", "查询结果");
   const bar = el("div", "tabbar", list, button);
   const panels = el("div", "panels");
-  target.append(bar, note, panels);
+  target.append(bar, note, panels, share);
   const ink = new ResizeObserver((entries) => {
     for (const { target, contentRect } of entries) {
       if (contentRect.width) (target as HTMLElement).style.setProperty("--tab-ink", tabInk(contentRect.width));

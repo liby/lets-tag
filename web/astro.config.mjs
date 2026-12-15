@@ -7,5 +7,6 @@ export default defineConfig({
   devToolbar: { enabled: false },
   vite: {
     envPrefix: "VITE_",
+    build: { rolldownOptions: { output: { comments: { legal: true } } } },
   },
 });

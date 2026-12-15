@@ -1,11 +1,11 @@
 import { cardStatus, nameKey, uid, visibleLabels, type UsersResponse } from "@lets-tag/shared";
 import { z } from "zod/mini";
 import { byName, demo, lookup, RateLimit, readToken, words } from "./api.ts";
-import { loadBrush, mountCloud } from "./cloud/cloud.ts";
+import { loadBrush, mountCloud, type CloudView } from "./cloud/cloud.ts";
 import { info } from "./info.ts";
 import { asNickname, parseInput, parseUid } from "./input.ts";
 import { ngaUid } from "./nga.ts";
-import { renderResult, type Person } from "./result.ts";
+import { loadShare, renderResult, type Person } from "./result.ts";
 import { applyStrokes } from "./strokes.ts";
 import { load, save } from "./storage.ts";
 import { button, el } from "./ui.ts";
@@ -106,11 +106,19 @@ function show(person: Person, switcher?: HTMLElement) {
     const data = await lookup(person.uid);
     await minimumWait;
     if (id !== sequence) return;
-    const { name, cloud, dropCloud } = renderResult(result, person, data, switcher);
-    void vocabulary.then((data) => {
-      if (id !== sequence) return;
-      if (!data || !mountCloud(cloud, data, font)) dropCloud();
+    const view: Promise<CloudView | null> = vocabulary.then((data) => {
+      if (id !== sequence) return null;
+      const mounted = mountCloud(cloud, data, font);
+      if (!mounted.groups.length) dropCloud();
+      return mounted;
     });
+    const { name, cloud, dropCloud } = renderResult(result, person, data, view, switcher);
+    if (data.users[person.uid]?.card) {
+      void Promise.all([vocabulary, font]).then(() => {
+        const idle = window.requestIdleCallback ?? window.setTimeout;
+        idle(() => { if (id === sequence) void loadShare(); });
+      });
+    }
     const rest = entries.filter((entry) => entry.uid !== person.uid);
     updateRecent([{ uid: person.uid, name }, ...rest].slice(0, RECENT_MAX));
   });

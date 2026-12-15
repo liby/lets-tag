@@ -140,14 +140,14 @@ it("reserves only the selected cloud's height until its layout is ready", async 
   expect(words.style.minHeight).toBe("");
 });
 
-it("includes the rendered lead and tail titles in the brush subset", () => {
+it("includes the rendered pattern titles and share stamp in the brush subset", () => {
   mountCloud(box, demoWords(81000000001));
   box.querySelector<HTMLButtonElement>(".lt-groups button:last-child")!.click();
   const titles = [...box.querySelectorAll(".lt-patterns strong")].map((node) => node.textContent);
   expect(titles).toEqual(expect.arrayContaining(["说实话……", "……是吧"]));
   const font = create(readFileSync("src/brush.woff2"));
   if (font.isCollection) throw new Error("Expected a single brush font");
-  const missing = [...new Set(titles.join(""))].filter((char) => !font.hasGlyphForCodePoint(char.codePointAt(0)!));
+  const missing = [...new Set(titles.join("") + "仅供娱乐")].filter((char) => !font.hasGlyphForCodePoint(char.codePointAt(0)!));
   expect(missing).toEqual([]);
 });
 

@@ -9,6 +9,8 @@ export interface Group {
 
 export const ROW_MAX = 3;
 export const PATTERN_GAP = "……";
+export const SHARE_STAMP = "仅供娱乐";
+export const patternText = ({ text, kind }: UserWords["words"][number]) => kind === "lead" ? text + PATTERN_GAP : PATTERN_GAP + text;
 const REPEAT_MIN = 2;
 
 const isPattern = (w: UserWords["words"][number]) => (w.kind === "lead" || w.kind === "tail") && w.n >= REPEAT_MIN;

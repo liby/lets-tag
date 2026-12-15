@@ -359,6 +359,35 @@ it("closes the footer's opt-out note when navigating back from a result", async 
   await vi.waitFor(() => expect(question.getAttribute("aria-expanded")).toBe("false"));
 });
 
+it("prefetches sharing after the brush loads and shows progress on a slow first press", async ({ onTestFinished }) => {
+  let finishFont!: () => void;
+  loadFont.mockImplementationOnce(function (this: FontFace) {
+    return new Promise<FontFace>((resolve) => { finishFont = () => resolve(this); });
+  });
+  let fail!: () => void;
+  const chunk = new Promise<never>((_, reject) => {
+    fail = () => reject(new TypeError("Offline"));
+  });
+  const download = vi.fn(() => chunk);
+  vi.doMock("./share.ts", download);
+  onTestFinished(() => { vi.doUnmock("./share.ts"); });
+  fetchMock.mockResolvedValueOnce(users({ 81000000001: withPosts }));
+  await import("./main.ts");
+  paste("81000000001");
+  const open = await vi.waitUntil(() => result.querySelector<HTMLButtonElement>(".share button"));
+  expect(download).not.toHaveBeenCalled();
+  finishFont();
+  await vi.waitFor(() => expect(download).toHaveBeenCalled());
+  open.click();
+  expect(open.getAttribute("aria-busy")).toBe("true");
+  expect(open.textContent).toBe("稍候");
+  fail();
+  await vi.waitFor(() => expect(result.querySelector(".share output")?.textContent).toContain("刷新"));
+  expect(download).toHaveBeenCalledOnce();
+  expect(open.hasAttribute("aria-busy")).toBe(false);
+  expect(open.textContent).toBe("分享");
+});
+
 it("shows the card instead of a cloud with unassigned excerpt marks", async () => {
   fetchWords.mockResolvedValueOnce(Response.json({
     replies: 1,
@@ -406,6 +435,7 @@ it("opens a tab link and roves focus and panels without adding history entries",
     expect([...result.querySelectorAll("[role=tabpanel]:not([hidden])")]).toEqual([panel]);
     expect(panel.getAttribute("aria-labelledby")).toBe(tab!.id);
     expect(panel.tabIndex).toBe(0);
+    expect(result.querySelector<HTMLElement>(".share")!.hidden).toBe(false);
     expect(location.search).toBe("?uid=81000000001" + suffix);
   }
   expect(history.length).toBe(length);

@@ -33,7 +33,7 @@ interface Layout {
 
 export const KAI = '"Kaiti SC", STKaiti, KaiTi, "AR PL UKai CN", serif';
 export const latinWord = (text: string) => /^[a-zA-Z0-9 ]+$/.test(text);
-const SANS = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+export const SANS = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 const GOLDEN = 2.39996323;
 const MIN_PX = 12;
 
@@ -57,14 +57,15 @@ function collides(a: Box, b: Box): boolean {
 }
 
 /** Half the width and height of the box's axis-aligned bounds. */
-function extent(b: Pick<Box, "rx" | "ry" | "angle">): [number, number] {
+export function extent(b: Pick<Box, "rx" | "ry" | "angle">): [number, number] {
   const u = Math.abs(Math.cos(b.angle)), v = Math.abs(Math.sin(b.angle));
   return [u * b.rx + v * b.ry, v * b.rx + u * b.ry];
 }
 
-function* pack(words: { text: string }[], w: number, h: number, scale: number, variant: number, measure: Measure, final: boolean, brushFont: string) {
+function* pack(words: { text: string }[], w: number, h: number, scale: number, variant: number, measure: Measure, final: boolean, brushFont: string, dense: boolean, floor: number) {
   const n = words.length;
-  const hints = n <= 12 ? SOME : MANY[variant]!;
+  const few = n <= 12 && !dense;
+  const hints = few ? SOME : MANY[variant]!;
   const boxes: (Box & { hx: number; hy: number })[] = [];
   const missed: number[] = [];
   for (const [r, { text }] of words.entries()) {
@@ -74,13 +75,13 @@ function* pack(words: { text: string }[], w: number, h: number, scale: number, v
     const [ox, oy, deg, unit] = hint ?? [Math.cos(spin) * 0.25, Math.sin(spin) * 0.26, Math.sin(r * 13.7) * (latin ? 5 : 10), variant ? 4.27 + (r % 4) * 0.21 : 4.05 + (r % 4) * 0.15];
     const family = latin ? SANS : brushFont;
     const angle = (deg! * Math.PI) / 180;
-    const ratio = n <= 12 ? (hint ? 1 : 1.42) : n <= 27 ? (hint ? 1.04 : 1.14) : n > 45 ? 0.84 : 1;
+    const ratio = few ? (hint ? 1 : 1.42) : n <= 27 ? (hint ? 1.04 : 1.14) : n > 45 ? 0.84 : 1;
     const target = unit! * ratio * (hint ? 1 : latin ? 1.12 : 1.08);
     const cap = (r === 0 ? 51 : r < 5 ? 33 : 27) / (latin ? 0.61 : 1) / [...text].length;
     const base = w * Math.min(cap, target) * 0.01 * scale;
     let box: (typeof boxes)[number] | null = null;
     for (let attempt = 0; attempt < 4 && !box; attempt++) {
-      const px = Math.max(MIN_PX, base * (1 - 0.085 * attempt));
+      const px = Math.max(floor, base * (1 - 0.085 * attempt));
       const font = `${latin ? 700 : 400} ${px.toFixed(1)}px ${family}`;
       const ink = measure(text, font);
       const margin = Math.max(1.65, w * 0.0041);
@@ -109,7 +110,7 @@ function* pack(words: { text: string }[], w: number, h: number, scale: number, v
         }
         if (!i && r < 9) break;
       }
-      if (px <= MIN_PX) break;
+      if (px <= floor) break;
     }
     if (box) boxes.push(box);
     else if (final) missed.push(r);
@@ -119,17 +120,18 @@ function* pack(words: { text: string }[], w: number, h: number, scale: number, v
   return { boxes, missed };
 }
 
-export function cloudHeight(n: number, w: number) {
-  return Math.round(n <= 7 ? w * 0.47 : n <= 12 ? w * 0.56 : n <= 30 ? Math.max(207, w * 0.64) : n <= 44 ? Math.max(242, w * 0.66) : Math.max(315, w * 0.78));
+export function cloudHeight(n: number, w: number, dense = false) {
+  if (!dense && n <= 12) return Math.round(w * (n <= 7 ? 0.47 : 0.56));
+  return Math.round(n <= 30 ? Math.max(207, w * 0.64) : n <= 44 ? Math.max(242, w * 0.66) : Math.max(315, w * 0.78));
 }
 
 /** Pass the most frequent words first. Yielding after each word lets the browser paint between batches. */
-export function* layoutCloud(words: { text: string }[], width: number, measure: Measure, variant = 0, brushFont = KAI): Generator<void, Layout> {
+export function* layoutCloud(words: { text: string }[], width: number, measure: Measure, variant = 0, brushFont = KAI, dense = false, floor = MIN_PX): Generator<void, Layout> {
   const n = words.length, w = width;
-  const start = cloudHeight(n, w);
+  const start = cloudHeight(n, w, dense);
   for (let j = 0; ; j++) {
     const height = start + Math.max(0, j - 5) * 24;
-    const packed = yield* pack(words, w, height, Math.max(0.68, 1 - j * 0.05), variant, measure, j === 13, brushFont);
+    const packed = yield* pack(words, w, height, Math.max(0.68, 1 - j * 0.05), variant, measure, j === 13, brushFont, dense, floor);
     if (packed) return { height, ...packed };
   }
 }

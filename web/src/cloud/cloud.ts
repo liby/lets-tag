@@ -3,13 +3,14 @@ import type { UserWords } from "@lets-tag/shared";
 import brushUrl from "../brush.woff2?url";
 import { band, svgUrl } from "../strokes.ts";
 import { el, formatDate, holdScroll, link, postUrl } from "../ui.ts";
-import { groupWords, PATTERN_GAP, ROW_MAX, type Group } from "./groups.ts";
+import { groupWords, patternText, ROW_MAX, type Group } from "./groups.ts";
 import { cloudHeight, KAI, latinWord, layoutCloud, nearest, type Box, type Measure } from "./layout.ts";
 import { clip, matchWord, STOP } from "./quote.ts";
 import type { Mark } from "./types.ts";
 
 const PALETTE = ["#ac3219", "#2258b5", "#007455", "#b3366d", "#9a5500", "#7441a7", "#19698b", "#b04416", "#447314", "#884d29", "#9e365a", "#1c6e8b", "#20735a", "#88327d", "#8c5d00", "#4a51ae", "#b7392a", "#0a7074", "#81540b", "#664083"];
-const colour = (rank: number) => PALETTE[rank < 9 ? rank : (rank * 13 + 3) % PALETTE.length]!;
+export const colour = (rank: number, palette = PALETTE) => palette[rank < 9 ? rank : (rank * 13 + 3) % palette.length]!;
+export const NO_RED = PALETTE.filter((c) => !["#ac3219", "#b04416", "#b7392a"].includes(c));
 const SLICE_MS = 10;
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -27,29 +28,42 @@ export function loadBrush() {
   });
 }
 
-function canvasMeasure(): Measure {
-  const ctx = document.createElement("canvas").getContext("2d")!;
+export function canvasMeasure(ctx = document.createElement("canvas").getContext("2d")!): Measure {
+  ctx.textAlign = "center";
   return (text, font) => {
     ctx.font = font;
-    ctx.textAlign = "center";
     const m = ctx.measureText(text);
     return { left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent };
   };
 }
 
-function paint(c: CanvasRenderingContext2D, box: Box, text: string, ink: string) {
+export function paint(c: CanvasRenderingContext2D, box: Box, text: string, ink: string) {
   c.save();
   c.translate(box.x, box.y);
   c.rotate(box.angle);
   c.font = box.font;
-  c.fillStyle = c.strokeStyle = ink;
-  // Brush type is thin on screen; a stroke of its own colour thickens it like ink.
-  if (box.brush) {
-    c.lineWidth = box.px * 0.017;
-    c.strokeText(text, box.dx, box.dy);
-  }
-  c.fillText(text, box.dx, box.dy);
+  drawWord(c, text, box.dx, box.dy, ink, box.brush ? box.px : 0);
   c.restore();
+}
+
+export function drawWord(c: CanvasRenderingContext2D, text: string, x: number, y: number, ink: string, brushPx: number) {
+  c.fillStyle = c.strokeStyle = ink;
+  // The brush font alone looks too thin on screen.
+  if (brushPx) {
+    c.lineWidth = brushPx * 0.017;
+    c.lineJoin = "round";
+    c.strokeText(text, x, y);
+  }
+  c.fillText(text, x, y);
+}
+
+export function timeSlice() {
+  let deadline = performance.now() + SLICE_MS;
+  return async () => {
+    if (performance.now() < deadline) return;
+    await new Promise((resolve) => setTimeout(resolve));
+    deadline = performance.now() + SLICE_MS;
+  };
 }
 
 function excerptNodes(text: string, marks: Mark[], [start, end]: [number, number], expandable = false): (Node | string)[] {
@@ -87,12 +101,11 @@ function pager(turn: (pos: number) => void) {
   return { element, update };
 }
 
-export function mountCloud(container: HTMLElement, data: UserWords, font = loadBrush()): boolean {
+export function mountCloud(container: HTMLElement, data: UserWords = { replies: 0, words: [], posts: [] }, font = loadBrush()) {
   const groups = groupWords(data.words);
   container.replaceChildren();
-  if (!groups.length) return false;
-
   const brush = Promise.race([font, new Promise<string>((resolve) => setTimeout(() => resolve(KAI), FONT_WAIT_MS))]);
+  if (!groups.length) return { words: data.words, groups, brush, active: null };
   const measure = canvasMeasure();
   const root = el("div", "lt-cloud");
   const tabs = el("div", "lt-groups");
@@ -154,15 +167,6 @@ export function mountCloud(container: HTMLElement, data: UserWords, font = loadB
       }
       return line;
     };
-    let deadline = performance.now() + SLICE_MS;
-    const busy = async () => {
-      if (performance.now() >= deadline) {
-        await new Promise((resolve) => setTimeout(resolve));
-        deadline = performance.now() + SLICE_MS;
-      }
-      return stale();
-    };
-
     const parts: HTMLElement[] = [];
     if (list.length <= ROW_MAX) parts.push(row(list.map((_, r) => r), "lt-row"));
     else {
@@ -171,8 +175,12 @@ export function mountCloud(container: HTMLElement, data: UserWords, font = loadB
       const family = await brush;
       if (stale()) return;
       const steps = layoutCloud(list.map((i) => data.words[i]!), width, measure, groups.indexOf(group), family);
+      const pause = timeSlice();
       let step = steps.next();
-      for (; !step.done; step = steps.next()) if (await busy()) return;
+      for (; !step.done; step = steps.next()) {
+        await pause();
+        if (stale()) return;
+      }
       const laid = step.value;
       const art = el("div", "lt-art");
       art.style.height = `${laid.height}px`;
@@ -184,7 +192,6 @@ export function mountCloud(container: HTMLElement, data: UserWords, font = loadB
       const c = canvas.getContext("2d", { willReadFrequently: true })!;
       c.scale(dpr, dpr);
       c.textAlign = "center";
-      c.lineJoin = "round";
       for (const box of laid.boxes) {
         const b = wordButton(box.index);
         const { rx, ry, margin } = box;
@@ -194,7 +201,8 @@ export function mountCloud(container: HTMLElement, data: UserWords, font = loadB
         paint(c, box, data.words[list[box.index]!]!.text, colour(box.index));
         c.getImageData(0, 0, 1, 1);
         art.append(b);
-        if (await busy()) return;
+        await pause();
+        if (stale()) return;
       }
       art.append(canvas);
       parts.push(art);
@@ -257,7 +265,7 @@ export function mountCloud(container: HTMLElement, data: UserWords, font = loadB
       const w = data.words[index]!;
       const block = el("details");
       block.style.setProperty("--word", colour(rank));
-      const phrase = w.kind === "lead" ? w.text + PATTERN_GAP : PATTERN_GAP + w.text;
+      const phrase = patternText(w);
       block.append(el("summary", "", el("strong", latinWord(w.text) ? "latin" : "", phrase), el("small", "", `${w.n} 条回复`)));
       const line = el("p", "lt-example");
       const date = el("time"), source = link("原帖", "");
@@ -348,5 +356,7 @@ export function mountCloud(container: HTMLElement, data: UserWords, font = loadB
   resize.observe(root);
 
   show(group);
-  return true;
+  return { words: data.words, groups, brush, get active() { return container.hidden ? null : group; } };
 }
+
+export type CloudView = ReturnType<typeof mountCloud>;

@@ -42,10 +42,10 @@ button, summary, label, .lt-step, a { -webkit-user-select: none; user-select: no
 .who .marker, .uid { -webkit-user-select: text; user-select: text; }
 button { color: var(--brand); font-weight: 600; }
 a:is(:hover, :focus-visible, :active) { color: var(--stamp); text-decoration-color: currentColor; }
-:is(.text-action, summary):is(:hover, :focus-visible, :active) { color: var(--stamp); }
+:is(.text-action, summary, .share label):is(:hover, :focus-visible, :active) { color: var(--stamp); }
 :is(.who button, footer button, .lt-word):is(:hover, :focus-visible, :active, [aria-expanded="true"]) { --marker: var(--marker-active); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-header, header a, form, .identity, .floors, footer, .recent-row {
+header, header a, form, .identity, .floors, .share label, .dialog-title, .actions, footer, .recent-row {
   display: flex;
   align-items: center;
 }
@@ -110,7 +110,7 @@ form .primary { height: 48px; }
 }
 .lt-row .lt-word::before { bottom: calc(var(--ink-under) - (var(--ink-box) - 1.25em) / 2 - 1.5px); }
 .who small { font: 400 13px system-ui; color: var(--oak); margin-left: 10px; }
-.uid, .note, footer {
+.uid, .note, .share label, footer, .notice {
   color: var(--oak);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -224,6 +224,42 @@ form .primary { height: 48px; }
 .persona .seal { font-size: 20px; padding: 4px 8px 5px; transform: rotate(-3deg); }
 .persona a { min-height: var(--persona-row); }
 .note { margin-top: 4px; }
+.share { margin-top: 22px; border-top: 1px solid var(--sand); padding-top: 16px; }
+.share dialog {
+  width: min(456px, 100vw - 24px);
+  padding: 8px 16px 16px;
+  border: 1px solid var(--sand);
+  border-radius: 14px;
+  background: var(--page);
+  color: inherit;
+}
+.share dialog::backdrop { background: rgb(44 23 9 / 42%); }
+.dialog-title { justify-content: space-between; color: var(--brand); font-weight: 600; margin-right: -8px; }
+.share dialog[open] { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); }
+.share dialog > :not(.preview) { flex-shrink: 0; }
+.share .preview {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--sand) 45%, transparent);
+}
+.share canvas { min-width: 0; max-width: 100%; max-height: 100%; border: 1px solid var(--sand); border-radius: 6px; }
+.share .choices:not([hidden]) { display: grid; grid-auto-flow: column; justify-content: start; padding-top: 10px; }
+.share .choices button { justify-content: center; }
+@media (max-width: 420px) {
+  .share .choices:has(:nth-child(4)) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+}
+.share label { gap: 7px; width: fit-content; margin: 6px 0; }
+.actions { justify-content: flex-end; gap: 20px; }
+.actions button:not([hidden]) { display: grid; place-items: center; white-space: nowrap; }
+.actions span { grid-area: 1 / 1; display: flex; align-items: center; gap: .2em; }
+.actions .done span:first-child, .actions button:not(.done) span:last-child { visibility: hidden; }
+.actions svg { width: 1em; height: 1em; }
+.notice { margin-top: 6px; min-height: 1lh; }
+.share input { margin: 0; accent-color: var(--brand); width: 16px; height: 16px; }
 summary { display: flex; align-items: center; gap: 8px; width: fit-content; color: var(--oak); font-size: 14px; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 :where(summary, .text-action[aria-expanded], .lt-step button)::after {
@@ -280,6 +316,7 @@ main:has(.dev-badge) { margin-bottom: max(56px, var(--edge)); }
   :root { view-transition-name: none; }
   .tabs [aria-selected="true"]::after { view-transition-name: ink; }
   .panels { view-transition-name: panel; }
+  .share { view-transition-name: share; }
   footer { view-transition-name: footer; }
   ::view-transition { pointer-events: none; }
   ::view-transition-group(*) {
@@ -299,7 +336,7 @@ main:has(.dev-badge) { margin-bottom: max(56px, var(--edge)); }
   }
 
   @supports (transition-behavior: allow-discrete) and (overlay: auto) and selector(:popover-open) {
-    .info-pop[popover] {
+    .info-pop[popover], .share dialog, .share dialog::backdrop {
       opacity: 0;
       transition-property: opacity, transform, display, overlay;
       transition-duration: var(--duration-quick);
@@ -311,7 +348,8 @@ main:has(.dev-badge) { margin-bottom: max(56px, var(--edge)); }
       transition-duration: var(--duration-micro);
       transition-timing-function: ease-out;
     }
-    .info-pop:popover-open {
+    .share dialog { transform: scale(.96); }
+    .info-pop:popover-open, .share dialog[open], .share dialog[open]::backdrop {
       opacity: 1;
       transform: none;
       transition-duration: var(--duration-fast);
@@ -319,6 +357,8 @@ main:has(.dev-badge) { margin-bottom: max(56px, var(--edge)); }
     .info-pop:popover-open { transition-duration: var(--duration-quick); }
     @starting-style {
       .info-pop:popover-open { opacity: 0; transform: scale(.98); }
+      .share dialog[open] { opacity: 0; transform: scale(.96); }
+      .share dialog[open]::backdrop { opacity: 0; }
     }
   }
 
