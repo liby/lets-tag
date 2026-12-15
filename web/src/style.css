@@ -382,11 +382,14 @@ main:has(.dev-badge) { margin-bottom: max(56px, var(--edge)); }
   }
   .waiting .ring {
     --cycle: 3s;
-    --offset: calc(-.46 * var(--cycle));
+    --lock: 420ms;
     display: grid;
     width: 52px;
     height: 52px;
-    animation: aim var(--cycle) var(--offset) ease-in-out infinite;
+    animation: aim var(--cycle) ease-in-out infinite;
+  }
+  .waiting .ring.locked {
+    animation: aim var(--cycle) ease-in-out infinite paused, lock var(--lock) ease-in-out forwards;
   }
   .waiting .ring::before, .waiting .ring::after {
     content: "";
@@ -396,7 +399,10 @@ main:has(.dev-badge) { margin-bottom: max(56px, var(--edge)); }
   }
   .waiting .ring::before {
     background: var(--marker);
-    animation: light var(--cycle) var(--offset) ease-in-out infinite;
+    opacity: .18;
+  }
+  .waiting .ring.locked::before {
+    animation: light var(--lock) ease-in-out forwards;
   }
   .waiting .ring::after {
     background:
@@ -404,16 +410,22 @@ main:has(.dev-badge) { margin-bottom: max(56px, var(--edge)); }
       radial-gradient(circle, transparent 17px, var(--brand) 17.5px 19px, transparent 19.5px);
   }
   @keyframes aim {
-    0%, 67%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
-    17% { transform: var(--drift) rotate(6deg) scale(1.14); }
-    42% { transform: var(--start) rotate(-16deg) scale(1.14); }
-    54% { transform: var(--past) rotate(8deg) scale(1.14); }
-    59% { transform: translate(0, 0) rotate(0deg) scale(1.14); }
-    63% { transform: translate(0, 0) rotate(0deg) scale(.85); }
+    0%, 100% { transform: var(--start) rotate(-16deg) scale(1.14); }
+    12% { transform: var(--past) rotate(9deg) scale(1.14); }
+    22%, 78% { transform: var(--near) rotate(-4deg) scale(1.14); }
+    38% { transform: var(--drift) rotate(7deg) scale(1.14); }
+    51% { transform: var(--back) rotate(-5deg) scale(1.14); }
+    62% { transform: var(--past) rotate(6deg) scale(1.14); }
+    89% { transform: var(--back) rotate(4deg) scale(1.14); }
+  }
+  @keyframes lock {
+    45% { transform: translate(0, 0) rotate(0deg) scale(1.14); }
+    70% { transform: translate(0, 0) rotate(0deg) scale(.85); }
+    94%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
   }
   @keyframes light {
-    0%, 59%, 100% { opacity: .18; }
-    63%, 94% { opacity: .4; }
+    45% { opacity: .18; }
+    70%, 100% { opacity: .4; }
   }
   .waiting .lines span {
     grid-area: 1 / 2;
