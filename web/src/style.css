@@ -38,12 +38,12 @@ main {
 a { color: var(--brand); text-decoration: underline 1px #d6b892; text-underline-offset: 3px; }
 input, button { border: none; background: none; font: inherit; color: inherit; padding: 0; }
 button, summary, label { cursor: pointer; touch-action: manipulation; min-height: var(--hit); }
-button, summary, label, a { -webkit-user-select: none; user-select: none; }
+button, summary, label, .lt-step, a { -webkit-user-select: none; user-select: none; }
 .who .marker, .uid { -webkit-user-select: text; user-select: text; }
 button { color: var(--brand); font-weight: 600; }
 a:is(:hover, :focus-visible, :active) { color: var(--stamp); text-decoration-color: currentColor; }
 :is(.text-action, summary):is(:hover, :focus-visible, :active) { color: var(--stamp); }
-:is(.who button, footer button):is(:hover, :focus-visible, :active, [aria-expanded="true"]) { --marker: var(--marker-active); }
+:is(.who button, footer button, .lt-word):is(:hover, :focus-visible, :active, [aria-expanded="true"]) { --marker: var(--marker-active); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 header, header a, form, .identity, .floors, footer, .recent-row {
   display: flex;
@@ -98,7 +98,7 @@ form .primary { height: 48px; }
 .who { color: var(--name); font-size: clamp(24px, 6.4vw, 32px); line-height: 1.3; }
 .who button, footer button { font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; }
 .marker { position: relative; isolation: isolate; }
-.marker::before {
+.marker::before, .lt-cloud mark::before, .lt-row .lt-word::before {
   content: "";
   position: absolute;
   inset: auto -1px calc(var(--ink-under) - 1.5px);
@@ -108,6 +108,7 @@ form .primary { height: 48px; }
   mask: var(--band) 0 0 / 100% 100% no-repeat;
   pointer-events: none;
 }
+.lt-row .lt-word::before { bottom: calc(var(--ink-under) - (var(--ink-box) - 1.25em) / 2 - 1.5px); }
 .who small { font: 400 13px system-ui; color: var(--oak); margin-left: 10px; }
 .uid, .note, footer {
   color: var(--oak);
@@ -140,6 +141,14 @@ form .primary { height: 48px; }
   mask: var(--tab-ink) 0 0 / 100% 100% no-repeat;
 }
 .panel { padding-top: 12px; }
+#word-cloud[hidden] { display: block; visibility: hidden; overflow: hidden; height: 0; padding: 0; }
+.loading {
+  --cloud-placeholder: min(45vw + 288px, 628px);
+  min-height: var(--cloud-placeholder);
+  color: var(--oak);
+  font-size: 14px;
+  padding: 12px 0;
+}
 
 .icon {
   position: relative;
@@ -217,7 +226,7 @@ form .primary { height: 48px; }
 .note { margin-top: 4px; }
 summary { display: flex; align-items: center; gap: 8px; width: fit-content; color: var(--oak); font-size: 14px; list-style: none; }
 summary::-webkit-details-marker { display: none; }
-:where(summary, .text-action[aria-expanded])::after {
+:where(summary, .text-action[aria-expanded], .lt-step button)::after {
   content: "";
   display: inline-block;
   width: 7px;
@@ -226,6 +235,8 @@ summary::-webkit-details-marker { display: none; }
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-2px) scaleY(1) rotate(45deg);
 }
+.lt-step button:first-child::after { transform: translateX(2px) rotate(135deg); }
+.lt-step button:last-child::after { transform: translateX(-2px) rotate(-45deg); }
 .text-action[aria-expanded]::after { margin-left: 8px; vertical-align: middle; }
 details[open]:not(.dev-badge) > summary::after,
 .dev-badge:not([open]) > summary::after,

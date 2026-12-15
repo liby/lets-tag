@@ -3,7 +3,7 @@ import { tabInk } from "./strokes.ts";
 import { el, holdScroll } from "./ui.ts";
 
 export interface Section {
-  key: "labels" | "posts";
+  key: "cloud" | "labels" | "posts";
   title: string;
   panel: HTMLElement;
   help: string[];
@@ -73,7 +73,8 @@ export function resultTabs(target: HTMLElement, sections: Section[]) {
     note.replaceChildren(...active.help.map((line) => el("p", "", line)));
     if (updateUrl) {
       const url = new URL(location.href);
-      url.searchParams.set("tab", active.key);
+      if (active.key === "cloud") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", active.key);
       history.replaceState(history.state, "", url);
     }
   }
@@ -89,4 +90,14 @@ export function resultTabs(target: HTMLElement, sections: Section[]) {
   };
   const start = new URLSearchParams(location.search).get("tab");
   select(tabs.find(({ key }) => key === start) ?? tabs[0]!);
+
+  return function dropCloud() {
+    const cloud = tabs.shift()!;
+    const focused = list.contains(document.activeElement) || cloud.panel.contains(document.activeElement);
+    cloud.tab.remove();
+    cloud.panel.remove();
+    const current = tabs.find(({ panel }) => !panel.hidden) ?? tabs[0]!;
+    select(current);
+    if (focused) (list.hidden ? current.panel : current.tab).focus();
+  };
 }

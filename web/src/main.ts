@@ -1,6 +1,7 @@
 import { cardStatus, nameKey, uid, visibleLabels, type UsersResponse } from "@lets-tag/shared";
 import { z } from "zod/mini";
-import { byName, demo, lookup, RateLimit, readToken } from "./api.ts";
+import { byName, demo, lookup, RateLimit, readToken, words } from "./api.ts";
+import { loadBrush, mountCloud } from "./cloud/cloud.ts";
 import { info } from "./info.ts";
 import { asNickname, parseInput, parseUid } from "./input.ts";
 import { ngaUid } from "./nga.ts";
@@ -70,7 +71,7 @@ function reticle() {
 
 let minimumWait: Promise<void> | undefined;
 let sequence = 0;
-async function run(search: (id: number) => Promise<void>) {
+async function run(search: (id: number, font: Promise<string>) => Promise<void>) {
   const id = ++sequence;
   if (!result.querySelector(".waiting")) minimumWait = undefined;
   const timer = setTimeout(() => {
@@ -84,7 +85,7 @@ async function run(search: (id: number) => Promise<void>) {
     minimumWait = new Promise((resolve) => setTimeout(resolve, WAIT_MIN_MS));
   }, WAIT_DELAY_MS);
   try {
-    await search(id);
+    await search(id, loadBrush());
   } catch (error) {
     await minimumWait;
     if (id !== sequence) return;
@@ -100,11 +101,16 @@ async function run(search: (id: number) => Promise<void>) {
 
 function show(person: Person, switcher?: HTMLElement) {
   input.value = String(person.uid);
-  run(async (id) => {
+  run(async (id, font) => {
+    const vocabulary = words(person.uid).catch(() => undefined);
     const data = await lookup(person.uid);
     await minimumWait;
     if (id !== sequence) return;
-    const { name } = renderResult(result, person, data, switcher);
+    const { name, cloud, dropCloud } = renderResult(result, person, data, switcher);
+    void vocabulary.then((data) => {
+      if (id !== sequence) return;
+      if (!data || !mountCloud(cloud, data, font)) dropCloud();
+    });
     const rest = entries.filter((entry) => entry.uid !== person.uid);
     updateRecent([{ uid: person.uid, name }, ...rest].slice(0, RECENT_MAX));
   });

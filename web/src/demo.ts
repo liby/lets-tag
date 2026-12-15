@@ -1,7 +1,8 @@
 import type { UserCard, UsersResponse } from "@lets-tag/shared";
+import { demoWords } from "./cloud/demo.ts";
 
 export const examples = {
-  有标签和证据: "纸鸢七号",
+  有词云和标签: "纸鸢七号",
   两人用过同一昵称: "蜜桃汽水",
   多人用过同一昵称: "栗子电台",
   "NGA 掉线，现用名": "夜航小船",
@@ -57,6 +58,7 @@ export async function ngaUid(name: string) {
 
 export async function request(path: string, body: { name?: string; uids?: number[]; uid?: number } = {}) {
   if (path === "read-token") return Response.json({ token: "demo", expires_at: Math.floor(Date.now() / 1000) + 3600 });
+  if (path === "users/words") return Response.json(demoWords(body.uid!));
 
   const uid = body.uids?.[0];
   await new Promise((resolve) => setTimeout(resolve, uid === 81000000008 ? 3500 : 180));

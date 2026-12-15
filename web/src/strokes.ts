@@ -3,6 +3,13 @@ const BAND_BOX = "M1 4.4Q100 -3.7 199 3.1L198 21.3Q100 21.3 0 24Z";
 const TAB_INK_H = 8, INK_PAD = 6, INK_FLOAT = 1.5, INK_END = 1.8, INK_MID = 2.6;
 const n = (v: number) => +v.toFixed(2);
 
+export function band(x: number, y: number, w: number, h: number) {
+  const thickness = h * BAND_COVER + 1;
+  const bottom = y + h, top = bottom + 0.75 - thickness;
+  return `M${n(x - 1)} ${n(top + 0.2 * thickness)}Q${n(x + w / 2)} ${n(top - 0.17 * thickness)} ${n(x + w + 1)} ${n(top + 0.14 * thickness)}`
+    + `L${n(x + w)} ${n(bottom + 0.5)}Q${n(x + w / 2)} ${n(bottom + 0.5)} ${n(x - 2)} ${n(bottom + 1.5)}Z`;
+}
+
 export function svgUrl(path: string, width: number, height: number) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" preserveAspectRatio="none"><path d="${path}"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
@@ -47,4 +54,5 @@ export function applyStrokes(root: HTMLElement) {
   const em = (v: number) => `${n(v / 100)}em`;
   style.setProperty("--ink-under", em(m.fontBoundingBoxDescent - m.actualBoundingBoxDescent));
   style.setProperty("--ink-h", em(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
+  style.setProperty("--ink-box", em(m.fontBoundingBoxAscent + m.fontBoundingBoxDescent));
 }

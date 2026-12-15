@@ -269,6 +269,9 @@ importers:
       astro:
         specifier: 7.5.0
         version: 7.5.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      fontkitten:
+        specifier: 1.0.3
+        version: 1.0.3
       happy-dom:
         specifier: 21.0.4
         version: 21.0.4

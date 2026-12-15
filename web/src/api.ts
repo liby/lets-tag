@@ -1,4 +1,4 @@
-import { InstallChallenge, ReadTokenError, ReadTokenResponse, UsersResponse } from "@lets-tag/shared";
+import { InstallChallenge, ReadTokenError, ReadTokenResponse, UsersResponse, UserWords } from "@lets-tag/shared";
 import { z } from "zod/mini";
 import { apiBase } from "./config.ts";
 import { proofOfWork, turnstile } from "./proof.ts";
@@ -97,3 +97,4 @@ async function users(action: string, body: object) {
 
 export const lookup = async (uid: number) => UsersResponse.parse(await users("lookup", { uids: [uid] }));
 export const byName = async (name: string) => UsersResponse.parse(await users("by-name", { name }));
+export const words = async (uid: number) => UserWords.parse(await users("words", { uid }));

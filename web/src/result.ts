@@ -47,8 +47,16 @@ export function renderResult(target: HTMLElement, person: Person, { users, table
 
   if (switcher) target.append(switcher);
   if (!card && name) target.append(el("p", "status", cardStatus(undefined, true)!));
+  const cloud = el("section", "panel");
+  cloud.id = "word-cloud";
+  cloud.setAttribute("aria-live", "off");
+  let dropCloud: () => void;
   if (card) {
     const labels = visibleLabels(card, true);
+    const wordsTab: Section = {
+      key: "cloud", title: "词云", panel: cloud,
+      help: ["提到它的回复越多，词越大。颜色只看排名，和立场无关。", "服务器首次收到回复后的 30 天内可看摘录，之后只显示日期和原帖链接。"],
+    };
     const stamps = el("section", "panel");
     for (const { name, dir, tier, evidence } of labels) {
       const text = labelText(name, dir);
@@ -70,7 +78,7 @@ export function renderResult(target: HTMLElement, person: Person, { users, table
         `${counts}。成分表 ${generated(table.generated_at)} 生成 · 规则 ${table.rule_ver}`,
       ],
     };
-    const sections = [labelsTab];
+    const sections = [wordsTab, labelsTab];
     const posts = el("section", "panel persona");
     const help: string[] = [];
     if (card.style) {
@@ -89,7 +97,11 @@ export function renderResult(target: HTMLElement, person: Person, { users, table
     if (card.declared.length || related.length) help.push(postHelp);
     if (posts.childElementCount) sections.push({ key: "posts", title: "人设", panel: posts, help });
 
-    resultTabs(target, sections);
+    cloud.append(el("p", "loading", "正在加载词云…"));
+    dropCloud = resultTabs(target, sections);
+  } else {
+    target.append(cloud);
+    dropCloud = () => cloud.remove();
   }
-  return { name: display || "" };
+  return { name: display || "", cloud, dropCloud };
 }

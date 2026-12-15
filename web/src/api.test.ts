@@ -48,7 +48,7 @@ it("retries a rejected Turnstile ticket with a fresh ticket, then reuses the rea
 });
 
 it("shares a refresh across concurrent 401s and only retries each request once", async () => {
-  const { lookup, byName } = await import("./api.ts");
+  const { lookup, words } = await import("./api.ts");
   let issuedCount = 0;
   fetchMock.mockImplementation(async (url, init) => {
     if (String(url).endsWith("/read-token")) return issued(String(++issuedCount));
@@ -57,10 +57,10 @@ it("shares a refresh across concurrent 401s and only retries each request once",
     }
     return Response.json({ error: "unauthorized" }, { status: 401 });
   });
-  const results = await Promise.allSettled([lookup(81000000001), byName("纸鸢七号")]);
+  const results = await Promise.allSettled([lookup(81000000001), words(81000000001)]);
   expect(results).toMatchObject([
     { status: "fulfilled" },
-    { status: "rejected", reason: { name: "ApiError", path: "users/by-name", status: 401 } },
+    { status: "rejected", reason: { name: "ApiError", path: "users/words", status: 401 } },
   ]);
   expect(issuedCount).toBe(2);
   expect(fetchMock).toHaveBeenCalledTimes(6);

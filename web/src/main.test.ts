@@ -5,6 +5,8 @@ import { ngaUid } from "./nga.ts";
 vi.mock("./nga.ts", () => ({ ngaUid: vi.fn() }));
 vi.mock("./proof.ts", () => ({ turnstile: async () => "ticket" }));
 const fetchMock = vi.fn<typeof fetch>();
+const fetchWords = vi.fn<typeof fetch>();
+const loadFont = vi.fn(async function (this: FontFace) { return this; });
 const table = { version: "sample", rule_ver: "winter", generated_at: 100 };
 const person = { card: null, names: { current: "纸鸢七号", former: ["晴天饼干"], seen_at: 80 } };
 const holder = { ...person, names: { ...person.names, current: "晴天饼干", former: [] } };
@@ -20,8 +22,12 @@ beforeEach(() => {
       actualBoundingBoxAscent: 79, actualBoundingBoxDescent: 10,
     }),
   } as CanvasRenderingContext2D);
+  vi.stubGlobal("FontFace", class { load = loadFont; });
+  Object.assign(document, { fonts: new Set() });
   localStorage.clear();
-  vi.stubGlobal("fetch", fetchMock);
+  fetchWords.mockImplementation(async () => Response.json({ replies: 0, words: [], posts: [] }));
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+    url.endsWith("/words") ? fetchWords(url, init) : fetchMock(url, init));
   const template = document.createElement("template");
   template.innerHTML = html;
   document.body.replaceChildren(template.content.querySelector("main")!);
@@ -238,14 +244,17 @@ it("uses only a unique current name in the server index when NGA fails", async (
   await vi.waitFor(() => expect(result.textContent).toContain("要查哪位"));
 });
 
-it("ignores late results after a new search", async () => {
+it("starts the brush font, words and lookup together and ignores late results after a new search", async () => {
   let finish!: (response: Response) => void;
   const old = new Promise<Response>((resolve) => { finish = resolve; });
   fetchMock.mockImplementation(async (_, init) =>
     init?.body === '{"uids":[81000000001]}' ? old : users({ 81000000002: person }));
   await import("./main.ts");
+  expect(loadFont).not.toHaveBeenCalled();
   paste("81000000001");
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(fetchWords).toHaveBeenCalledTimes(1);
+  expect(loadFont).toHaveBeenCalledOnce();
   paste("81000000002");
   await vi.waitFor(() => expect(result.textContent).toContain("纸鸢七号"));
   finish(users());
@@ -253,7 +262,45 @@ it("ignores late results after a new search", async () => {
   expect(result.textContent).toContain("81000000002");
 });
 
-it("distinguishes tentative seals from confirmed ones", async () => {
+it("loads the brush on retry after the font and lookup both failed", async () => {
+  loadFont.mockRejectedValueOnce(new Error("Offline"));
+  fetchMock.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce(users({ 81000000001: person }));
+  fetchWords.mockImplementation(async () => word("团战"));
+  await import("./main.ts");
+  paste("81000000001");
+  await vi.waitFor(() => expect(result.textContent).toContain("重试"));
+  result.querySelector("button")!.click();
+  await vi.waitFor(() => {
+    const cloud = result.querySelector<HTMLElement>(".lt-cloud");
+    expect(cloud?.style.getPropertyValue("--brush")).toContain("Ma Shan Zheng");
+  });
+  expect(document.fonts.size).toBe(1);
+});
+
+function word(text: string) {
+  return Response.json({
+    replies: 1,
+    words: [{ text, kind: "game", n: 1, posts: [0] }],
+    posts: [{ pid: 82000000001, tid: 83000000001, posted_at: 1797000000, excerpts: [] }],
+  });
+}
+
+it("shows the card before words arrive and never puts old words on a new card", async () => {
+  let finish!: (response: Response) => void;
+  fetchWords.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValueOnce(word("团战"));
+  fetchMock.mockImplementation(async () => users({ 81000000001: person, 81000000002: person }));
+  await import("./main.ts");
+  paste("81000000001");
+  await vi.waitFor(() => expect(result.textContent).toContain("81000000001"));
+  paste("81000000002");
+  await vi.waitFor(() => expect(result.querySelector("#word-cloud .lt-key b")?.textContent).toBe("团战"));
+  finish(word("打野"));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(result.querySelector("#word-cloud .lt-key b")?.textContent).toBe("团战");
+  expect(fetchWords.mock.calls.map(([, init]) => init?.body)).toEqual(['{"uid":81000000001}', '{"uid":81000000002}']);
+});
+
+it("distinguishes tentative seals from confirmed ones even without a word cloud", async () => {
   const card = {
     labels: [
       { name: "北岸队", dir: 1, tier: 2, n: 5, evidence: [] },
@@ -269,6 +316,7 @@ it("distinguishes tentative seals from confirmed ones", async () => {
   expect(confirmed!.className).not.toBe(tentative!.className);
   expect(result.querySelector<HTMLElement>("[role=tablist]")!.hidden).toBe(true);
   expect(confirmed!.closest("[hidden]")).toBeNull();
+  expect(result.querySelector("#word-cloud")).toBeNull();
 });
 
 it("shows every label at once and keeps related links on their own tab", async () => {
@@ -286,6 +334,17 @@ it("shows every label at once and keeps related links on their own tab", async (
   expect(result.querySelector("#panel-posts:not([hidden]) a")?.getAttribute("href")).toBe("https://ngabbs.com/read.php?pid=82000000002");
 });
 
+it("hides a failed cloud but still loads words on the next search", async () => {
+  fetchWords.mockResolvedValueOnce(new Response(null, { status: 404 })).mockResolvedValueOnce(word("对线"));
+  fetchMock.mockImplementation(async () => users({ 81000000001: person }));
+  await import("./main.ts");
+  paste("81000000001");
+  await vi.waitFor(() => expect(result.textContent).toContain("纸鸢七号"));
+  expect(result.querySelector("#word-cloud")).toBeNull();
+  paste("81000000001");
+  await vi.waitFor(() => expect(result.textContent).toContain("对线"));
+});
+
 const withPosts = { ...person, card: { labels: [], declared: [82000000001], activity: { replies: 2 }, style: null } };
 
 it("closes the footer's opt-out note when navigating back from a result", async () => {
@@ -300,17 +359,30 @@ it("closes the footer's opt-out note when navigating back from a result", async 
   await vi.waitFor(() => expect(question.getAttribute("aria-expanded")).toBe("false"));
 });
 
+it("shows the card instead of a cloud with unassigned excerpt marks", async () => {
+  fetchWords.mockResolvedValueOnce(Response.json({
+    replies: 1,
+    words: [{ text: "团战", kind: "game", n: 1, posts: [0] }],
+    posts: [{ pid: 82000000001, tid: 83000000001, posted_at: 1797000000, excerpts: [{ text: "团战", marks: [[0, 2]] }] }],
+  }));
+  fetchMock.mockResolvedValueOnce(users({ 81000000001: withPosts }));
+  await import("./main.ts");
+  paste("81000000001");
+  await vi.waitFor(() => expect(result.querySelector("#panel-labels:not([hidden])")?.textContent).toContain("有迹可循"));
+});
+
 it("opens a tab link and roves focus and panels without adding history entries", async () => {
   history.replaceState(null, "", "?uid=81000000001&tab=labels");
   const length = history.length;
+  fetchWords.mockResolvedValueOnce(word("团战"));
   const card = { ...withPosts.card, declared: [], style: "neutral" };
   fetchMock.mockResolvedValueOnce(users({ 81000000001: { ...person, card } }));
   await import("./main.ts");
-  await vi.waitFor(() => expect(result.querySelector("#tab-labels")).not.toBeNull());
+  await vi.waitFor(() => expect(result.querySelector(".lt-key")).not.toBeNull());
   const tabs = [...result.querySelectorAll<HTMLButtonElement>("[role=tablist] [role=tab]")];
-  const [labels, posts] = tabs;
-  expect(tabs.map((tab) => tab.textContent)).toEqual(["成分", "人设"]);
-  expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1]);
+  const [cloud, labels, posts] = tabs;
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["词云", "成分", "人设"]);
+  expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
   expect(result.querySelector("[role=tabpanel]:not([hidden])")!.textContent).toBe("初来乍到");
   expect(result.querySelector("#panel-posts")!.textContent).toBe("江湖人称端水大师");
   const trigger = result.querySelector<HTMLButtonElement>(".who button")!;
@@ -322,9 +394,9 @@ it("opens a tab link and roves focus and panels without adding history entries",
   trigger.click();
   labels!.focus();
   for (const [key, tab, suffix] of [
-    ["ArrowRight", posts, "&tab=posts"], ["ArrowRight", labels, "&tab=labels"],
+    ["ArrowRight", posts, "&tab=posts"], ["ArrowRight", cloud, ""],
     ["ArrowLeft", posts, "&tab=posts"], ["ArrowLeft", labels, "&tab=labels"],
-    ["Home", labels, "&tab=labels"], ["End", posts, "&tab=posts"],
+    ["Home", cloud, ""], ["End", posts, "&tab=posts"],
   ] as const) {
     document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
     expect(document.activeElement).toBe(tab);
@@ -337,4 +409,18 @@ it("opens a tab link and roves focus and panels without adding history entries",
     expect(location.search).toBe("?uid=81000000001" + suffix);
   }
   expect(history.length).toBe(length);
+});
+
+it("keeps a posts link selected when the empty cloud disappears", async () => {
+  history.replaceState(null, "", "?uid=81000000001&tab=posts");
+  let finish!: (response: Response) => void;
+  fetchWords.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  fetchMock.mockResolvedValueOnce(users({ 81000000001: withPosts }));
+  await import("./main.ts");
+  const active = () => result.querySelector("[role=tabpanel]:not([hidden])");
+  await vi.waitFor(() => expect(active()?.textContent).toBe("自报家门1"));
+  finish(Response.json({ replies: 0, words: [], posts: [] }));
+  await vi.waitFor(() => expect(result.querySelector("#word-cloud")).toBeNull());
+  expect(active()?.querySelector("a")?.getAttribute("aria-label")).toBe("自报家门 1");
+  expect(location.search).toBe("?uid=81000000001&tab=posts");
 });

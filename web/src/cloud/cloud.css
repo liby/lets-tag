@@ -1,0 +1,88 @@
+.lt-cloud {
+  --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --quote-lines: 3;
+  container-type: inline-size;
+}
+.lt-cloud[aria-busy] :is(.lt-row, .lt-key, .lt-patterns summary strong) { visibility: hidden; }
+:is(.lt-step, .lt-groups)[hidden] { display: none; }
+
+.lt-groups { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
+.lt-groups button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--sand);
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--oak);
+  white-space: nowrap;
+}
+.lt-groups span { font-size: 12px; font-variant-numeric: tabular-nums; }
+.lt-groups button:is(:hover, :focus-visible, :active) { background: var(--hover); }
+.lt-groups button[aria-pressed="true"] { background: #efdbb5; }
+@media (pointer: coarse) { .lt-groups button { min-height: 36px; } }
+@media (max-width: 360px) {
+  .lt-groups { gap: 4px; }
+  .lt-groups button { padding: 0 7px; font-size: 13px; }
+}
+
+.lt-words { margin: 12px 0 10px; }
+.lt-art { position: relative; touch-action: manipulation; }
+.lt-art .lt-word { min-height: 0; position: absolute; display: block; line-height: 0; border-radius: 3px; }
+.lt-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lt-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; padding: 14px 0 12px; }
+.lt-row .lt-word { position: relative; z-index: 0; font: 400 24px/1.25 var(--brush, serif); color: var(--word); }
+.lt-row .lt-word:first-child { font-size: 26px; }
+.lt-rest { padding-top: 0; }
+.lt-rest .lt-word, .lt-rest .lt-word:first-child { font-size: 15px; }
+
+.lt-art .lt-word::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--marker);
+  mask: var(--word-band) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.lt-word::before {
+  transform: scaleX(0.86);
+  transform-origin: 10% center;
+  opacity: 0;
+}
+.lt-word[aria-checked="true"]::before { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .lt-word::before { transition: opacity var(--duration-micro) ease-out, transform var(--duration-micro) ease-out; }
+}
+
+@container (min-width: 530px) {
+  .lt-quote, .lt-example { --quote-lines: 2; }
+}
+.lt-piece { border-top: 1px dashed var(--dash); padding-top: 12px; }
+.lt-key { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: var(--hit); }
+.lt-more { min-height: 1lh; margin-left: 4px; color: var(--oak); font-size: 14px; white-space: nowrap; }
+.lt-more:empty { display: none; }
+.lt-key b { font: 400 clamp(20px, 5vw, 24px)/1.25 var(--brush, serif); color: var(--word); }
+.lt-key span { font-size: 13px; color: var(--oak); }
+.lt-quote { min-height: calc(var(--quote-lines) * 1lh + 16px); font: 16px/1.65 var(--sans); color: #433124; padding: 8px 0; }
+.lt-cloud mark { font-weight: 600; color: var(--word); background: none; position: relative; isolation: isolate; white-space: nowrap; }
+.lt-foot { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; min-height: 44px; color: var(--oak); font-size: 13px; white-space: nowrap; }
+.lt-foot time { font-variant-numeric: tabular-nums; }
+@container (width < 300px) {
+  .lt-foot { column-gap: 4px; font-size: 12px; }
+}
+.lt-foot a { display: inline-flex; align-items: center; min-height: 44px; }
+.lt-step { display: flex; align-items: center; margin-left: auto; font-variant-numeric: tabular-nums; }
+.lt-step span { width: 6ch; text-align: center; }
+.lt-patterns { padding: 6px 0 10px; }
+.lt-patterns details { border-bottom: 1px dashed var(--dash); padding: 4px 0; }
+.lt-patterns details:last-child { border-bottom: 0; }
+.lt-patterns summary { width: 100%; min-height: 44px; }
+.lt-patterns summary strong { font: 400 clamp(20px, 5.5vw, 25px)/1.25 var(--brush, serif); color: var(--word); }
+.lt-patterns summary small { margin-left: auto; font-size: 12px; }
+.lt-patterns summary:is(:hover, :focus-visible, :active) strong { color: inherit; }
+:is(.lt-row .lt-word, .lt-key b, .lt-patterns summary strong).latin { font-family: var(--sans); font-weight: 700; }
+.lt-example[hidden], .lt-quote[hidden] { display: block; visibility: hidden; }
+.lt-example { min-height: calc(var(--quote-lines) * 1lh + 10px); padding: 4px 0 6px; font: 15px/1.65 var(--sans); color: #432f20; }
