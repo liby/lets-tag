@@ -13,14 +13,14 @@ describe("floorTags", () => {
     const c = card([label("BLG", 1, 1, 20), label("JDG", -1, 2, 1), label("TES", -1, 2, 5), label("T1", -1, 2, 3)]);
     expect(visibleLabels(c, true).map((l) => l.name)).toEqual(["TES", "T1", "JDG", "BLG"]);
     const floor = floorTags(c, { ...opts, showMid: true });
-    expect(floor.tags.map((t) => t.text)).toEqual(["TES 黑", "T1 黑", "JDG 黑"]);
+    expect(floor.tags.map((t) => t.text)).toEqual(["TES黑", "T1黑", "JDG黑"]);
     expect(floor.more).toBe(true);
     expect(floorTags(c, opts).more).toBe(false);
   });
 
   it.each([1, 2] as const)("breaks tier %i ties by side and then name", (tier) => {
     const c = card([label("AL", -1, tier), label("TES", 1, tier), label("JDG", 1, tier)]);
-    expect(floorTags(c, { ...opts, showMid: true }).tags.map((t) => t.text)).toEqual(["JDG 粉", "TES 粉", "AL 黑"]);
+    expect(floorTags(c, { ...opts, showMid: true }).tags.map((t) => t.text)).toEqual(["JDG粉", "TES粉", "AL黑"]);
   });
 
   it("keeps a single tentative remark on the card and out of floor and page counts", () => {
@@ -39,7 +39,7 @@ describe("floorTags", () => {
   it("hides mid-confidence and disputed labels unless mid is switched on", () => {
     const c = card([label("BLG", 1, 1), label("TES", -1, 2, 10, true)]);
     expect(floorTags(c, opts).tags).toEqual([]);
-    expect(floorTags(c, { ...opts, showMid: true }).tags).toEqual([{ text: "BLG 粉", dir: 1, mid: true }]);
+    expect(floorTags(c, { ...opts, showMid: true }).tags).toEqual([{ text: "BLG粉", dir: 1, mid: true }]);
   });
 
 
@@ -47,7 +47,7 @@ describe("floorTags", () => {
     const c = card([], { style: "neutral" });
     expect(floorTags(c, opts).tags).toEqual([]);
     expect(floorTags(c, { ...opts, showStyle: true }).tags[0]!.text).toBe("端水大师");
-    expect(floorTags(card([label("BLG", 1, 2)], { style: "troll" }), { ...opts, showStyle: true }).tags.map((t) => t.text)).toEqual(["BLG 粉"]);
+    expect(floorTags(card([label("BLG", 1, 2)], { style: "troll" }), { ...opts, showStyle: true }).tags.map((t) => t.text)).toEqual(["BLG粉"]);
   });
 });
 
@@ -95,7 +95,7 @@ describe("headcount", () => {
 
   it("says the sample is too thin below 10 identified people or when one author holds over 30% of all replies, anonymous ones included", () => {
     expect(headcount(crowd(9), 0, opts)).toMatchObject({ ok: false, identified: 9 });
-    expect(headcount([...crowd(10), person([], 5)], 0, opts)).toMatchObject({ ok: false, why: "一个人发了本页超过 30% 的回帖" });
+    expect(headcount([...crowd(10), person([], 5)], 0, opts)).toMatchObject({ ok: false, why: "本页超过 30% 的回复来自同一人" });
     expect(headcount([...crowd(10), person([], 4)], 0, opts)).toMatchObject({ ok: true });
     expect(headcount([...crowd(9), person([label("BLG", 1, 2)], 5)], 6, opts)).toMatchObject({ ok: true }); // 5 of 20
     expect(headcount([...crowd(9), person([label("BLG", 1, 2)], 5)], 0, opts)).toMatchObject({ ok: false }); // 5 of 14

@@ -22,7 +22,7 @@ describe("parseHaunts", () => {
     expect(parseHaunts(wrap({ error: { 0: "2048:你必须登录" } }))).toEqual({ error: "登录 NGA 后才能查" });
     expect(parseHaunts(wrap({ error: { 0: "2048:无此用户" } }))).toEqual({ error: "找不到这个账号" });
     expect(parseHaunts(wrap({ error: { 0: "2048:服务器忙" } }))).toEqual({ error: "NGA 暂时无法查询，请稍后再试" });
-    expect(parseHaunts("<html>503</html>")).toEqual({ error: "暂时无法读取回帖记录，请稍后再试" });
+    expect(parseHaunts("<html>503</html>")).toEqual({ error: "暂时无法读取回复记录，请稍后再试" });
   });
 
   it("links the latest reply per LoL thread, skipping opening posts and keeping the page count", () => {

@@ -50,7 +50,7 @@ describe("renderCard", () => {
       style: null, declared: [], activity: { replies: 1 },
     };
     const history = { replies: 0, since: null, boards: [] };
-    expect(profile(history, c, undefined, true).textContent).toContain("TES 黑 疑似，证据 1");
+    expect(profile(history, c, undefined, true).textContent).toContain("TES黑 疑似，证据 1");
     const el = profile(history, c);
     expect(el.textContent).toContain("有迹可循");
     expect(el.textContent).not.toContain("TES");
@@ -76,7 +76,7 @@ describe("renderCard", () => {
       cardOnly: [{ name: "Wei", dir: -1, tier: 1, n: 1, evidence: [53] }],
     };
     const shown = profile(history, card, undefined, true);
-    expect(shown.textContent).toContain("Wei 黑 疑似，证据 1");
+    expect(shown.textContent).toContain("Wei黑 疑似，证据 1");
     expect([...shown.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/read.php?pid=53", "/read.php?pid=64"]);
     expect(shown.textContent).toContain("查错了");
     const hidden = cardText(history, card);

@@ -15,7 +15,7 @@ interface Topic {
   __P?: { postdate?: number | string; pid?: number | string };
 }
 
-const READ_ERROR = "暂时无法读取回帖记录，请稍后再试";
+const READ_ERROR = "暂时无法读取回复记录，请稍后再试";
 
 export function parseHaunts(text: string): Haunts {
   let data: { data?: { __T?: Record<string, Topic> }; error?: Record<string, string> };

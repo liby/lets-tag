@@ -1,14 +1,33 @@
 # Let's Tag maintenance
 
-Coding agents maintain this repository, and it is public. `README.md` is the installation guide and links to the privacy policy at `docs/privacy.md`. Keep its 「隐私和数据」 heading for existing store links. `docs/development.md` covers builds and tests. `docs/design.md` owns the product rules, `server/README.md` owns running, deploying and operating the server, and `glossary/README.md` owns the glossary format.
+Coding agents maintain this repository, and it is public.
+
+## Documentation
+
+Write `README.md` and `docs/` in Chinese. Use English for `server/README.md`, `glossary/README.md`, code comments and commit messages.
+
+`README.md` is the installation guide. Keep the 「安装」 heading for the website and 「隐私和数据」 for existing store links. Link to the policy in `docs/privacy.md`.
+
+Write short sentences for NGA readers. Follow 「措辞和样子」 in `docs/design.md` for all reader-facing text, including store copy and share images.
+
+When a product rule changes, update `docs/design.md` in the same change. State each rule once with its reason and name the constant behind each number.
+
+Link to `docs/development.md` for builds and tests, `server/README.md` for server setup, deployment and operations, and `glossary/README.md` for the glossary format.
 
 ## Before committing
 
-Check the staged diff: real thread or reply text, real NGA uids, pids and tids, saved pages, operator script outputs, label tables, database dumps and keys never enter the repository, not even in a test, comment or commit message. Tests and fixtures use invented data.
+Check the staged diff and commit message. Never include real thread or reply text, real NGA uids, pids or tids, saved pages, operator script outputs, label tables, database dumps or keys, even in tests or comments. Use invented data for tests, fixtures and screenshots.
 
-A change to what the extension uploads, what is sent to a model, or how long the server keeps it updates 「隐私和数据」 in `README.md`, `docs/privacy.md`, the welcome page's summary (`extension/entrypoints/welcome/`) and the store answers in `extension/store/listing.md` in the same change: they are promises readers rely on, and the store rejects or removes an extension whose disclosure does not match what it does. A change to a product rule updates `docs/design.md`, which states each rule once with its reason and names the constant that holds any number.
+Commit only binaries the build or runtime needs. Keep screenshot generators local and link from `README.md` to GitHub issue attachments for screenshots, store images and other showcase media.
 
-`README.md` and `docs/` are written in Chinese; `server/README.md`, `glossary/README.md`, code comments and commit messages in English. Use Conventional Commits.
+If you change what the extension uploads, what a model receives, what the website reveals about an account or how long the server keeps data, update all four disclosures in the same change. The store can reject or remove the extension if its disclosures differ from its behavior.
+
+- 「隐私和数据」 in `README.md`
+- `docs/privacy.md`
+- The welcome summary in `extension/entrypoints/welcome/`
+- The store answers in `extension/store/listing.md`
+
+Use Conventional Commits.
 
 ## Production
 

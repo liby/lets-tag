@@ -148,7 +148,7 @@ describe("labels", () => {
     expect(card.labels).toEqual([]);
     expect(card.cardOnly).toEqual([{ name: "BLG", dir: 1, tier: 1, n: 1, evidence: [r.pid] }]);
     expect(card.related).toEqual([r.pid]);
-    expect(run([r], ["1\u0000BLG 粉"]).get(1)!.cardOnly?.[0]?.disputed).toBe(true);
+    expect(run([r], ["1\u0000BLG粉"]).get(1)!.cardOnly?.[0]?.disputed).toBe(true);
     expect(run([{ ...r, hasImage: true }]).get(1)!.cardOnly).toBeUndefined();
     const unsure = { ...r, classification: { ...r.classification!, unconfirmed: [BLG.key] } };
     expect(run([unsure]).get(1)!.cardOnly).toBeUndefined();
@@ -218,7 +218,7 @@ describe("current period", () => {
 
   it("marks a label disputed by its label text", () => {
     const rows = spread(1, 9, 3, "2026-10-20", [BLG], FAN, 10);
-    expect(run(rows, ["1\u0000BLG 粉"]).get(1)!.labels.map((l) => [l.name, l.disputed])).toEqual([["BLG", true]]);
+    expect(run(rows, ["1\u0000BLG粉"]).get(1)!.labels.map((l) => [l.name, l.disputed])).toEqual([["BLG", true]]);
     expect(labels(rows)[0]!.disputed).toBeUndefined();
   });
 });

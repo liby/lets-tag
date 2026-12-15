@@ -67,24 +67,24 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   const page = await session.context.newPage();
   await page.goto(fixture.url);
 
-  const order = ["TES 黑", "BLG 粉", "JDG 黑"];
+  const order = ["TES黑", "BLG粉", "JDG黑"];
   await expect(page.locator(`#posterinfo${a!.i} .tag`)).toHaveText(order);
   await expect(page.locator(`#posterinfo${a!.i} .more`)).toHaveCount(0);
-  await expect(page.locator(`#posterinfo${b!.i} .tag.mid`)).toHaveText(["WBG 粉?"]);
-  await expect(page.locator(`#posterinfo${c!.i} .tag`)).toHaveText(["WBG 粉"]);
+  await expect(page.locator(`#posterinfo${b!.i} .tag.mid`)).toHaveText(["WBG粉?"]);
+  await expect(page.locator(`#posterinfo${c!.i} .tag`)).toHaveText(["WBG粉"]);
 
   // Card on hover: one card per page, shown and hidden in place.
   const cardBox = page.locator(".card");
   await page.locator(`#postauthor${b!.i}`).hover();
   await expect(cardBox).toBeVisible();
-  await expect(cardBox).toContainText("WBG 粉 疑似，证据");
+  await expect(cardBox).toContainText("WBG粉 疑似，证据");
   await page.mouse.move(0, 0);
   await expect(cardBox).toBeHidden();
   await page.locator(`#postauthor${a!.i}`).hover();
   await expect(cardBox).toBeVisible();
   await expect(cardBox.locator(".grid b")).toHaveText(order);
   await expect(cardBox.getByText("发言 1", { exact: true }).getByRole("link", { name: "1" })).toHaveAttribute("href", `/read.php?pid=${a!.pid}`);
-  await expect(cardBox).toContainText("BLG 粉 实锤，证据 1");
+  await expect(cardBox).toContainText("BLG粉 实锤，证据 1");
 
   const note = cardBox.getByRole("textbox", { name: "小本本" });
   const height = await note.evaluate((el) => el.clientHeight);
@@ -113,8 +113,8 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await page.locator(`#postauthor${b!.i}`).hover();
   await expect(cardBox).toContainText("TA 的成分已隐藏");
   await cardBox.getByRole("button", { name: "恢复显示" }).click();
-  await expect(cardBox).toContainText("WBG 粉 疑似，证据");
-  await expect(page.locator(`#posterinfo${b!.i} .tag`)).toHaveText(["WBG 粉?"]);
+  await expect(cardBox).toContainText("WBG粉 疑似，证据");
+  await expect(page.locator(`#posterinfo${b!.i} .tag`)).toHaveText(["WBG粉?"]);
   await page.mouse.move(0, 0);
 
   // Thread bar: three identified people are too few to count. NGA's hot replies are asked about only on click, without
@@ -202,14 +202,14 @@ test("tags, card, thread bar and delayed upload on a real thread page", async ()
   await expect(page.locator("[data-lets-tag]")).toHaveCount(0);
   await storageSet(session.sw, "settings", settings(false));
   await expect(page.locator(".bar")).toHaveCount(1);
-  await expect(page.locator(`#posterinfo${c!.i} .tag`)).toHaveText(["WBG 粉"]);
+  await expect(page.locator(`#posterinfo${c!.i} .tag`)).toHaveText(["WBG粉"]);
 });
 
 test("tags a page NGA swaps in place, once, keeping its hot replies open", async () => {
   const page = await session.context.newPage();
   await page.goto(fixture.url);
   const tags = page.locator(`#posterinfo${c!.i} .tag`);
-  await expect(tags).toHaveText(["WBG 粉"]);
+  await expect(tags).toHaveText(["WBG粉"]);
   await page.getByRole("button", { name: "查看风向" }).click();
   const hotLine = page.locator(`#postcommentcontentandsubject__${hotPids[0]} .hotline`);
   await expect(hotLine).toHaveText("风向：反驳楼主，向着 Wei");
@@ -220,7 +220,7 @@ test("tags a page NGA swaps in place, once, keeping its hot replies open", async
     next.querySelectorAll("[data-lets-tag]").forEach((e) => e.remove());
     old.replaceWith(next);
   });
-  await expect(tags).toHaveText(["WBG 粉"]);
+  await expect(tags).toHaveText(["WBG粉"]);
   await expect(page.locator(`#posterinfo${c!.i} [data-row]`)).toHaveCount(1);
   await expect(page.locator(".bar")).toHaveCount(1);
   await expect(hotLine).toHaveText("风向：反驳楼主，向着 Wei");

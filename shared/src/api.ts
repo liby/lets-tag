@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 /** NGA boards the extension works on, fid → name, in the order the settings page lists them. */
 export const BOARDS: ReadonlyMap<number, string> = new Map([
@@ -16,9 +16,11 @@ export const OPTOUT_DAYS = 30;
 /** Feedback from this many distinct installs on one uid + label marks it disputed. */
 export const DISPUTE_INSTALLS = 3;
 
-const uid = z.number().int().positive();
-const pid = z.number().int().nonnegative(); // the opening post of a thread has pid 0
-const nickname = z.string().max(NAME_MAX);
+const positive = z.int().check(z.positive());
+const nonnegative = z.int().check(z.nonnegative());
+export const uid = positive;
+const pid = nonnegative; // the opening post of a thread has pid 0
+const nickname = z.string().check(z.maxLength(NAME_MAX));
 
 /** 1 = 粉, -1 = 黑. */
 const Dir = z.union([z.literal(1), z.literal(-1)]);
@@ -28,19 +30,19 @@ type Dir = z.infer<typeof Dir>;
  * Tag wording: an official name plus 粉 or 黑. Feedback is keyed by the shown text (this or STYLE_TEXT), so rewording
  * either orphans the disputes already filed.
  */
-export const labelText = (name: string, dir: Dir): string => `${name} ${dir > 0 ? "粉" : "黑"}`;
+export const labelText = (name: string, dir: Dir): string => name + (dir > 0 ? "粉" : "黑");
 
 export const STYLE_TEXT = { neutral: "端水大师", troll: "乐子人" } as const;
 
 export const PICTURE_URL_MAX = 500;
 export const PICTURES_MAX = 100;
 /** Each picture's address in a text, one per IMAGE_TEXT in order, "" where the page gave none; absent, the pictures count as unknown. */
-const pictures = z.array(z.string().max(PICTURE_URL_MAX)).max(PICTURES_MAX).optional();
+const pictures = z.optional(z.array(z.string().check(z.maxLength(PICTURE_URL_MAX))).check(z.maxLength(PICTURES_MAX)));
 
 export const Quoted = z.object({
-  pid: pid.nullable(),
-  uid: uid.nullable(),
-  text: z.string().max(1000),
+  pid: z.nullable(pid),
+  uid: z.nullable(uid),
+  text: z.string().check(z.maxLength(1000)),
   images: pictures,
 });
 export type Quoted = z.infer<typeof Quoted>;
@@ -52,11 +54,11 @@ export const IMAGE_TEXT = "[图片]";
 export const ReplyObservation = z.object({
   pid,
   uid,
-  name: nickname.optional(),
-  lou: z.number().int().nonnegative(),
-  postdate: z.number().int().positive(), // unix seconds
-  own_text: z.string().max(5000),
-  quoted: Quoted.nullable(),
+  name: z.optional(nickname),
+  lou: nonnegative,
+  postdate: positive, // unix seconds
+  own_text: z.string().check(z.maxLength(5000)),
+  quoted: z.nullable(Quoted),
   image_only: z.boolean(),
   images: pictures,
 });
@@ -69,70 +71,54 @@ export type ReplyObservation = z.infer<typeof ReplyObservation>;
 export const HotObservation = z.object({
   pid,
   uid,
-  text: z.string().max(5000),
+  text: z.string().check(z.maxLength(5000)),
   image_only: z.boolean(),
 });
 export type HotObservation = z.infer<typeof HotObservation>;
 
 export const ThreadObservation = z.object({
-  tid: z.number().int().positive(),
-  fid: z.number().int(),
-  subject: z.string().max(200),
-  op_excerpt: z.string().max(300),
+  tid: positive,
+  fid: z.int(),
+  subject: z.string().check(z.maxLength(200)),
+  op_excerpt: z.string().check(z.maxLength(300)),
   /** The opening post's author, when this page shows the opening post. */
-  op_uid: uid.nullable(),
-  op_name: nickname.optional(),
-  page: z.number().int().positive(),
-  pages_total: z.number().int().positive(),
-  replies: z.array(ReplyObservation).max(30),
-  hot: z.array(HotObservation).max(HOT_MAX).default([]),
+  op_uid: z.nullable(uid),
+  op_name: z.optional(nickname),
+  page: positive,
+  pages_total: positive,
+  replies: z.array(ReplyObservation).check(z.maxLength(30)),
+  hot: z._default(z.array(HotObservation).check(z.maxLength(HOT_MAX)), []),
 });
 export type ThreadObservation = z.infer<typeof ThreadObservation>;
 
-export const ObserveRequest = z.object({ batch: z.array(ThreadObservation).min(1).max(OBSERVE_MAX_THREADS) });
+export const ObserveRequest = z.object({
+  batch: /* @__PURE__ */ z.array(ThreadObservation).check(z.minLength(1), z.maxLength(OBSERVE_MAX_THREADS)),
+});
 export type ObserveRequest = z.infer<typeof ObserveRequest>;
 
-export const InstallChallenge = z.object({ challenge: z.string(), difficulty: z.number().int() });
+export const InstallChallenge = z.object({ challenge: z.string(), difficulty: z.int() });
 export type InstallChallenge = z.infer<typeof InstallChallenge>;
-export const InstallRequest = z.object({ challenge: z.string(), nonce: z.string().max(32) });
+export const InstallRequest = z.object({ challenge: z.string(), nonce: z.string().check(z.maxLength(32)) });
 export const InstallResponse = z.object({ token: z.string() });
 
-export const ReadTokenRequest = z.union([InstallRequest.strict(), z.strictObject({ turnstile: z.string() })]);
+export const ReadTokenRequest = z.union([z.strictObject(InstallRequest.shape), z.strictObject({ turnstile: z.string() })]);
 export type ReadTokenRequest = z.infer<typeof ReadTokenRequest>;
-export const ReadTokenResponse = z.object({ token: z.string(), expires_at: z.number().int() });
+export const ReadTokenError = z.enum([
+  "bad_request", "turnstile_unavailable", "turnstile_failed",
+  "challenge_malformed", "challenge_signature", "challenge_expired", "challenge_work", "challenge_used",
+]);
+export const ReadTokenResponse = z.object({ token: z.string(), expires_at: z.int() });
 export type ReadTokenResponse = z.infer<typeof ReadTokenResponse>;
 
-/** Counts leading zero bits; the install proof-of-work asks for `difficulty` of them in sha256(challenge + nonce). */
-export function leadingZeroBits(bytes: Uint8Array): number {
-  let bits = 0;
-  for (const b of bytes) {
-    if (b === 0) {
-      bits += 8;
-      continue;
-    }
-    return bits + Math.clz32(b) - 24;
-  }
-  return bits;
-}
-
-export async function solvePow(challenge: string, difficulty: number): Promise<string> {
-  const enc = new TextEncoder();
-  for (let n = 0; ; n++) {
-    const nonce = n.toString(36);
-    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(challenge + nonce)));
-    if (leadingZeroBits(hash) >= difficulty) return nonce;
-  }
-}
-
-/** A stance label. `tier` 2 = high (实锤), 1 = mid (疑似, written 「X 黑?」). */
+/** Tier 2 = 实锤, 1 = 疑似. */
 export const Label = z.object({
   name: z.string(),
   dir: Dir,
   tier: z.union([z.literal(1), z.literal(2)]),
   /** Replies the model is confident about in this direction; it orders labels of the same tier, which rests on soft sums instead. */
-  n: z.number().int(),
-  evidence: z.array(z.number().int()).max(5), // pids
-  disputed: z.boolean().optional(),
+  n: z.int(),
+  evidence: z.array(z.int()).check(z.maxLength(5)), // pids
+  disputed: z.optional(z.boolean()),
 });
 export type Label = z.infer<typeof Label>;
 
@@ -140,44 +126,43 @@ export const MAX_CARD_POSTS = 3;
 export const UserCard = z.object({
   labels: z.array(Label),
   /** Older clients can display anything in labels on the floor. */
-  cardOnly: z.array(Label).optional(),
-  style: z.enum(["neutral", "troll"]).nullable(),
+  cardOnly: z.optional(z.array(Label)),
+  style: z.nullable(z.enum(["neutral", "troll"])),
   /**
    * Floors where the person declared a side, newest first. The card links them and never makes them a tag, because
    * most self-declarations are irony, self-mockery or a disclaimer.
    */
-  declared: z.array(pid).max(MAX_CARD_POSTS),
+  declared: z.array(pid).check(z.maxLength(MAX_CARD_POSTS)),
   /** Original links stay available when the reader hides tentative labels. */
-  related: z.array(pid).max(MAX_CARD_POSTS).optional(),
-  activity: z.object({ replies: z.number().int(), classified: z.number().int().optional() }),
+  related: z.optional(z.array(pid).check(z.maxLength(MAX_CARD_POSTS))),
+  activity: z.object({ replies: z.int(), classified: z.optional(z.int()) }),
 });
 export type UserCard = z.infer<typeof UserCard>;
 
 const TableMeta = z.object({
   version: z.string(),
   rule_ver: z.string(),
-  generated_at: z.number().int(),
+  generated_at: z.int(),
 });
 
 export const UsersLookupRequest = z.object({
-  uids: z.array(uid).min(1).max(LOOKUP_MAX).refine((uids) => new Set(uids).size === uids.length),
+  uids: z.array(uid).check(z.minLength(1), z.maxLength(LOOKUP_MAX), z.refine((uids) => new Set(uids).size === uids.length)),
 });
 export type UsersLookupRequest = z.infer<typeof UsersLookupRequest>;
 
-export const UsersByNameRequest = z.object({ name: z.string().trim().min(1).max(NAME_MAX) });
+export const nameKey = (name: string) => name.replace(/[A-Z]/g, (c) => c.toLowerCase());
+export const UsersByNameRequest = z.object({ name: z.string().check(z.trim(), z.minLength(1), z.maxLength(NAME_MAX)) });
 export type UsersByNameRequest = z.infer<typeof UsersByNameRequest>;
 
 export const UsersResponse = z.object({
   table: TableMeta,
   collect: z.boolean(),
   users: z.record(
-    z.string().regex(/^[1-9]\d*$/),
-    z
-      .object({
-        card: UserCard.nullable(),
-        names: z.object({ current: nickname, former: z.array(nickname), seen_at: z.number().int() }).nullable(),
-      })
-      .refine((user) => user.card !== null || user.names !== null),
+    z.string().check(z.regex(/^[1-9]\d*$/)),
+    z.object({
+      card: z.nullable(UserCard),
+      names: z.nullable(z.object({ current: nickname, former: z.array(nickname), seen_at: z.int() })),
+    }).check(z.refine((user) => user.card !== null || user.names !== null)),
   ),
 });
 export type UsersResponse = z.infer<typeof UsersResponse>;
@@ -188,28 +173,28 @@ export const HotReply = z.object({
   /** false: not enough readers have uploaded this thread's first page with this reply in its hot reply box yet. */
   seen: z.boolean(),
   /** null when the model was not confident or the title makes no claim. */
-  toward_op: z.enum(["agree", "disagree"]).nullable(),
-  side: z.object({ name: z.string(), dir: Dir }).nullable(),
+  toward_op: z.nullable(z.enum(["agree", "disagree"])),
+  side: z.nullable(z.object({ name: z.string(), dir: Dir })),
   image_only: z.boolean(),
   classified: z.boolean(),
 });
 export type HotReply = z.infer<typeof HotReply>;
 
 export const ThreadHotRequest = z.object({
-  tid: z.number().int().positive(),
-  pids: z.array(z.number().int().positive()).max(HOT_MAX),
+  tid: positive,
+  pids: z.array(positive).check(z.maxLength(HOT_MAX)),
 });
 export type ThreadHotRequest = z.infer<typeof ThreadHotRequest>;
 
 export const ThreadHot = z.object({
-  tid: z.number().int(),
-  title_has_claim: z.boolean().nullable(),
-  hot: z.array(HotReply).max(HOT_MAX),
+  tid: z.int(),
+  title_has_claim: z.nullable(z.boolean()),
+  hot: z.array(HotReply).check(z.maxLength(HOT_MAX)),
 });
 export type ThreadHot = z.infer<typeof ThreadHot>;
 
 /** Self-removal is its own request (OptoutRequest), with its own quota. */
-export const FeedbackRequest = z.object({ uid, label: z.string().max(40), reason: z.enum(["stance_wrong", "outdated", "term_wrong"]) });
+export const FeedbackRequest = z.object({ uid, label: z.string().check(z.maxLength(40)), reason: z.enum(["stance_wrong", "outdated", "term_wrong"]) });
 export type FeedbackRequest = z.infer<typeof FeedbackRequest>;
 
 export const OptoutRequest = z.object({ uid });
@@ -218,20 +203,19 @@ export const UserWordsRequest = z.strictObject({ uid });
 export type UserWordsRequest = z.infer<typeof UserWordsRequest>;
 export const EXCERPT_MAX = 160;
 export const WORD_POSTS_MAX = 20;
-const nonnegative = z.int().nonnegative();
 export const UserWords = z.object({
   replies: nonnegative,
   words: z.array(z.object({
     text: z.string(),
     kind: z.enum(["name", "game", "meme", "lead", "tail"]),
-    n: z.int().positive(),
-    posts: z.array(nonnegative).max(WORD_POSTS_MAX),
+    n: positive,
+    posts: z.array(nonnegative).check(z.maxLength(WORD_POSTS_MAX)),
   })),
   posts: z.array(z.object({
     pid,
-    tid: z.int().positive(),
+    tid: positive,
     posted_at: z.int(),
-    excerpts: z.array(z.object({ text: z.string().max(EXCERPT_MAX), marks: z.array(z.tuple([nonnegative, nonnegative, nonnegative])) })),
+    excerpts: z.array(z.object({ text: z.string().check(z.maxLength(EXCERPT_MAX)), marks: z.array(z.tuple([nonnegative, nonnegative, nonnegative])) })),
   })),
 });
 export type UserWords = z.infer<typeof UserWords>;
