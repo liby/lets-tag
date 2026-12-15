@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { DISPUTE_INSTALLS, type UserCard, type UsersResponse } from "@lets-tag/shared";
+import { DISPUTE_INSTALLS, nameKey, type UserCard, type UsersResponse } from "@lets-tag/shared";
 import { aggregate, MAX_AGE_SEC, RULE_VER } from "./aggregate.ts";
 import type { Quorum } from "./config.ts";
 import type { Db } from "./db/client.ts";
@@ -9,8 +9,6 @@ export const TABLE_EVERY_MS = 10 * 60_000;
 const KEEP_VERSIONS_SEC = 48 * 3600;
 
 type Names = NonNullable<UsersResponse["users"][string]["names"]>;
-
-const nameKey = (name: string) => name.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
 export class TableStore {
   private db: Db;

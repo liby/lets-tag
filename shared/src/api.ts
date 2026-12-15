@@ -16,7 +16,7 @@ export const OPTOUT_DAYS = 30;
 /** Feedback from this many distinct installs on one uid + label marks it disputed. */
 export const DISPUTE_INSTALLS = 3;
 
-const uid = z.number().int().positive();
+export const uid = z.number().int().positive();
 const pid = z.number().int().nonnegative(); // the opening post of a thread has pid 0
 const nickname = z.string().max(NAME_MAX);
 
@@ -99,6 +99,10 @@ export const InstallResponse = z.object({ token: z.string() });
 
 export const ReadTokenRequest = z.union([InstallRequest.strict(), z.strictObject({ turnstile: z.string() })]);
 export type ReadTokenRequest = z.infer<typeof ReadTokenRequest>;
+export const ReadTokenError = z.enum([
+  "bad_request", "turnstile_unavailable", "turnstile_failed",
+  "challenge_malformed", "challenge_signature", "challenge_expired", "challenge_work", "challenge_used",
+]);
 export const ReadTokenResponse = z.object({ token: z.string(), expires_at: z.number().int() });
 export type ReadTokenResponse = z.infer<typeof ReadTokenResponse>;
 
@@ -164,6 +168,7 @@ export const UsersLookupRequest = z.object({
 });
 export type UsersLookupRequest = z.infer<typeof UsersLookupRequest>;
 
+export const nameKey = (name: string) => name.replace(/[A-Z]/g, (c) => c.toLowerCase());
 export const UsersByNameRequest = z.object({ name: z.string().trim().min(1).max(NAME_MAX) });
 export type UsersByNameRequest = z.infer<typeof UsersByNameRequest>;
 

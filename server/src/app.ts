@@ -1,6 +1,6 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
 import {
-  FeedbackRequest, InstallRequest, ObserveRequest, OPTOUT_DAYS, OptoutRequest, ReadTokenRequest, ThreadHotRequest, UsersByNameRequest, UsersLookupRequest, UserWordsRequest,
+  FeedbackRequest, InstallRequest, ObserveRequest, OPTOUT_DAYS, OptoutRequest, ReadTokenError, ReadTokenRequest, ThreadHotRequest, UsersByNameRequest, UsersLookupRequest, UserWordsRequest,
 } from "@lets-tag/shared";
 import { DrizzleQueryError } from "drizzle-orm";
 import { Hono, type Context } from "hono";
@@ -22,6 +22,7 @@ import type { TableStore } from "./table.ts";
 import { threadHot } from "./thread.ts";
 import type { Vocabulary } from "./words.ts";
 
+const tokenError = ReadTokenError.enum;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 /** Per-window quotas. Higher = more tolerant of heavy readers and of abuse alike. */
@@ -66,20 +67,20 @@ async function checkTurnstile(secret: string, token: string, ip: string, hosts: 
     });
     if (!res.ok) {
       console.warn("Turnstile unavailable: HTTP", res.status);
-      return "turnstile_unavailable";
+      return tokenError.turnstile_unavailable;
     }
     const result = await res.json() as { success: boolean; hostname: string; "error-codes"?: string[]; metadata?: { result_with_testing_key?: boolean } };
     if (typeof result.success !== "boolean") throw new SyntaxError();
     if (!result.success) {
       const codes = result["error-codes"] ?? [];
-      if (codes.some((code) => code === "invalid-input-response" || code === "timeout-or-duplicate" || code === "missing-input-response")) return "turnstile_failed";
+      if (codes.some((code) => code === "invalid-input-response" || code === "timeout-or-duplicate" || code === "missing-input-response")) return tokenError.turnstile_failed;
       console.warn("Turnstile unavailable:", codes);
-      return "turnstile_unavailable";
+      return tokenError.turnstile_unavailable;
     }
-    if (result.metadata?.result_with_testing_key !== true && !hosts.has(result.hostname)) return "turnstile_failed";
+    if (result.metadata?.result_with_testing_key !== true && !hosts.has(result.hostname)) return tokenError.turnstile_failed;
   } catch (error) {
     console.warn("Turnstile unavailable:", error instanceof Error ? error.name : "unknown");
-    return "turnstile_unavailable";
+    return tokenError.turnstile_unavailable;
   }
 }
 
@@ -105,8 +106,8 @@ export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
 
   async function redeem(req: { challenge: string; nonce: string }, purpose: ChallengePurpose) {
     const check = verifyChallenge(config.secret, req.challenge, req.nonce, nowSec(), purpose);
-    if (!check.ok) return `challenge_${check.reason}`;
-    if (!(await redeemChallenge(db, req.challenge, check.expiresAt))) return "challenge_used";
+    if (!check.ok) return tokenError[`challenge_${check.reason}`];
+    if (!(await redeemChallenge(db, req.challenge, check.expiresAt))) return tokenError.challenge_used;
   }
 
   async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T> | null> {
@@ -150,9 +151,9 @@ export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
   app.post("/v1/read-token", async (c) => {
     take(`read-token:${ip(c)}`, LIMITS.readTokenPerIp);
     const req = await body(c, ReadTokenRequest);
-    if (!req) return c.json({ error: "bad_request" }, 400);
+    if (!req) return c.json({ error: tokenError.bad_request }, 400);
     if ("turnstile" in req) {
-      if (!config.turnstileSecret) return c.json({ error: "turnstile_unavailable" }, 400);
+      if (!config.turnstileSecret) return c.json({ error: tokenError.turnstile_unavailable }, 400);
       const error = await checkTurnstile(config.turnstileSecret, req.turnstile, ip(c), hosts);
       if (error) return c.json({ error }, 400);
     } else {
