@@ -8,6 +8,7 @@ import "../style.css";
 
 const api = URL.parse(apiBase);
 const preview = await getImage({ src: icon, format: "png" });
+const favicon = await getImage({ src: icon, format: "png", width: 64 });
 const title = "红叉区成分表 · Let's Tag";
 const description = "NGA 英雄联盟专区的成分表，输入昵称或 UID，顺手查个成分。仅供娱乐。";
 ---
@@ -20,6 +21,8 @@ const description = "NGA 英雄联盟专区的成分表，输入昵称或 UID，
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={site} />
+    <link rel="icon" type="image/png" sizes="64x64" href={favicon.src} />
+    <link rel="icon" type="image/svg+xml" sizes="any" href={icon.src} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
