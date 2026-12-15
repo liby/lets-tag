@@ -2,6 +2,8 @@
   <img src="docs/header.svg" width="256" alt="红叉区成分表，刷帖时，顺手查个成分">
 </p>
 
+用 NGA App 看帖？打开 [Web 端](https://liby.github.io/lets-tag/)，输入 UID、昵称或粘贴个人主页链接就能查成分。
+
 ## 安装
 
 | 浏览器 | 安装方式 |

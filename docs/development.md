@@ -19,7 +19,7 @@ pnpm test
 
 用 `pnpm -C web dev` 启动网页版，打开终端里以 `/lets-tag/` 结尾的地址。展开「DEV · 虚构样例」就能用虚构数据试查人、分享和出错重试，无需启动服务端。
 
-用 `VITE_API_BASE=http://localhost:7457 pnpm -C web dev` 联调本地服务端。此时按昵称查人会访问 NGA，Turnstile 默认使用 Cloudflare 的测试站点密钥。`pnpm -C web build` 把静态文件写到 `web/dist/`。构建时用 `VITE_API_BASE` 指定服务端地址，默认是 `http://localhost:7457`。
+用 `VITE_API_BASE=http://localhost:7457 pnpm -C web dev` 联调本地服务端。此时按昵称查人会访问 NGA，Turnstile 默认使用 Cloudflare 的测试站点密钥。`pnpm -C web build` 把静态文件写到 `web/dist/`。构建时用 `VITE_API_BASE` 指定服务端地址，默认是 `http://localhost:7457`。Pages 从同名的仓库变量读取 `VITE_TURNSTILE_SITE_KEY`，未设置时用计算题。
 
 扩展本地联调时先按 `server/README.md` 起服务端，再用 `WXT_API_BASE=http://localhost:7457` 构建扩展，或在 `extension/` 里跑 `pnpm dev`。
 
