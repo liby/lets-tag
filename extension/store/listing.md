@@ -1,22 +1,18 @@
 # Chrome Web Store 上架信息
 
-Developer Dashboard 里要填的内容。名称和简介来自 `wxt.config.ts` 的 manifest，上传后不能在 Dashboard 里改。改上传内容、发给谁或保存多久时，这里的隐私回答和 README 的「隐私和数据」、`docs/privacy.md`、欢迎页（`entrypoints/welcome/`）一起改。
+名称和简介来自 `wxt.config.ts` 的 manifest。上传后不能在 Developer Dashboard 里改。
 
 ## 包
 
-```sh
-WXT_API_BASE=https://server-production-f3ad0764.up.railway.app pnpm -C extension zip   # .output/*-chrome.zip
-```
-
-每次上传前提高 `extension/package.json` 的 `version`，商店拒收不比上一版大的版本号。
+先提高 `extension/package.json` 的 `version`，商店拒收相同或更低的版本号。按[打包说明](../../AGENTS.md#releasing-the-extension)构建后，上传 `extension/.output/*-chrome.zip`。
 
 ## Store listing
 
 - 分类：Just for Fun
 - 语言：中文（简体）
-- 图标：包里的 `icon/128.png`
-- 截图：1280×800，1 到 5 张，展示真实的使用样子；帖子里的昵称、uid 和回复都要是编造的
-- 小宣传图：440×280，源文件为 `store/promo.svg`，上传文件为 `store/promo-440x280.png`
+- 包内图标用 `icon/128.png`。
+- 上传前，在仓库外把 `extension/store/icon.svg` 导出为 512×512 PNG，把 `extension/store/promo.svg` 导出为 440×280 PNG。检查小宣传图的中文字体。
+- 上传 1 到 5 张 1280×800 的截图。用虚构数据展示实际界面。
 - 主页：`https://github.com/liby/lets-tag`
 - 支持：`https://github.com/liby/lets-tag/issues`
 
