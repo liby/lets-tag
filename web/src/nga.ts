@@ -1,4 +1,3 @@
-import { authorName } from "@lets-tag/shared";
 import { parseUid } from "./input.ts";
 
 const NGA_WAIT_MS = 8_000;
@@ -37,56 +36,44 @@ export function encodeName(name: string) {
 }
 
 interface NgaResult {
-  data?: Record<number, { uid: number; username?: unknown }>;
+  data?: Record<number, { uid: number }>;
   error?: Record<number, string>;
 }
 
-export function ngaReply(result?: NgaResult, byUid = false) {
-  const user = result?.data?.[0];
-  if (byUid) return typeof user?.username === "string" ? user.username : null;
+export function ngaReply(result?: NgaResult) {
   if (result?.error) return /(?:^|[:：])找不到用户$/.test(result.error[0] ?? "") ? null : false;
-  return user?.uid ?? false;
+  return result?.data?.[0]?.uid ?? false;
 }
 
 export async function ngaUid(name: string): Promise<number | undefined> {
   const encoded = encodeName(name);
   if (!encoded) return;
-  const reply = await ngaLookup(encoded);
-  const uid = parseUid(String(reply));
-  if (!uid && reply !== null) throw new Error("Unexpected NGA lookup response");
-  return uid;
-}
-
-export async function ngaName(uid: number) {
-  return authorName(await ngaLookup(uid));
-}
-
-function ngaLookup(query: string | number): Promise<unknown> {
-  const byUid = typeof query === "number";
-  const field = byUid ? "uid" : "username";
   const frame = document.createElement("iframe");
   frame.hidden = true;
   frame.sandbox.add("allow-scripts");
   frame.srcdoc = `<meta name="referrer" content="no-referrer">
-    <script src="https://ngabbs.com/nuke.php?__lib=ucp&__act=get&lite=js&${field}=${query}"></script>
+    <script src="https://ngabbs.com/nuke.php?__lib=ucp&__act=get&lite=js&username=${encoded}"></script>
     <script>
-      parent.postMessage((${ngaReply})(window.script_muti_get_var_store, ${byUid}), "*");
+      parent.postMessage((${ngaReply})(window.script_muti_get_var_store), "*");
     </script>`;
 
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      cleanup();
-      reject(new Error("NGA lookup timed out"));
-    }, NGA_WAIT_MS);
+    const timeout = setTimeout(() => fail("NGA lookup timed out"), NGA_WAIT_MS);
     function cleanup() {
       clearTimeout(timeout);
       window.removeEventListener("message", receive);
       frame.remove();
     }
+    function fail(message: string) {
+      cleanup();
+      reject(new Error(message));
+    }
     function receive(event: MessageEvent) {
       if (event.source !== frame.contentWindow || event.origin !== "null") return;
+      const uid = parseUid(String(event.data));
+      if (!uid && event.data !== null) return fail("Unexpected NGA lookup response");
       cleanup();
-      resolve(event.data);
+      resolve(uid);
     }
     window.addEventListener("message", receive);
     document.body.append(frame);
