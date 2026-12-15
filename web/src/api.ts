@@ -4,8 +4,9 @@ import { apiBase } from "./config.ts";
 import { proofOfWork, turnstile } from "./proof.ts";
 import { load, save } from "./storage.ts";
 
-export const demo = import.meta.env.MODE === "development" && !import.meta.env.VITE_API_BASE
-  ? await import("./demo.ts") : null;
+const demoMode = import.meta.env.VITE_DEMO === "true" ||
+  (import.meta.env.MODE === "development" && !import.meta.env.VITE_API_BASE);
+export const demo = demoMode ? await import("./demo.ts") : null;
 const key = "lets-tag.read";
 const REQUEST_TIMEOUT_MS = 15_000;
 const TURNSTILE_ATTEMPTS = 2;

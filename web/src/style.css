@@ -274,8 +274,7 @@ summary::-webkit-details-marker { display: none; }
 .lt-step button:first-child::after { transform: translateX(2px) rotate(135deg); }
 .lt-step button:last-child::after { transform: translateX(-2px) rotate(-45deg); }
 .text-action[aria-expanded]::after { margin-left: 8px; vertical-align: middle; }
-details[open]:not(.dev-badge) > summary::after,
-.dev-badge:not([open]) > summary::after,
+details[open] > summary::after,
 .text-action[aria-expanded="true"]::after { transform: translateY(2px) scaleY(-1) rotate(45deg); }
 .recent-row { gap: 12px; }
 .recent-row .uid { margin-left: 1em; font-weight: 400; }
@@ -284,24 +283,6 @@ footer { padding-top: 22px; gap: 20px; }
 footer > a { color: inherit; }
 footer .info-pop a { display: inline-block; }
 #result:not(:has(.identity)) ~ footer :is(button, .info-pop) { display: none; }
-
-main:has(.dev-badge) { margin-bottom: max(56px, var(--edge)); }
-.dev-badge {
-  position: fixed;
-  right: 10px;
-  bottom: 10px;
-  z-index: 2;
-  max-width: min(300px, 100vw - 20px);
-  border: 1.5px dashed #6a5acd;
-  border-radius: 8px;
-  background: #f4f2ff;
-  color: #3b2f8f;
-  font: 12px/1.4 ui-monospace, Menlo, monospace;
-}
-.dev-badge[open] { display: flex; flex-direction: column-reverse; align-items: end; }
-.dev-badge summary { padding: 0 12px; font: inherit; color: inherit; }
-.examples { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 0 10px 6px; max-height: 50vh; overflow: auto; }
-.examples button { color: inherit; font-weight: 400; }
 
 @media (max-width: 360px) {
   .tabs { gap: 12px; }
