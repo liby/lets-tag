@@ -103,7 +103,7 @@ export interface Effective {
 
 const oneHot = <K extends string>(options: readonly K[], chosen: string) => Object.fromEntries(options.map((o) => [o, o === chosen ? 1 : 0])) as Distribution<K>;
 
-function sideOf(s: Stance | undefined): 1 | -1 | 0 {
+export function sideOf(s: Stance | undefined): 1 | -1 | 0 {
   return !s ? 0 : s.support >= YES ? 1 : s.oppose >= YES ? -1 : 0;
 }
 

@@ -99,13 +99,27 @@ With approval, add `--target-strength` to `eval --classifier` to test whether th
 
 Run `node scripts/audit.ts < request.json > comparison.jsonl` from `server/` against an isolated database with the same quorum settings and glossary. The transaction is read-only. Keep both files outside the repository. They contain account and reply identifiers. Delete them after review.
 
-Start with `{"uids":[1,2]}`. Each line covers one author and period. Check `nameSeen` and `nameQualified` separately. The audit skips opted-out authors and authors without winning replies in the retention window. Compare requested and returned counts before interpreting coverage.
+Start with `{"uids":[1,2]}` or use `{"uids":"all"}` for a full rebuild. Each line covers one author and period. Check `nameSeen` and `nameQualified` separately. The audit skips opted-out authors and authors without winning replies in the retention window. Compare requested and returned counts before interpreting coverage.
 
 Inspect the original reply and its context with `op.ts show`. Check who wrote the quoted text, whether the classifier saw the images and which target the author evaluated. Compare independent threads, repeated arguments and praise for earlier seasons. A denial can flag a case for review without deciding its label.
 
 To isolate strength, add a `changes` array to the request. Each entry takes `pid`, `version` from the audit, the entity `key` and a proposed `strength` from 0 to 1. A changed winning version or effective reading invalidates the edit. No model runs. The script checks the affected authors' cards against a full rebuild of the selected cohort.
 
 Compare `a` and `b` within each period. The latest row also includes `current` with the full cards, which may fall back to an earlier period. `replies` includes duplicates and missing classifications so readers can trace omissions. Only the earliest classified copy of a text counts across periods.
+
+### Compare two prompts without editing scores
+
+From `server/`, prepare a JSON array of reply IDs outside the repository. Check the text and context for personal details. The filter rejects unknown authors, images and common identifiers but cannot catch every name. Keep the plan, readings and audit output private.
+
+```sh
+node scripts/op.ts prepare < "$work/ids.json" > "$work/plan.json"
+node scripts/op.ts compare --classifier gpt-6.2-sol@low --jobs 2 --limit 10 < "$work/plan.json" > "$work/readings.json"
+node scripts/audit.ts < "$work/readings.json" > "$work/comparison.jsonl"
+```
+
+Only run `compare` after approval for the batch and model. It checks the context against the plan once before each pair. Both calls use that snapshot and check withdrawals separately. The example allows up to ten replies. Nothing is submitted to the classification table.
+
+The audit compares the current prompt (A) with the target-strength prompt (B). It uses fresh strengths only where both directions agree with the stored positive or negative stance. It counts direction changes separately. Set `uids` in the readings to `"all"` to include unaffected authors. Use independent judgments to assess accuracy.
 
 ### Score a blinded comparison
 

@@ -411,7 +411,10 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(first.qualified.has(1931)).toBe(false);
     await observe(B.token, [named]);
     expect((await read()).qualified.has(1931)).toBe(true);
+    const full = async () => (await snapshot(db, config.quorum, NOW, glossary, "all")).rows.some(r => r.uid === 1931);
+    expect(await full()).toBe(true);
     await optOut(db, 1931, NOW + 86400);
+    expect(await full()).toBe(false);
     expect(await read()).toMatchObject({ rows: [], seen: new Set() });
   });
 

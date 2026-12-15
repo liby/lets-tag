@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { audit, version } from "../scripts/audit.ts";
+import { audit, compare, version } from "../scripts/audit.ts";
 import { replyAnswers } from "./fixtures.ts";
 
 const now = Date.parse("2026-12-02") / 1000;
@@ -37,4 +37,14 @@ it("deduplicates before splitting by period, keeping unclassified periods for co
 it("rejects patches after edits or a new reading", () => {
   for (const next of [{ ...row, contentHash: "v2" }, { ...row, classification: { ...row.classification, imagesSeen: true } }])
     expect(() => audit({ ...input, rows: [next] }, [change])).toThrow("stale");
+});
+
+it("uses both fresh readings, leaving a direction change out of the strength comparison", () => {
+  const base = { pid: row.pid, contentHash: row.contentHash, key: "p:a", a: { direction: -1, strength: 0.4 }, b: { direction: -1, strength: 0.8 } } as const;
+  const run = compare(input, [base, { ...base, key: "p:b", b: { direction: 1, strength: 1 } }]);
+  expect(run.stats).toEqual({ targets: 2, directionChanges: 1, compared: 1 });
+  expect(run.a.get(1)?.labels).toEqual([]);
+  expect(run.result[0]?.replies[0]?.candidateStrength).toEqual({ "p:a": 0.8, "p:b": 0.4 });
+  expect(run.b.get(1)?.labels.map(l => l.name)).toEqual(["A"]);
+  expect(() => compare(input, [{ ...base, contentHash: "edited" }])).toThrow("stale");
 });

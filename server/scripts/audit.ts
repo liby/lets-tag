@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { DISPUTE_INSTALLS } from "@lets-tag/shared";
 import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import { aggregate, distinctReplies, MAX_AGE_SEC, RULE_VER, type AggregateInput, type ReplyRow } from "../src/aggregate.ts";
+import { sideOf } from "../src/answers.ts";
 import { loadQuorum, required, type Quorum } from "../src/config.ts";
 import { close, connect, loggable, type Db } from "../src/db/client.ts";
 import { disputedLabels, replyRows } from "../src/db/queries/cards.ts";
@@ -15,22 +15,26 @@ import { Glossary, loadGlossaryData } from "../src/glossary.ts";
 import { periodOf } from "../src/periods.ts";
 import { hideDisputed } from "../src/table.ts";
 import { groupBy } from "../src/worker.ts";
+import { digest, pair } from "./compare.ts";
 import type { PairedRow } from "./paired.ts";
 
 const request = z.strictObject({
-  uids: z.array(z.int().positive()).min(1),
+  uids: z.union([z.literal("all"), z.array(z.int().positive()).min(1)]),
+  pairs: z.array(pair).min(1).optional(),
   changes: z.array(z.strictObject({ pid: z.int(), version: z.string(), key: z.string(), strength: z.number().min(0).max(1) })).default([]),
 });
 type Row = ReplyRow & { contentHash: string };
 type Input = Omit<AggregateInput, "rows"> & { rows: Row[] };
 
-export function snapshot(db: Db, quorum: Quorum, now: number, glossary: Glossary, uids: number[]) {
+export function snapshot(db: Db, quorum: Quorum, now: number, glossary: Glossary, uids: number[] | "all") {
   return db.transaction(async tx => {
-    const hidden = await optedOutAmong(tx, uids);
-    const visible = uids.filter(uid => !hidden.has(uid));
+    const selected = await replyRows(tx, quorum, now - MAX_AGE_SEC, glossary.version, uids === "all" ? undefined : uids);
+    const ids = uids === "all" ? [...new Set(selected.map(r => r.uid))] : uids;
+    const hidden = await optedOutAmong(tx, ids);
+    const visible = ids.filter(uid => !hidden.has(uid));
     const names = await tx.select({ uid: userNames.uid, qualified: reached(userNames, quorum) })
       .from(userNames).where(inArray(userNames.uid, visible));
-    const rows = await replyRows(tx, quorum, now - MAX_AGE_SEC, glossary.version, visible);
+    const rows = selected.filter(r => !hidden.has(r.uid));
     const disputed = await disputedLabels(tx, DISPUTE_INSTALLS);
     return { rows, disputed, hidden, now, teamOf: (k: string) => glossary.teamOf(k),
       seen: new Set(names.map(n => n.uid)), qualified: new Set(names.filter(n => n.qualified).map(n => n.uid)) };
@@ -39,7 +43,7 @@ export function snapshot(db: Db, quorum: Quorum, now: number, glossary: Glossary
 
 // A new reading or override can change the baseline even when the winning post is identical.
 export function version(row: Row) {
-  return createHash("sha256").update(JSON.stringify(row)).digest("hex");
+  return digest(row);
 }
 
 function replay(input: Input, changes: z.infer<typeof request>["changes"]) {
@@ -91,16 +95,41 @@ export function audit(input: Input, changes: z.infer<typeof request>["changes"])
   return { result, a, b, changed };
 }
 
+export function compare(input: Input, pairs: z.infer<typeof pair>[]) {
+  const byPid = new Map(input.rows.map(r => [r.pid, r]));
+  const aRows = new Map<number, Row>();
+  const changes = [];
+  let directionChanges = 0;
+  for (const { pid, contentHash, key, a, b } of pairs) {
+    const row = byPid.get(pid);
+    if (!row || row.contentHash !== contentHash || input.hidden.has(row.uid)) throw new Error("Missing or stale reply");
+    const c = row.classification;
+    if (a.direction !== b.direction) directionChanges++;
+    if (!a.direction || a.direction !== b.direction || c?.strong?.[key] === undefined || sideOf(c.stances[key]) !== a.direction) continue;
+    const base = aRows.get(pid) ?? structuredClone(row);
+    base.classification!.strong![key] = a.strength;
+    aRows.set(pid, base);
+    changes.push({ pid, key, strength: b.strength });
+  }
+  const baseline = input.rows.map(row => aRows.get(row.pid) ?? row);
+  const edits = changes.map(change => ({ ...change, version: version(aRows.get(change.pid)!) }));
+  const stats = { targets: pairs.length, directionChanges, compared: edits.length };
+  return { ...audit({ ...input, rows: baseline }, edits), stats };
+}
+
 if (import.meta.main) {
-  const { uids, changes } = request.parse(JSON.parse(readFileSync(0, "utf8")));
+  const { uids, changes, pairs } = request.parse(JSON.parse(readFileSync(0, "utf8")));
+  if (pairs && changes.length) throw new Error("Choose pairs or manual changes");
   const db = connect(required("DATABASE_URL"));
   try {
     const glossary = new Glossary(loadGlossaryData());
     const now = Math.floor(Date.now() / 1000);
     const data = await snapshot(db, loadQuorum(), now, glossary, uids);
-    const { result, a, b, changed } = audit(data, changes);
+    const run = pairs ? compare(data, pairs) : audit(data, changes);
+    if ("stats" in run) console.error(JSON.stringify(run.stats));
+    const { result, a, b, changed } = run;
     for (const r of result) console.log(JSON.stringify({ ...r, nameSeen: data.seen.has(r.uid), nameQualified: data.qualified.has(r.uid) }));
-    console.error(JSON.stringify({ now, rules: RULE_VER, glossary: glossary.version, requested: new Set(uids).size, authors: a.size, recomputed: changed.size,
+    console.error(JSON.stringify({ now, rules: RULE_VER, glossary: glossary.version, requested: uids === "all" ? "all" : new Set(uids).size, authors: a.size, recomputed: changed.size,
       cardsChanged: [...changed].filter(uid => !isDeepStrictEqual(a.get(uid), b.get(uid))).length }));
   } catch (e) {
     console.error(loggable(e));

@@ -33,7 +33,7 @@
 // before it is sent. Output and draw files hold forum text: keep them out of the repository. `run` and `eval` exit 1
 // when a floor got no answer the server or the labeled set could take.
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs, promisify } from "node:util";
@@ -45,6 +45,7 @@ import { required } from "../src/config.ts";
 import { floorPictures, parseReplies, PROMPT_VER, render, slicePictures } from "../src/prompt.ts";
 import { MAX_EXCLUDE } from "../src/op.ts";
 import { sliceAuthors, type Slice, type Target } from "../src/slice.ts";
+import { digest, eligible, plan, readingOf, selection } from "./compare.ts";
 import { pool } from "../src/worker.ts";
 
 const run = promisify(execFile);
@@ -173,7 +174,7 @@ async function checkAuthors(s: Slice): Promise<void> {
  * With `targetPictures`, a slice whose targets' pictures cannot all be fetched is not asked: the answer could not count
  * as seeing them. Pictures of context floors are attached when they can be.
  */
-async function ask(classifier: string, s: Slice, images: boolean, targetPictures = false): Promise<Asked> {
+async function ask(classifier: string, s: Slice, images: boolean, targetPictures = false, targetStrength = opt["target-strength"]): Promise<Asked> {
   const [model, effort] = classifier.split("@");
   const claude = !!model?.startsWith("claude-") && !effort;
   if (!model || (!claude && !(model.startsWith("gpt-") && effort))) throw new Error(`no runner for ${classifier}`);
@@ -187,7 +188,7 @@ async function ask(classifier: string, s: Slice, images: boolean, targetPictures
     }
     await checkAuthors(s);
     const r = render(s, attached);
-    if (opt["target-strength"]) r.system += `\n判断 strong 时，逐个对象看作者把多强的感情放在它身上。对整件事的兴奋、对发言人的恼火、引文里的情绪，都不能直接分给每个被提到的人。多人并列时，若作者明确骂了每个人，分别计入。反讽和间接辩护也可以有明确方向，方向明确本身不代表感情强烈。`;
+    if (targetStrength) r.system += `\n判断 strong 时，逐个对象看作者把多强的感情放在它身上。对整件事的兴奋、对发言人的恼火、引文里的情绪，都不能直接分给每个被提到的人。多人并列时，若作者明确骂了每个人，分别计入。反讽和间接辩护也可以有明确方向，方向明确本身不代表感情强烈。`;
     if (claude) {
       const most = maxClaudeUsd(model, r, pics.files.length);
       if (spend.paid + spend.held + most > maxUsd) throw new OverBudget(`--max-usd ${maxUsd} reached: $${spend.paid.toFixed(2)} paid`);
@@ -204,7 +205,7 @@ async function ask(classifier: string, s: Slice, images: boolean, targetPictures
     writeFileSync(join(dir, "schema.json"), JSON.stringify(r.schema));
     const prompt = `${r.system}\n\n输入：\n${r.user}\n\n按输出格式回答，不要做别的事。`;
     const args = ["exec", "-m", model, "-c", `model_reasoning_effort="${effort}"`, "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"];
-    args.push("-C", dir, "--output-schema", join(dir, "schema.json"), "-o", join(dir, "out.json"));
+    args.push("-C", dir, "-c", `projects={${JSON.stringify(realpathSync(dir))}={trust_level="trusted"}}`, "--output-schema", join(dir, "schema.json"), "-o", join(dir, "out.json"));
     if (pics.files.length) args.push("-i", pics.files.join(","));
     await new Promise<void>((ok, fail) => {
       const child = execFile("codex", [...args, "-"], { env: modelEnv, maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60_000 }, (e) => (e ? fail(e) : ok()));
@@ -459,9 +460,58 @@ async function evalClassifier(classifier: string | undefined): Promise<void> {
   }
 }
 
+async function reply(pid: number) {
+  const { slice } = await api<{ slice: Slice | null }>("GET", `/replies/${pid}`);
+  if (!slice || !eligible(slice)) throw new Error("Ineligible reply");
+  return slice;
+}
+
+async function prepare() {
+  const ids = selection.parse(JSON.parse(readFileSync(0, "utf8")));
+  const items = [];
+  for (const pid of new Set(ids)) {
+    const slice = await reply(pid);
+    await checkAuthors(slice);
+    items.push({ pid, digest: digest(slice) });
+  }
+  console.log(JSON.stringify(items));
+}
+
+async function compare(classifier: string) {
+  const items = plan.parse(JSON.parse(readFileSync(0, "utf8")));
+  const jobs = count("jobs");
+  if (!classifier.startsWith("gpt-") || jobs < 2 || jobs > 4 || items.length > count("limit") || new Set(items.map(i => i.pid)).size !== items.length)
+    throw new Error("Compare needs a GPT classifier, 2–4 jobs and distinct replies within --limit");
+  const pairs = [];
+  for (let i = 0; i < items.length; i += jobs) {
+    const batch = await Promise.all(items.slice(i, i + jobs).map(async ({ pid, digest: expected }) => {
+      const slice = await reply(pid);
+      const floor = slice.floors.find(f => f.target?.pid === pid);
+      const target = floor?.target;
+      if (!target || digest(slice) !== expected) throw new Error("Changed reply");
+      const read = async (candidate: boolean) => {
+        const { output } = await ask(classifier, slice, false, false, candidate);
+        const { classified } = parseReplies(slice, output, null);
+        const result = classified.find(j => j.pid === pid && j.contentHash === target.contentHash);
+        if (!result) throw new Error("Missing paired answer");
+        return result.answers;
+      };
+      const a = await read(false);
+      const b = await read(true);
+      return { uid: floor.uid, readings: target.candidates.map(({ key }) => ({
+        pid, contentHash: target.contentHash, key, a: readingOf(a, key), b: readingOf(b, key),
+      })) };
+    }));
+    pairs.push(...batch);
+  }
+  console.log(JSON.stringify({ uids: [...new Set(pairs.map(p => p.uid))], pairs: pairs.flatMap(p => p.readings) }));
+}
+
 const show = (x: unknown) => console.log(JSON.stringify(x, null, 2));
 
 if (cmd === "run" && opt.classifier) await runClassifier(opt.classifier);
+else if (cmd === "prepare") await prepare();
+else if (cmd === "compare" && opt.classifier) await compare(opt.classifier);
 else if (cmd === "show" && arg) show(await api("GET", `/replies/${arg}`));
 else if (cmd === "user" && arg) show(await api("GET", `/users/${arg}`));
 else if (cmd === "review") show(await api("GET", "/review"));
