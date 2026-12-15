@@ -8,7 +8,7 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
-import type { z } from "zod";
+import type { z } from "zod/mini";
 import type { Config } from "./config.ts";
 import { loggable, ping, type Db } from "./db/client.ts";
 import { optOut, redeemChallenge, saveFeedback } from "./db/queries/installs.ts";
@@ -22,7 +22,7 @@ import type { TableStore } from "./table.ts";
 import { threadHot } from "./thread.ts";
 import type { Vocabulary } from "./words.ts";
 
-const tokenError = ReadTokenError.enum;
+const tokenError = ReadTokenError.def.entries;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 /** Per-window quotas. Higher = more tolerant of heavy readers and of abuse alike. */
@@ -110,7 +110,7 @@ export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
     if (!(await redeemChallenge(db, req.challenge, check.expiresAt))) return tokenError.challenge_used;
   }
 
-  async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T> | null> {
+  async function body<T extends z.ZodMiniType>(c: Context, schema: T): Promise<z.infer<T> | null> {
     const raw = await c.req.json().catch(() => undefined);
     const parsed = schema.safeParse(raw);
     return parsed.success ? parsed.data : null;
