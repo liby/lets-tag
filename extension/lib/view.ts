@@ -81,7 +81,7 @@ export function headcount(
   const top = Math.max(0, ...people.map((p) => p.floors));
   const base = { identified, people: people.length };
   if (identified < BAR_MIN_IDENTIFIED) return { ok: false, why: `查出成分的不到 ${BAR_MIN_IDENTIFIED} 人`, ...base };
-  if (top > floors * BAR_MAX_AUTHOR_SHARE) return { ok: false, why: `一个人发了本页超过 ${BAR_MAX_AUTHOR_SHARE * 100}% 的回帖`, ...base };
+  if (top > floors * BAR_MAX_AUTHOR_SHARE) return { ok: false, why: `本页超过 ${BAR_MAX_AUTHOR_SHARE * 100}% 的回复来自同一人`, ...base };
   return { ok: true, rows: [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)), ...base };
 }
 

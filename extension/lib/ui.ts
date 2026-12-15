@@ -105,7 +105,7 @@ export function renderBar(opts: {
   anonymous: number;
 }): HTMLElement {
   const { count, anonymous } = opts;
-  const line = h("div", { class: "line" }, h("span", { class: "title" }, "本页成分"), h("span", { class: "dim" }, `${count.people} 人回帖，${count.identified} 人有标签`));
+  const line = h("div", { class: "line" }, h("span", { class: "title" }, "本页成分"), h("span", { class: "dim" }, `${count.people} 人回复，${count.identified} 人有标签`));
   if (!count.ok) line.append(h("span", { class: "dim" }, `${count.why}，暂不统计`));
   if (anonymous) line.append(h("span", { class: "dim" }, `未计入 ${anonymous} 条匿名回复`));
   const bar = h("div", { class: "bar" }, line);
