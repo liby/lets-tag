@@ -57,6 +57,10 @@ function users(records: object = {}) {
   return Response.json({ table, collect: true, users: records });
 }
 
+it("leaves the demo panel styles out of the production page", () => {
+  expect(html).not.toContain(".dev-badge");
+});
+
 it("keeps a late loading timer from replacing a quick result or a newer input error", async ({ onTestFinished }) => {
   await import("./main.ts");
   vi.useFakeTimers();

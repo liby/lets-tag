@@ -22,6 +22,8 @@ Web 端、扩展端和服务端共用 `shared/` 的接口定义。改词表前�
 
 `pnpm -C web build` 把静态文件写到 `web/dist/`。构建时用 `VITE_API_BASE` 指定服务端地址，默认是 `http://localhost:7457`。
 
+要构建可独立预览的演示版，运行 `VITE_DEMO=true pnpm -C web build`。演示版只查虚构数据，即使设置了 `VITE_API_BASE` 也一样。用 `pnpm -C web exec astro preview` 预览。
+
 推送到 `main` 时，只有改到 [Pages 工作流](../.github/workflows/pages.yml)列出的路径才会自动部署 `web/dist/`。工作流从同名仓库变量读取 `VITE_TURNSTILE_SITE_KEY`，未设置时改用计算题。
 
 ## 扩展端

@@ -1,4 +1,5 @@
 import type { UserCard, UsersResponse } from "@lets-tag/shared";
+import "./demo.css";
 import { demoWords } from "./cloud/demo.ts";
 
 export const examples = {

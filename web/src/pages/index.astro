@@ -2,11 +2,11 @@
 import { getImage } from "astro:assets";
 import icon from "../../../extension/store/icon.svg";
 import can from "../../../extension/store/icon.svg?raw";
-import { apiBase, site } from "../config.ts";
+import { site } from "../config.ts";
 import "../brand.css";
 import "../style.css";
 
-const api = URL.parse(apiBase);
+const api = import.meta.env.VITE_DEMO !== "true" && URL.parse(import.meta.env.VITE_API_BASE);
 const preview = await getImage({ src: icon, format: "png" });
 const favicon = await getImage({ src: icon, format: "png", width: 64 });
 const title = "红叉区成分表 · Let's Tag";
