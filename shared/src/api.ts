@@ -150,6 +150,11 @@ export const UsersLookupRequest = z.object({
 });
 export type UsersLookupRequest = z.infer<typeof UsersLookupRequest>;
 
+export function authorName(value: unknown) {
+  const name = typeof value === "string" ? value.trim() : "";
+  return name && name.length <= NAME_MAX && !/^UID\d+$/.test(name) ? name : undefined;
+}
+
 export const nameKey = (name: string) => name.replace(/[A-Z]/g, (c) => c.toLowerCase());
 export const UsersByNameRequest = z.object({ name: z.string().check(z.trim(), z.minLength(1), z.maxLength(NAME_MAX)) });
 export type UsersByNameRequest = z.infer<typeof UsersByNameRequest>;
