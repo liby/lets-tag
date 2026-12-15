@@ -192,7 +192,7 @@ form .primary { height: 48px; }
 }
 .info-pop p + p { margin-top: 6px; }
 .stamp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 40px; }
-.stamp b { font-size: 17px; line-height: 1.3; color: var(--stamp); }
+.stamp b { font-size: 17px; line-height: 1.3; color: var(--stamp); text-autospace: normal; }
 .seal {
   background: var(--seal);
   color: var(--page);

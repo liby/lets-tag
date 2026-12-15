@@ -30,7 +30,7 @@ type Dir = z.infer<typeof Dir>;
  * Tag wording: an official name plus 粉 or 黑. Feedback is keyed by the shown text (this or STYLE_TEXT), so rewording
  * either orphans the disputes already filed.
  */
-export const labelText = (name: string, dir: Dir): string => `${name} ${dir > 0 ? "粉" : "黑"}`;
+export const labelText = (name: string, dir: Dir): string => name + (dir > 0 ? "粉" : "黑");
 
 export const STYLE_TEXT = { neutral: "端水大师", troll: "乐子人" } as const;
 
@@ -110,7 +110,7 @@ export const ReadTokenError = z.enum([
 export const ReadTokenResponse = z.object({ token: z.string(), expires_at: z.int() });
 export type ReadTokenResponse = z.infer<typeof ReadTokenResponse>;
 
-/** A stance label. `tier` 2 = high (实锤), 1 = mid (疑似, written 「X 黑?」). */
+/** Tier 2 = 实锤, 1 = 疑似. */
 export const Label = z.object({
   name: z.string(),
   dir: Dir,

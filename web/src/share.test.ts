@@ -162,7 +162,7 @@ it("offers saving as the primary action when PNG copying is unsupported", async 
   expect(dialog.querySelector('[role="status"]')?.textContent).toContain("已开始下载");
 });
 
-const label: Row = { text: "北岸队 粉", seal: "实锤" };
+const label: Row = { text: "北岸队粉", seal: "实锤" };
 const word = (text: string, n = 2, kind: "game" | "lead" | "tail" = "game") => ({ text, n, kind, posts: [] });
 
 it("opens on the current group and reserves the tallest preview across edits", async () => {
@@ -216,7 +216,7 @@ it("defaults to the first group without labels and keeps five readable phrases a
 
 it("wraps long names and keeps the stance and the bottom of the slot when shortening labels", async () => {
   const name = "云".repeat(16) + "👍🏽" + "云".repeat(20);
-  const rows: Row[] = [{ text: "桥".repeat(20) + " 黑", seal: "疑似" }, label, label, label];
+  const rows: Row[] = [{ text: "桥".repeat(20) + "黑", seal: "疑似" }, { text: "T1粉", seal: "实锤" }, label, label];
   const { dialog, drawn, ctx, pending } = await openPreview(81000000001, cloud([]), rows, name, true);
   expect(dialog.querySelector<HTMLElement>(".choices")!.hidden).toBe(true);
   const lines = drawn.filter((d) => d.text.includes("云"));
@@ -224,8 +224,10 @@ it("wraps long names and keeps the stance and the bottom of the slot when shorte
   expect(lines.some((d) => d.text.includes("👍🏽"))).toBe(true);
   expect(lines.every((d) => d.px === 56 && d.width <= 936)).toBe(true);
   expect(drawn.find((d) => d.text === "昵称未核验")?.px).toBe(40);
-  expect(drawn.find((d) => d.text.startsWith("桥"))).toMatchObject({ px: 40, text: expect.stringMatching(/… 黑$/) });
-  expect(drawn.filter((d) => d.text === label.text)).toHaveLength(2);
+  expect(drawn.find((d) => d.text.startsWith("桥"))).toMatchObject({ px: 40, text: expect.stringMatching(/…黑$/) });
+  const team = drawn.find((d) => d.text === "T1")!;
+  expect(drawn.find((d) => d.text === "粉")?.x).toBeCloseTo(team.x + team.width + team.px / 8);
+  expect(drawn.filter((d) => d.text === label.text)).toHaveLength(1);
   dialog.querySelector("input")!.click();
   const [, , , , , , y, , height] = ctx.drawImage.mock.calls[0]!;
   expect(height).toBe(152);

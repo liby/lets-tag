@@ -5,6 +5,7 @@
 :host([data-row]) { all: unset; display: block; clear: both; }
 .row-k { color: #555; }
 .row-v { color: #9c958b; }
+.tag, .card b, .card select, .card option { text-autospace: normal; }
 .tag.mid { opacity: .7; }
 
 /* Hover text explains these; the dotted underline says there is some. Native title tooltips wait about a second and

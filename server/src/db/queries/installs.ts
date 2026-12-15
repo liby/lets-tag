@@ -15,9 +15,10 @@ export async function redeemChallenge(db: Db, challenge: string, expiresAtSec: n
 
 /** One report per install, uid and label; a new one replaces the install's earlier reason. */
 export async function saveFeedback(db: Db, install: string, req: FeedbackRequest): Promise<void> {
+  const label = req.label.replace(/ ([粉黑])$/, "$1");
   await db
     .insert(feedback)
-    .values({ uid: req.uid, label: req.label, install, reason: req.reason })
+    .values({ uid: req.uid, label, install, reason: req.reason })
     .onConflictDoUpdate({ target: [feedback.uid, feedback.label, feedback.install], set: { reason: req.reason, updatedAt: sql`now()` } });
 }
 

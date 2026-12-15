@@ -1,7 +1,7 @@
 // Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses its own database and drops it afterwards.
 import { createHash, randomBytes } from "node:crypto";
 import { inspect } from "node:util";
-import { HOT_MAX, solvePow, ReadTokenResponse, UsersResponse, UserWords, type HotObservation, type ObserveRequest, type ReplyObservation, type ThreadHot } from "@lets-tag/shared";
+import { HOT_MAX, labelText, solvePow, ReadTokenResponse, STYLE_TEXT, UsersResponse, UserWords, type HotObservation, type ObserveRequest, type ReplyObservation, type ThreadHot } from "@lets-tag/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MAX_AGE_SEC } from "../src/aggregate.ts";
 import { createApp } from "../src/app.ts";
@@ -14,7 +14,7 @@ import { confirmedPids, verifyNames } from "../src/db/queries/observations.ts";
 import { saveOverride } from "../src/db/queries/overrides.ts";
 import { purgeExpired } from "../src/db/queries/retention.ts";
 import { extractWords } from "../src/db/queries/words.ts";
-import { Glossary, type GlossaryData } from "../src/glossary.ts";
+import { Glossary, loadGlossaryData, type GlossaryData } from "../src/glossary.ts";
 import { ClassifierHttpError, type OnlineClassifier, type Usage } from "../src/claude.ts";
 import { issueChallenge, issueReadToken, issueToken } from "../src/pow.ts";
 import { RateLimiter } from "../src/ratelimit.ts";
@@ -206,6 +206,25 @@ describe.skipIf(!url)("server with Postgres", () => {
     }
   });
 
+  it("migrates stance reports without replacing an existing key or touching styles", async () => {
+    const names = Object.values(loadGlossaryData().entities).map((e) => e.name);
+    names.push("北岸队", "Mint Club");
+    const cases = names.flatMap((name) => [
+      [`${name} 粉`, labelText(name, 1)],
+      [`${name} 黑`, labelText(name, -1)],
+    ] as const);
+    const unchanged = [...Object.values(STYLE_TEXT), "南岸队 黑", "南岸队黑"];
+    await sql.begin(async (tx) => {
+      await tx`create temporary table feedback (like public.feedback including all) on commit drop`;
+      const rows = [...cases.map(([old]) => old), ...unchanged].map((label) => ({ uid: 81000000001, label, install: "test", reason: "outdated" }));
+      await tx`insert into feedback ${tx(rows)}`;
+      const updated = await tx.file(new URL("../drizzle/0003_feedback_label_spacing.sql", import.meta.url));
+      expect(updated.count).toBe(cases.length);
+      const migrated = await tx<{ label: string }[]>`select label from feedback`;
+      expect(migrated.map((r) => r.label).sort()).toEqual([...cases.map(([, current]) => current), ...unchanged].sort());
+    });
+  });
+
   it("mints a token for a solved challenge, once", async () => {
     // Solved with the extension's solver, so a change on either side that breaks the other fails here.
     const { challenge, difficulty } = (await (await call(app, "/v1/install/challenge", null)).json()) as { challenge: string; difficulty: number };
@@ -213,7 +232,7 @@ describe.skipIf(!url)("server with Postgres", () => {
     const res = await call(app, "/v1/install", null, { challenge, nonce });
     expect(res.status).toBe(200);
     const { token } = (await res.json()) as { token: string };
-    expect((await call(app, "/v1/feedback", token, { uid: 1, label: "BLG 粉", reason: "outdated" })).status).toBe(204);
+    expect((await call(app, "/v1/feedback", token, { uid: 1, label: "BLG粉", reason: "outdated" })).status).toBe(204);
     expect((await call(app, "/v1/install", null, { challenge, nonce })).status).toBe(400);
   });
 
@@ -992,13 +1011,15 @@ describe.skipIf(!url)("server with Postgres", () => {
       expect(await generate()).toBe(version);
     });
 
-    it("hides disputed labels on publication and keeps them available for review", async () => {
-      for (const t of [A, B, C]) expect((await call(app, "/v1/feedback", t.token, { uid: fan, label: "BLG 粉", reason: "stance_wrong" })).status).toBe(204);
+    it("counts old and new extension reports together for publication and review", async () => {
+      for (const [t, label] of [[A, "BLG 粉"], [B, "BLG粉"], [C, "BLG 粉"]] as const) {
+        expect((await call(app, "/v1/feedback", t.token, { uid: fan, label, reason: "stance_wrong" })).status).toBe(204);
+      }
       expect((await lookup([fan])).users[fan]!.card!.labels).toHaveLength(1);
       await generate();
       expect((await lookup([fan])).users[fan]!.card!.labels).toEqual([]);
       const review = (await (await op("GET", "/review")).json()) as { reported: { uid: number; label: string }[] };
-      expect(review.reported).toContainEqual(expect.objectContaining({ uid: fan, label: "BLG 粉" }));
+      expect(review.reported).toContainEqual(expect.objectContaining({ uid: fan, label: "BLG粉" }));
     });
 
     it("searches verified current and former names without splitting reply versions", async () => {

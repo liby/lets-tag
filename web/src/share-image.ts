@@ -108,10 +108,10 @@ function cut(ctx: Context, text: string, width: number, suffix = "") {
   return parts.join("") + end;
 }
 
-function shrink(ctx: Context, font: (px: number) => string, text: string, width: number, max: number, min: number) {
+function shrink(ctx: Context, font: (px: number) => string, text: string, width: number, max: number, min: number, gapEm = 0) {
   for (let px = max; ; px--) {
     ctx.font = font(px);
-    if (px === min || ctx.measureText(text).width <= width) return px;
+    if (px === min || ctx.measureText(text).width + px * gapEm <= width) return px;
   }
 }
 
@@ -175,12 +175,21 @@ function drawName(ctx: Context, block: ReturnType<typeof nameBlock>) {
 function drawRow(ctx: Context, row: Row, y: number, width: number) {
   const { seal } = row;
   const firm = seal === "实锤";
-  shrink(ctx, rowFont, row.text, width, ROW_PX, READ_PX);
-  const text = cut(ctx, row.text, width, seal ? row.text.slice(-2) : "");
+  const gapEm = seal && /[a-z0-9][粉黑]$/i.test(row.text) ? 1 / 8 : 0;
+  const px = shrink(ctx, rowFont, row.text, width, ROW_PX, READ_PX, gapEm);
+  const gap = px * gapEm;
+  let text = cut(ctx, row.text, width - gap, seal ? row.text.slice(-1) : "");
   ctx.fillStyle = ink(!seal ? "--oak" : firm ? "--stamp" : "--tentative");
-  ctx.fillText(text, MARGIN, y);
+  let x = MARGIN;
+  if (gap && text === row.text) {
+    const name = text.slice(0, -1);
+    ctx.fillText(name, x, y);
+    x += ctx.measureText(name).width + gap;
+    text = text.slice(-1);
+  }
+  ctx.fillText(text, x, y);
   if (!seal) return;
-  const end = MARGIN + ctx.measureText(text).width;
+  const end = x + ctx.measureText(text).width;
   ctx.save();
   ctx.translate(end + SEAL.dx, y + SEAL.dy);
   ctx.rotate(angle(firm));

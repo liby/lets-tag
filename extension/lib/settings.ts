@@ -6,7 +6,7 @@ export const lastLookup = storage.defineItem<Pick<UsersResponse, "table" | "coll
 export interface Settings {
   boards: number[]; // fids the extension is active on
   display: "show" | "hover"; // tags on the floors, or only in the card that hovering the name opens
-  showMid: boolean; // also show mid-confidence tags (「X 黑?」)
+  showMid: boolean;
   showStyle: boolean; // 端水大师 / 乐子人
   showBar: boolean; // thread bar with headcount and hot replies
   upload: boolean; // contribute the replies I read to the shared table; off until I agree on the welcome page
