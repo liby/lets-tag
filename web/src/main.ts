@@ -1,6 +1,6 @@
 import { cardStatus, nameKey, uid, visibleLabels, type UsersResponse } from "@lets-tag/shared";
 import { z } from "zod/mini";
-import { byName, demo, lookup, RateLimit, readToken, words } from "./api.ts";
+import { byName, demo, lookup, RateLimit, words } from "./api.ts";
 import { loadBrush, mountCloud, type CloudView } from "./cloud/cloud.ts";
 import { info } from "./info.ts";
 import { asNickname, parseInput, parseUid } from "./input.ts";
@@ -210,10 +210,10 @@ form.querySelector<HTMLButtonElement>(".search .icon")!.onclick = () => {
 
 input.onpaste = (event) => {
   const text = event.clipboardData?.getData("text/plain");
-  if (!text) return;
+  if (!text?.match(/[\r\n]/)) return;
   event.preventDefault();
-  input.value = text.replace(/[\r\n]+/g, " ");
-  submit(text);
+  // Search inputs strip newlines, which could join two lines into a nickname or UID.
+  input.setRangeText(text.replace(/[\r\n]+/g, "\t"), input.selectionStart!, input.selectionEnd!, "end");
 };
 
 function restore() {
@@ -242,6 +242,5 @@ if (demo) {
   document.querySelector("main")!.append(list);
 }
 
-void readToken().catch(() => {});
 window.onpopstate = restore;
 restore();

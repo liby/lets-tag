@@ -40,6 +40,6 @@ export function asNickname(text: string) {
   const name = UsersByNameRequest.safeParse({ name: text }).data?.name;
   if (!name) return;
   if (/:\/\/|\bwww\.|\b(?:ngabbs\.com|nga\.cn|178\.com|ngacn\.cc)\b|\.php\b|[?&][a-z_]+=/i.test(name)) return;
-  if (/\b[tp]id=\d|\buid\s*[:：=是]?\s*[+-]?\d|[\r\n]|^[+\-\d.\s]+(?:e[+\-]?\d+)?$/i.test(name)) return;
+  if (/\b[tp]id=\d|\buid\s*[:：=是]?\s*[+-]?\d|[\t\r\n]|^[+\-\d.\s]+(?:e[+\-]?\d+)?$/i.test(name)) return;
   return name;
 }

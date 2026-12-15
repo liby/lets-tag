@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import html from "../dist/index.html?raw";
 import { ngaUid } from "./nga.ts";
+import { turnstile } from "./proof.ts";
 
 vi.mock("./nga.ts", () => ({ ngaUid: vi.fn() }));
-vi.mock("./proof.ts", () => ({ turnstile: async () => "ticket" }));
+vi.mock("./proof.ts", () => ({ turnstile: vi.fn(async () => "ticket") }));
 const fetchMock = vi.fn<typeof fetch>();
 const fetchWords = vi.fn<typeof fetch>();
 const loadFont = vi.fn(async function (this: FontFace) { return this; });
@@ -37,10 +38,17 @@ beforeEach(() => {
   fetchMock.mockResolvedValueOnce(Response.json({ token: "sample", expires_at: 4000000000 }));
 });
 
+function submit(text: string) {
+  input.value = text;
+  input.form!.requestSubmit();
+}
+
 function paste(text: string) {
   const clipboardData = new DataTransfer();
   clipboardData.setData("text/plain", text);
-  input.dispatchEvent(new ClipboardEvent("paste", { clipboardData }));
+  const event = new ClipboardEvent("paste", { clipboardData, cancelable: true });
+  input.dispatchEvent(event);
+  return event;
 }
 
 function users(records: object = {}) {
@@ -52,13 +60,13 @@ it("keeps a late loading timer from replacing a quick result or a newer input er
   vi.useFakeTimers();
   onTestFinished(() => { vi.useRealTimers(); });
   fetchMock.mockImplementation(async () => users());
-  paste("81000000001");
+  submit("81000000001");
   await vi.advanceTimersByTimeAsync(300);
   expect(result.textContent).toContain("查无此人");
   expect(result.querySelector("[role=tablist]")).toBeNull();
   fetchMock.mockImplementation(() => new Promise(() => {}));
-  paste("81000000002");
-  paste("UID: -88");
+  submit("81000000002");
+  submit("UID: -88");
   await vi.advanceTimersByTimeAsync(300);
   expect(result.textContent).toContain("请输入");
 });
@@ -76,7 +84,7 @@ it.for([
     await new Promise((resolve) => setTimeout(resolve, 250));
     return reply();
   });
-  paste(text);
+  submit(text);
   await vi.advanceTimersByTimeAsync(200);
   expect(result.textContent).toContain("正在查成分");
   await vi.advanceTimersByTimeAsync(699);
@@ -99,7 +107,7 @@ it("announces one wait across token issuance, nickname resolution and lookup", a
   vi.useFakeTimers();
   onTestFinished(() => { vi.useRealTimers(); });
   await import("./main.ts");
-  paste("晴天饼干");
+  submit("晴天饼干");
   await vi.advanceTimersByTimeAsync(150);
   expect(result.textContent).toBe("");
   await vi.advanceTimersByTimeAsync(100);
@@ -117,7 +125,10 @@ it("opens a UID link and restores it after an unverified paste without leaking t
   fetchMock.mockImplementation(async () => users());
   await import("./main.ts");
   await vi.waitFor(() => expect(result.textContent).toContain("81000000001"));
+  input.select();
   paste("昵称：纸鸢七号\nUID: 81000000002");
+  expect(location.search).toBe("?uid=81000000001");
+  input.form!.requestSubmit();
   expect(location.search).toBe("?uid=81000000002");
   await vi.waitFor(() => expect(result.textContent).toContain("纸鸢七号昵称未核验"));
   const back = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
@@ -131,23 +142,33 @@ it("does not send invalid UIDs, thread links or pasted blocks as nicknames", asy
   await import("./main.ts");
   paste("81000\n000001");
   input.form!.requestSubmit();
-  paste("https://ngabbs.com/read.php?tid=82000000001");
-  paste("ngabbs.com/read.php?pid=82000000001");
-  paste("9007199254740992");
-  paste("UID: -88");
-  paste("1e3");
-  paste("风".repeat(41));
+  input.value = "一段旧文字";
+  input.setSelectionRange(2, 3);
+  expect(paste("文字\n另一段").defaultPrevented).toBe(true);
+  expect(input.value).toBe("一段文字\t另一段文字");
+  input.form!.requestSubmit();
+  submit("https://ngabbs.com/read.php?tid=82000000001");
+  submit("ngabbs.com/read.php?pid=82000000001");
+  submit("9007199254740992");
+  submit("UID: -88");
+  submit("1e3");
+  submit("风".repeat(41));
   expect(ngaUid).not.toHaveBeenCalled();
   expect(location.search).toBe("");
 });
 
-it("uses a nickname confirmed by NGA when the server has no name and no other matches", async () => {
+it("waits for submit before verifying and uses the edited nickname confirmed only by NGA", async () => {
   vi.mocked(ngaUid).mockResolvedValue(81000000007);
   fetchMock.mockImplementation(async () => users());
   await import("./main.ts");
-  input.value = "  浅海邮局  ";
-  input.form!.requestSubmit();
+  expect(paste("晴天饼干").defaultPrevented).toBe(false);
+  expect(turnstile).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(ngaUid).not.toHaveBeenCalled();
+
+  submit("  浅海邮局  ");
   await vi.waitFor(() => expect(result.querySelector("h2")?.textContent).toBe("浅海邮局"));
+  expect(ngaUid).toHaveBeenCalledWith("浅海邮局");
   expect(location.search).toBe("?uid=81000000007");
 });
 
@@ -155,7 +176,7 @@ it("offers even a single server match for selection when NGA cannot confirm the 
   vi.mocked(ngaUid).mockRejectedValue(new Error("NGA unavailable"));
   fetchMock.mockImplementation(async () => users({ 81000000001: person }));
   await import("./main.ts");
-  paste("晴天饼干");
+  submit("晴天饼干");
   await vi.waitFor(() => expect(result.querySelector("button")?.textContent).toContain("纸鸢七号"));
   expect(result.textContent).toContain("暂时没法确认谁在 NGA 用这个昵称。");
   expect(location.search).toBe("");
@@ -170,7 +191,7 @@ it("offers a retry when NGA fails and the server has no nickname match", async (
   vi.mocked(ngaUid).mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
   fetchMock.mockImplementation(async () => users());
   await import("./main.ts");
-  paste("晴天饼干");
+  submit("晴天饼干");
   await vi.waitFor(() => expect(result.querySelector("button")?.textContent).toBe("重试"));
   expect(warn.mock.calls[0]?.[1]).toBe(failure);
   expect(result.textContent).not.toContain("查无此人");
@@ -182,7 +203,7 @@ it("discards invalid recent entries and remembers the next successful lookup", a
   localStorage.setItem("lets-tag.recent", JSON.stringify([{ uid: -1, name: "旧样例" }]));
   fetchMock.mockResolvedValueOnce(users({ 81000000001: person }));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(JSON.parse(localStorage.getItem("lets-tag.recent")!))
     .toEqual([{ uid: 81000000001, name: "纸鸢七号" }]));
 });
@@ -190,7 +211,9 @@ it("discards invalid recent entries and remembers the next successful lookup", a
 it("waits for a choice before looking up a paste with two UIDs", async () => {
   fetchMock.mockImplementation(async () => users());
   await import("./main.ts");
-  paste("UID: 81000000003 UID: 81000000004");
+  paste("UID: 81000000003\nUID: 81000000004");
+  input.form!.requestSubmit();
+  expect(turnstile).not.toHaveBeenCalled();
   expect(location.search).toBe("");
   result.querySelectorAll("button")[1]!.click();
   expect(location.search).toBe("?uid=81000000004");
@@ -206,7 +229,7 @@ it("opens the current holder and switches directly to the only former holder and
     return init?.body === '{"uids":[81000000001]}' ? users({ 81000000001: person }) : users({ 81000000002: holder });
   });
   await import("./main.ts");
-  paste("晴天饼干");
+  submit("晴天饼干");
   const action = () => result.querySelector<HTMLButtonElement>(":scope > button")!;
   await vi.waitFor(() => expect(action()?.textContent).toBe("还有 1 人曾用这个昵称"));
   action().click();
@@ -221,7 +244,7 @@ it("offers the other matches on demand with the NGA holder ahead of a stale curr
     ? users({ 81000000001: person, 81000000002: holder })
     : users());
   await import("./main.ts");
-  paste("晴天饼干");
+  submit("晴天饼干");
   await vi.waitFor(() => expect(result.querySelector("button")?.textContent).toBe("还有 2 人曾用这个昵称"));
   result.querySelector("button")!.click();
   expect([...result.querySelectorAll("button small")].map((line) => line.textContent)).toEqual([
@@ -237,10 +260,10 @@ it("uses only a unique current name in the server index when NGA fails", async (
   const other = { ...person, names: { ...person.names, current: "écho", former: ["Écho"] } };
   fetchMock.mockImplementation(async () => users({ 81000000001: other, 81000000002: holder }));
   await import("./main.ts");
-  paste("ÉCHO");
+  submit("ÉCHO");
   await vi.waitFor(() => expect(result.querySelector("h2")?.textContent).toBe("Écho"));
   fetchMock.mockImplementation(async () => users({ 81000000001: holder, 81000000002: holder }));
-  paste("ÉCHO");
+  submit("ÉCHO");
   await vi.waitFor(() => expect(result.textContent).toContain("要查哪位"));
 });
 
@@ -251,11 +274,11 @@ it("starts the brush font, words and lookup together and ignores late results af
     init?.body === '{"uids":[81000000001]}' ? old : users({ 81000000002: person }));
   await import("./main.ts");
   expect(loadFont).not.toHaveBeenCalled();
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(fetchWords).toHaveBeenCalledTimes(1);
   expect(loadFont).toHaveBeenCalledOnce();
-  paste("81000000002");
+  submit("81000000002");
   await vi.waitFor(() => expect(result.textContent).toContain("纸鸢七号"));
   finish(users());
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -267,7 +290,7 @@ it("loads the brush on retry after the font and lookup both failed", async () =>
   fetchMock.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce(users({ 81000000001: person }));
   fetchWords.mockImplementation(async () => word("团战"));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(result.textContent).toContain("重试"));
   result.querySelector("button")!.click();
   await vi.waitFor(() => {
@@ -290,9 +313,9 @@ it("shows the card before words arrive and never puts old words on a new card", 
   fetchWords.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValueOnce(word("团战"));
   fetchMock.mockImplementation(async () => users({ 81000000001: person, 81000000002: person }));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(result.textContent).toContain("81000000001"));
-  paste("81000000002");
+  submit("81000000002");
   await vi.waitFor(() => expect(result.querySelector("#word-cloud .lt-key b")?.textContent).toBe("团战"));
   finish(word("打野"));
   await new Promise((resolve) => setTimeout(resolve));
@@ -310,7 +333,7 @@ it("distinguishes tentative seals from confirmed ones even without a word cloud"
   };
   fetchMock.mockImplementation(async () => users({ 81000000001: { ...person, card } }));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(result.querySelectorAll(".seal")).toHaveLength(2));
   const [confirmed, tentative] = result.querySelectorAll(".seal");
   expect(confirmed!.className).not.toBe(tentative!.className);
@@ -324,7 +347,7 @@ it("shows every label at once and keeps related links on their own tab", async (
   const card = { labels, declared: [], related: [82000000002], activity: { replies: 9 }, style: null };
   fetchMock.mockResolvedValueOnce(users({ 81000000001: { ...person, card } }));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(result.querySelector("#panel-labels")).not.toBeNull());
   expect(result.querySelector("#tab-labels")?.textContent).toBe("成分");
   const rows = [...result.querySelectorAll("#panel-labels .stamp")];
@@ -338,10 +361,10 @@ it("hides a failed cloud but still loads words on the next search", async () => 
   fetchWords.mockResolvedValueOnce(new Response(null, { status: 404 })).mockResolvedValueOnce(word("对线"));
   fetchMock.mockImplementation(async () => users({ 81000000001: person }));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(result.textContent).toContain("纸鸢七号"));
   expect(result.querySelector("#word-cloud")).toBeNull();
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(result.textContent).toContain("对线"));
 });
 
@@ -350,7 +373,7 @@ const withPosts = { ...person, card: { labels: [], declared: [82000000001], acti
 it("closes the footer's opt-out note when navigating back from a result", async () => {
   fetchMock.mockResolvedValueOnce(users({ 81000000001: withPosts }));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(result.querySelector("h2")).not.toBeNull());
   const question = document.querySelector<HTMLButtonElement>("footer button")!;
   question.click();
@@ -373,7 +396,7 @@ it("prefetches sharing after the brush loads and shows progress on a slow first 
   onTestFinished(() => { vi.doUnmock("./share.ts"); });
   fetchMock.mockResolvedValueOnce(users({ 81000000001: withPosts }));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   const open = await vi.waitUntil(() => result.querySelector<HTMLButtonElement>(".share button"));
   expect(download).not.toHaveBeenCalled();
   finishFont();
@@ -396,7 +419,7 @@ it("shows the card instead of a cloud with unassigned excerpt marks", async () =
   }));
   fetchMock.mockResolvedValueOnce(users({ 81000000001: withPosts }));
   await import("./main.ts");
-  paste("81000000001");
+  submit("81000000001");
   await vi.waitFor(() => expect(result.querySelector("#panel-labels:not([hidden])")?.textContent).toContain("有迹可循"));
 });
 
