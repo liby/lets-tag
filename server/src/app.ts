@@ -16,7 +16,7 @@ import { userWords } from "./db/queries/words.ts";
 import type { Glossary } from "./glossary.ts";
 import { ingest } from "./observe.ts";
 import { operatorRoutes } from "./op.ts";
-import { issueChallenge, issueReadToken, issueToken, READ_POW_DIFFICULTY, verifyChallenge, verifyReadToken, verifyToken, type ChallengePurpose } from "./pow.ts";
+import { issueChallenge, issueReadToken, issueToken, READ_POW_DIFFICULTY, verifyChallenge, verifyReadToken, verifyToken, type ChallengePurpose, type Reader } from "./pow.ts";
 import { RateLimiter } from "./ratelimit.ts";
 import type { TableStore } from "./table.ts";
 import { threadHot } from "./thread.ts";
@@ -33,16 +33,17 @@ const LIMITS = {
   observeRepliesPerToken: { n: 3000, ms: HOUR },
   observeRepliesPerIp: { n: 10000, ms: HOUR },
   readTokenPerIp: { n: 30, ms: HOUR },
-  lookupUidsPerToken: { n: 6000, ms: HOUR },
-  lookupUidsPerIp: { n: 30000, ms: HOUR },
-  byNamePerToken: { n: 60, ms: HOUR },
-  byNamePerIp: { n: 600, ms: HOUR },
-  wordsPerToken: { n: 300, ms: HOUR },
-  wordsPerIp: { n: 3000, ms: HOUR },
   threadPerIp: { n: 600, ms: HOUR },
   feedbackPerInstall: { n: 20, ms: DAY },
   optoutPerInstall: { n: 3, ms: DAY },
 };
+const READ_LIMITS = {
+  web: { minute: 30, hour: 120, day: 480, ipFactor: 5 },
+  extension: { minute: 300, hour: 3000, day: 12000, ipFactor: 5 },
+  byName: { minute: 10, hour: 60, day: 240, ipFactor: 10 },
+  words: { minute: 30, hour: 120, day: 480, ipFactor: 5 },
+};
+
 /** Room for a realistic full batch of CJK text; a batch at every ObserveRequest limit at once can exceed it and is refused. */
 const OBSERVE_MAX_BYTES = 12 * 1024 * 1024;
 
@@ -54,7 +55,7 @@ interface AppDeps {
   vocab: Vocabulary;
 }
 
-type Env = { Variables: { install: string; reader: string } };
+type Env = { Variables: { install: string; reader: Reader } };
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 
@@ -97,7 +98,24 @@ export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
   const ip = (c: Context) =>
     config.ipHeader ? (c.req.header(config.ipHeader)?.split(",")[0]?.trim() ?? "unknown") : (getConnInfo(c).remote.address ?? "unknown");
   function take(key: string, limit: { n: number; ms: number }, cost = 1) {
-    const wait = limiter.take(key, limit.n, limit.ms, cost);
+    checkLimit(limiter.take(key, limit.n, limit.ms, cost));
+  }
+
+  function takeRead(c: Context<Env>, kind: keyof typeof READ_LIMITS, cost = 1) {
+    const { minute, hour, day, ipFactor } = READ_LIMITS[kind];
+    const token = `${kind}:${c.get("reader").id}`;
+    const address = `${kind}-ip:${ip(c)}`;
+    checkLimit(limiter.takeAll([
+      { key: `${token}:m`, n: minute, ms: 60_000 },
+      { key: `${token}:h`, n: hour, ms: HOUR },
+      { key: `${token}:d`, n: day, ms: DAY },
+      { key: `${address}:m`, n: minute * ipFactor, ms: 60_000 },
+      { key: `${address}:h`, n: hour * ipFactor, ms: HOUR },
+      { key: `${address}:d`, n: day * ipFactor, ms: DAY },
+    ], cost));
+  }
+
+  function checkLimit(wait: number) {
     if (wait) {
       const res = Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(wait) } });
       throw new HTTPException(429, { res });
@@ -160,13 +178,15 @@ export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
       const error = await redeem(req, "read-challenge");
       if (error) return c.json({ error }, 400);
     }
-    return c.json(issueReadToken(config.secret, nowSec()));
+    const extension = "challenge" in req && /^(chrome|moz)-extension:\/\//.test(c.req.header("origin") ?? "");
+    return c.json(issueReadToken(config.secret, nowSec(), extension ? "extension" : "web"));
   });
 
   app.use("/v1/users/*", web, async (c, next) => {
     const h = c.req.header("authorization");
     const reader = h?.startsWith("Bearer ") ? verifyReadToken(config.secret, h.slice(7), nowSec()) : null;
     if (!reader) return c.json({ error: "unauthorized" }, 401);
+    if (reader.client === "extension" && c.req.path !== "/v1/users/lookup") return c.json({ error: "forbidden" }, 403);
     c.set("reader", reader);
     await next();
   });
@@ -174,8 +194,7 @@ export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
   app.post("/v1/users/lookup", async (c) => {
     const req = await body(c, UsersLookupRequest);
     if (!req) return c.json({ error: "bad_request" }, 400);
-    take(`lookup:${c.get("reader")}`, LIMITS.lookupUidsPerToken, req.uids.length);
-    take(`lookup-ip:${ip(c)}`, LIMITS.lookupUidsPerIp, req.uids.length);
+    takeRead(c, c.get("reader").client, req.uids.length);
     const result = tables.lookup(req.uids);
     return result ? c.json(result) : c.json({ error: "not_ready" }, 503);
   });
@@ -183,8 +202,7 @@ export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
   app.post("/v1/users/by-name", async (c) => {
     const req = await body(c, UsersByNameRequest);
     if (!req) return c.json({ error: "bad_request" }, 400);
-    take(`by-name:${c.get("reader")}`, LIMITS.byNamePerToken);
-    take(`by-name-ip:${ip(c)}`, LIMITS.byNamePerIp);
+    takeRead(c, "byName");
     const result = tables.lookup(req.name);
     return result ? c.json(result) : c.json({ error: "not_ready" }, 503);
   });
@@ -192,8 +210,7 @@ export function createApp({ db, config, tables, glossary, vocab }: AppDeps) {
   app.post("/v1/users/words", async (c) => {
     const req = await body(c, UserWordsRequest);
     if (!req) return c.json({ error: "bad_request" }, 400);
-    take(`words:${c.get("reader")}`, LIMITS.wordsPerToken);
-    take(`words-ip:${ip(c)}`, LIMITS.wordsPerIp);
+    takeRead(c, "words");
     c.header("cache-control", "private, no-store");
     return c.json(await userWords(db, config.quorum, vocab, req.uid, nowSec()));
   });

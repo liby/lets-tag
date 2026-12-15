@@ -103,8 +103,9 @@
 
 - Web 端一次只查一个账号。扩展端按需查楼层作者，每批最多查 `LOOKUP_MAX` 个不同的 UID（`shared/src/api.ts`）。两者都不用下载整张表。
 - 按昵称查时去掉首尾空白，只有 ASCII 字母不分大小写。旧名可能被别人用，所以返回所有匹配的账号。
-- 查询凭证独立于上传用的 install token，不记录对应关系。这样 Web 端访客不用安装扩展，查询也不带安装编号。Web 端先用 Turnstile，无法使用时和扩展端一样做计算题。为限制一次验证能用多久，凭证到期后要重新领取。计算难度和有效期分别由 `server/src/pow.ts` 的 `READ_POW_DIFFICULTY` 和 `READ_TOKEN_DAYS` 决定。
-- 为限制批量查询，`server/src/app.ts` 的 `LIMITS` 按 IP 限制每小时领凭证次数（`readTokenPerIp`）。查 UID 按人数计（`lookupUidsPerToken`、`lookupUidsPerIp`），查昵称和用词按次数计（`byNamePerToken`、`byNamePerIp`、`wordsPerToken`、`wordsPerIp`）。UID 额度给快速翻页留余量。手机网络常共用地址，IP 上限比单个凭证高。
+- 查询凭证独立于上传用的 install token，不记录对应关系。这样 Web 端访客不用安装扩展，查询也不带安装编号。Web 端先用 Turnstile，无法使用时和扩展端一样做计算题。计算难度由 `server/src/pow.ts` 的 `READ_POW_DIFFICULTY` 决定。
+- 为缩短一次验证后能连续查人的时间，Web 凭证有效期为 24 小时。扩展翻页时会自动查人，为减少重复计算，凭证有效期为 7 天（`READ_TOKEN_DAYS`）。只有从扩展来源提交计算题才签发扩展凭证，只能查 UID。来源不能证明客户端身份，两端都要限流。
+- `server/src/app.ts` 的 `LIMITS.readTokenPerIp` 限制每个 IP 每小时领凭证的次数。`READ_LIMITS` 分别限制每分钟、每小时和每 24 小时的查询量，防止短时批量查询和长时间连续采集。窗口从首次请求开始。查 UID 按人数计，扩展（`extension`）比网页（`web`）多留翻页额度。查昵称（`byName`）和用词（`words`）分别按次数计。手机网络常共用地址，IP 额度按单个凭证的额度乘以 `ipFactor`。
 - 超限时扩展端在本页不重试，Web 端按[服务端返回的等待时间](../server/README.md#user-lookups)提示读者。
 - 服务端每隔 `TABLE_EVERY_MS`（`server/src/table.ts`）更新内存索引，新分类、纠错和昵称随之生效。查成分和昵称只读内存索引，撤下和未收录都不返回，免得暴露谁撤下过。查询条件放在请求正文里，避免出现在访问日志的路径里。查询不写数据库。限流计数只在内存里保留到窗口结束。
 

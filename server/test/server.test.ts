@@ -301,7 +301,7 @@ describe.skipIf(!url)("server with Postgres", () => {
   });
 
   it("exposes Retry-After on rate-limited web requests", async ({ onTestFinished }) => {
-    const limit = vi.spyOn(RateLimiter.prototype, "take").mockReturnValue(37);
+    const limit = vi.spyOn(RateLimiter.prototype, "takeAll").mockReturnValue(37);
     onTestFinished(() => { limit.mockRestore(); });
     const origin = config.webOrigins[0]!;
     for (const res of [
@@ -984,7 +984,7 @@ describe.skipIf(!url)("server with Postgres", () => {
 
   describe("user lookups", () => {
     const fan = 777;
-    const { token } = issueReadToken(config.secret, NOW);
+    const { token } = issueReadToken(config.secret, NOW, "web");
     const lookup = async (uids: number[]) => UsersResponse.parse(await (await call(app, "/v1/users/lookup", token, { uids })).json());
     const byName = async (name: string) => UsersResponse.parse(await (await call(app, "/v1/users/by-name", token, { name })).json());
 
@@ -1107,14 +1107,45 @@ describe.skipIf(!url)("server with Postgres", () => {
       expect(await lookup([778])).toMatchObject({ table: { version }, collect: false });
     });
 
-    it("counts UIDs per token across IPs and reports the remaining window", async () => {
-      const reader = issueReadToken(config.secret, NOW).token;
-      const uids = Array.from({ length: 30 }, (_, i) => i + 1);
-      const query = (ip: string) => call(app, "/v1/users/lookup", reader, { uids }, { "x-test-ip": ip });
-      for (let i = 0; i < 200; i++) expect((await query("192.0.2.2")).status).toBe(200);
-      const blocked = await query("192.0.2.3");
-      expect(blocked.status).toBe(429);
-      expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    const uids = Array.from({ length: 30 }, (_, i) => i + 1);
+    const query = (token: string, ip = "192.0.2.2") => call(app, "/v1/users/lookup", token, { uids }, { "x-test-ip": ip });
+
+    it("allows rapid extension paging only for UID lookups and counts a token across IPs", async () => {
+      const { challenge, difficulty } = issueChallenge(config.secret, 4, NOW, "read-challenge");
+      const proof = { challenge, nonce: await solvePow(challenge, difficulty) };
+      const res = await call(app, "/v1/read-token", null, proof, { origin: "chrome-extension://test" });
+      const { token } = ReadTokenResponse.parse(await res.json());
+      for (let i = 0; i < 10; i++) expect((await query(token)).status).toBe(200);
+      expect((await query(token, "192.0.2.3")).status).toBe(429);
+      expect((await call(app, "/v1/users/words", token, { uid: 1 })).status).toBe(403);
+    });
+
+    it("limits web lookups across tokens without charging rejected requests", async () => {
+      const fresh = () => issueReadToken(config.secret, NOW, "web").token;
+      for (let i = 0; i < 5; i++) expect((await query(fresh())).status).toBe(200);
+      const token = fresh();
+      expect((await query(token)).status).toBe(429);
+      expect((await query(token, "192.0.2.3")).status).toBe(200);
+    });
+
+    it("returns the longest wait across minute, hour and daily web quotas", async ({ onTestFinished }) => {
+      let now = NOW * 1000;
+      const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+      onTestFinished(() => { clock.mockRestore(); });
+      const { token } = issueReadToken(config.secret, NOW, "web");
+      const lookup = () => query(token, "192.0.2.4");
+      for (let hour = 0; hour < 4; hour++) {
+        for (let minute = 0; minute < 4; minute++) {
+          now = NOW * 1000 + hour * 3600_000 + minute * 60_000;
+          expect((await lookup()).status).toBe(200);
+          const blocked = await lookup();
+          expect(blocked.status).toBe(429);
+          const untilHour = (60 - minute) * 60;
+          const untilDay = (24 - hour) * 3600 - minute * 60;
+          const seconds = minute < 3 ? 60 : hour < 3 ? untilHour : untilDay;
+          expect(blocked.headers.get("retry-after")).toBe(String(seconds));
+        }
+      }
     });
   });
 
@@ -1228,7 +1259,7 @@ describe.skipIf(!url)("server with Postgres", () => {
   });
 
   const wordsRoute = "/v1/users/words";
-  const reader = issueReadToken(config.secret, NOW).token;
+  const reader = issueReadToken(config.secret, NOW, "web").token;
   const readWords = async (uid: number, server = app) => UserWords.parse(await (await call(server, wordsRoute, reader, { uid })).json());
 
   it("serves only winning replies on published cards and drops excerpts even before the hourly purge", async () => {
