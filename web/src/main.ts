@@ -4,7 +4,7 @@ import { byName, demo, lookup, RateLimit, words } from "./api.ts";
 import { loadBrush, mountCloud, type CloudView } from "./cloud/cloud.ts";
 import { info } from "./info.ts";
 import { asNickname, parseInput, parseUid } from "./input.ts";
-import { ngaUid } from "./nga.ts";
+import { ngaName, ngaUid } from "./nga.ts";
 import { loadShare, renderResult, type Person } from "./result.ts";
 import { applyStrokes } from "./strokes.ts";
 import { load, save } from "./storage.ts";
@@ -104,6 +104,12 @@ function show(person: Person, switcher?: HTMLElement) {
   run(async (id, font) => {
     const vocabulary = words(person.uid).catch(() => undefined);
     const data = await lookup(person.uid);
+    if (id !== sequence) return;
+    const user = data.users[person.uid];
+    let confirmed = person.confirmed || user?.names?.current;
+    if (user?.card && !confirmed) {
+      confirmed = await (demo?.ngaName ?? ngaName)(person.uid).catch(() => undefined);
+    }
     await minimumWait;
     if (id !== sequence) return;
     const view: Promise<CloudView | null> = vocabulary.then((data) => {
@@ -112,8 +118,8 @@ function show(person: Person, switcher?: HTMLElement) {
       if (!mounted.groups.length) dropCloud();
       return mounted;
     });
-    const { name, cloud, dropCloud } = renderResult(result, person, data, view, switcher);
-    if (data.users[person.uid]?.card) {
+    const { name, cloud, dropCloud } = renderResult(result, { ...person, confirmed }, data, view, switcher);
+    if (user?.card) {
       void Promise.all([vocabulary, font]).then(() => {
         const idle = window.requestIdleCallback ?? window.setTimeout;
         idle(() => { if (id === sequence) void loadShare(); });

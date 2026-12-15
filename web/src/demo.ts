@@ -12,6 +12,7 @@ export const examples = {
   粘贴主页文字: "昵称：白云邮差 UID：81000000003",
   "只有 NGA 认识": "浅海邮局",
   有标签没昵称: "81000000003",
+  "按 UID 补查昵称": "81000000012",
   收录的回复少: "雾里看星",
   "收录的回复多，没标签": "81000000005",
   只有相关发言: "81000000006",
@@ -47,11 +48,17 @@ const users: UsersResponse["users"] = {
   81000000005: { card: { ...empty, activity: { replies: 18, classified: 12 } }, names: names("夜航小船", "雨天小船") },
   81000000006: { card: { ...empty, related: [82000000014] }, names: names("栗子电台") },
   81000000008: { card, names: names("蜜桃汽水") },
+  81000000012: { card, names: null },
 };
+
+export async function ngaName(uid: number) {
+  if (uid === 81000000012) return "浅海邮局";
+  throw new Error("NGA unavailable");
+}
 
 export async function ngaUid(name: string) {
   if (name === "夜航小船" || name === "雨天小船") throw new Error("NGA unavailable");
-  if (name === "浅海邮局") return 81000000003;
+  if (name === "浅海邮局") return 81000000012;
   const match = Object.keys(users).find((id) => users[id]?.names?.current === name);
   return match ? Number(match) : undefined;
 }

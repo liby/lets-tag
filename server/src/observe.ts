@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { BOARDS, IMAGE_TEXT, type HotObservation, type ObserveRequest, type ReplyObservation } from "@lets-tag/shared";
+import { authorName, BOARDS, IMAGE_TEXT, type HotObservation, type ObserveRequest, type ReplyObservation } from "@lets-tag/shared";
 import type { Quorum } from "./config.ts";
 import type { Db } from "./db/client.ts";
 import { addObservations, type Observations } from "./db/queries/observations.ts";
@@ -46,8 +46,8 @@ function hotContentHash(h: HotObservation): string {
 export async function ingest(db: Db, install: string, req: ObserveRequest, nowSec: number, quorum: Quorum): Promise<void> {
   const o: Observations = { fields: [], hot: [], posts: [], names: [] };
   function recordName(uid: number, raw?: string) {
-    const name = raw?.trim();
-    if (name && !/^UID\d+$/.test(name)) o.names.push({ uid, name });
+    const name = authorName(raw);
+    if (name) o.names.push({ uid, name });
   }
   for (const t of req.batch) {
     if (!BOARDS.has(t.fid)) continue;

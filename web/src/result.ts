@@ -59,9 +59,8 @@ function shareControls(uid: number, name: string, unverified: boolean, rows: Row
 }
 
 export function renderResult(target: HTMLElement, person: Person, { users, table }: UsersResponse, view: Promise<CloudView | null>, switcher?: HTMLElement) {
-  const { uid, confirmed, pasted } = person;
+  const { uid, confirmed: verified, pasted } = person;
   const { names, card } = users[uid] ?? {};
-  const verified = confirmed || names?.current;
   const name = verified || pasted;
   const display = name && !verified ? name + "（昵称未核验）" : name;
   const title = el("h2", "who");

@@ -16,3 +16,9 @@ it("posts a UID for a match and null only when NGA reports a missing user", () =
   expect(ngaReply({ error: { 0: "查询失败：找不到用户" } })).toBeNull();
   expect(ngaReply(undefined)).toBe(false);
 });
+
+it("posts only the nickname for a UID lookup", () => {
+  const profile = { uid: 81000000007, username: "浅海邮局", location: "纸鸢岛" };
+  expect(ngaReply({ data: { 0: profile } }, true)).toBe("浅海邮局");
+  expect(ngaReply({ error: { 0: "找不到用户" } }, true)).toBeNull();
+});

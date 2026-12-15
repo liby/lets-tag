@@ -1,4 +1,4 @@
-import { BOARDS, NAME_MAX, type HotObservation, type ReplyObservation, type ThreadObservation } from "@lets-tag/shared";
+import { authorName, BOARDS, type HotObservation, type ReplyObservation, type ThreadObservation } from "@lets-tag/shared";
 import type { PageData } from "./messages.ts";
 import { hotText, parseContent } from "./parse.ts";
 
@@ -32,8 +32,7 @@ export function collect(page: PageData): { floors: Floor[]; anonymousReplies: nu
     if (!Number.isInteger(lou)) continue;
     const nameLine = author.parentElement;
     if (nameLine) floors.push({ i: p.i, uid: p.uid, lou, author, nameLine });
-    const text = author.textContent.trim();
-    const name = text && text.length <= NAME_MAX && !/^UID\d+$/.test(text) ? text : undefined;
+    const name = authorName(author.textContent);
     const c = parseContent(content);
     if (lou === 0) {
       opExcerpt = c.own_text.slice(0, 300);
