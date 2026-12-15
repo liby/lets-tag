@@ -2,9 +2,36 @@ import { afterEach, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 
 afterEach(() => {
+  fakeBrowser.reset();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("shares one refresh across 401s, reuses it for a late 401 and retries each lookup once", async () => {
+  vi.stubGlobal("chrome", fakeBrowser);
+  await fakeBrowser.storage.local.set({ readToken: "old" });
+  const { default: background } = await import("../entrypoints/background.ts");
+  background.main();
+  const { send } = await import("./messages.ts");
+  const lookup = (uid: number) => send({ type: "lookup", uids: [uid] });
+  let issued = 0;
+  const attempts: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.endsWith("/challenge")) return Response.json({ challenge: "sample", difficulty: 0 });
+    if (url.endsWith("/read-token")) return Response.json({ token: "new" + ++issued, expires_at: 4000000000 });
+    const [uid] = JSON.parse(String(init.body)).uids;
+    const auth = new Headers(init.headers).get("authorization");
+    if (uid === 3 && auth === "Bearer old") await first;
+    if (uid === 2) attempts.push(auth!);
+    if (auth === "Bearer old" || uid === 2) return new Response(null, { status: 401 });
+    return Response.json({ table: { version: "v1", rule_ver: "S16.1", generated_at: 1 }, collect: true, users: {} });
+  });
+  const first = lookup(1);
+  const absent = { card: null, former: [] };
+  expect(await Promise.all([first, lookup(2), lookup(3)])).toEqual([{ 1: absent }, {}, { 3: absent }]);
+  expect(issued).toBe(1);
+  expect(attempts).toEqual(["Bearer old", "Bearer new1"]);
 });
 
 it("caches cards and known absences for ten minutes but retries unknown users on the next page", async () => {
