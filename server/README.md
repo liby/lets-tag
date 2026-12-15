@@ -93,6 +93,44 @@ Both fetch pictures from NGA's image host. Conversion requires macOS `sips`, so 
 2. Run `gold submit`. Exit code 1 can mean a label was saved without its context. The server can retain a sample past the text purge only when it can identify every author, so it can delete the sample if any of them opts out. It needs page 1 to identify the thread starter and matching reports to identify quoted authors. Only eligible samples enter the draw. The limit is `MAX_ITEMS` in `src/db/queries/overrides.ts`.
 3. With the maintainer’s approval, run `eval --classifier <id>`. Compare the new results with stored classifications. Check strong stances the reviewer reversed or found unsupported, agreement on sarcasm and attacks, how often a single reply earns a 实锤 label and how many replies with pictures the classifier saw in full. The report scores individual corrections (`override` without `gold`) separately from random samples.
 
+With approval, add `--target-strength` to `eval --classifier` to test whether the author directs strong emotion at each target. This experiment keeps the regular input and schema. It cannot run under `run` or save answers. The stored and fresh reports use the same limit and exclude withdrawals. Missing answers count against recall.
+
+### Replay a card
+
+Run `node scripts/audit.ts < request.json > comparison.jsonl` from `server/` against an isolated database with the same quorum settings and glossary. The transaction is read-only. Keep both files outside the repository. They contain account and reply identifiers. Delete them after review.
+
+Start with `{"uids":[1,2]}` or use `{"uids":"all"}` for a full rebuild. Each line covers one author and period. Check `nameSeen` and `nameQualified` separately. The audit skips opted-out authors and authors without winning replies in the retention window. Compare requested and returned counts before interpreting coverage.
+
+Inspect the original reply and its context with `op.ts show`. Check who wrote the quoted text, whether the classifier saw the images and which target the author evaluated. Compare independent threads, repeated arguments and praise for earlier seasons. A denial can flag a case for review without deciding its label.
+
+To isolate strength, add a `changes` array to the request. Each entry takes `pid`, `version` from the audit, the entity `key` and a proposed `strength` from 0 to 1. A changed winning version or effective reading invalidates the edit. No model runs. The script checks the affected authors' cards against a full rebuild of the selected cohort.
+
+Compare `a` and `b` within each period. The latest row also includes `current` with the full cards, which may fall back to an earlier period. `replies` includes duplicates and missing classifications so readers can trace omissions. Only the earliest classified copy of a text counts across periods.
+
+### Compare two prompts without editing scores
+
+From `server/`, prepare a JSON array of reply IDs outside the repository. Check the text and context for personal details. The filter rejects unknown authors, images and common identifiers but cannot catch every name. Keep the plan, readings and audit output private.
+
+```sh
+node scripts/op.ts prepare < "$work/ids.json" > "$work/plan.json"
+node scripts/op.ts compare --classifier gpt-6.2-sol@low --jobs 2 --limit 10 < "$work/plan.json" > "$work/readings.json"
+node scripts/audit.ts < "$work/readings.json" > "$work/comparison.jsonl"
+```
+
+Only run `compare` after approval for the batch and model. It checks the context against the plan once before each pair. Both calls use that snapshot and check withdrawals separately. The example allows up to ten replies. Nothing is submitted to the classification table.
+
+The audit compares the current prompt (A) with the target-strength prompt (B). It uses fresh strengths only where both directions agree with the stored positive or negative stance. It counts direction changes separately. Set `uids` in the readings to `"all"` to include unaffected authors. Use independent judgments to assess accuracy.
+
+### Score a blinded comparison
+
+Freeze independent judgments before looking at either prediction. Use separate files for random authors, diagnostic cases and a later time window. Keep authors and threads out of other splits. Fill `gold` per author and period with an array of labels such as `[{"name":"A","dir":1,"tier":2}]`. Use `[]` for no stance and `null` for unknown. Tier 2 requires human confirmation of both direction and strength.
+
+Run `node scripts/paired.ts < comparison.jsonl` on each file. It scores period labels and counts card-only hints separately. It resamples connected authors and threads together 10,000 times. `delta95` gives paired 95% intervals for B minus A. Missing denominators leave the relevant interval unknown.
+
+For `numericalChecks` to pass, the lower bound for macro F1 improvement must exceed zero. Support recall, opposition recall and the share of judged authors with a correct label may each lose at most two percentage points at the lower bound. Confirmed tier 2 precision needs a lower bound of at least 95%. For perfect precision use the exact lower bound with one success per independent group.
+
+Require both random and later samples to pass. Stop on a new reversed tier 2 label, a quote attributed to the wrong speaker or evidence linked to the wrong author. Check the last two by hand. Review gains and losses on indirect defenses, jokes and comparisons separately before changing the production prompt.
+
 ### Feedback
 
 Each report names a label and one reason, which tells where to look. `term_wrong` is the glossary data, `stance_wrong` the prompt or the thresholds in `src/aggregate.ts`, `outdated` the periods in `src/periods.json`. Count reports per label.

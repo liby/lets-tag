@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { inspect } from "node:util";
 import { HOT_MAX, labelText, solvePow, ReadTokenResponse, STYLE_TEXT, UsersResponse, UserWords, type HotObservation, type ObserveRequest, type ReplyObservation, type ThreadHot } from "@lets-tag/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { snapshot } from "../scripts/audit.ts";
 import { MAX_AGE_SEC } from "../src/aggregate.ts";
 import { createApp } from "../src/app.ts";
 import type { Config } from "../src/config.ts";
@@ -396,6 +397,25 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await worker.runOnce()).toBe(0);
     const h = await hot();
     expect(h.hot.find((r) => r.pid === 1004)).toMatchObject({ classified: true, toward_op: null, side: null });
+  });
+
+  it("scopes the audit to visible authors and distinguishes observed from qualified names", async () => {
+    const post = { ...thread(930, 479, "测试", [reply(9301, 1931, 1, "测试甲"), reply(9302, 1932, 2, "测试乙")]), op_uid: 1931 };
+    const named = { ...post, op_name: "虚构甲" };
+    await observe(A.token, [named]);
+    await observe(B.token, [post]);
+    const read = () => snapshot(db, config.quorum, NOW, glossary, [1931]);
+    const first = await read();
+    expect(first.rows.map(r => r.pid)).toEqual([9301]);
+    expect(first.seen.has(1931)).toBe(true);
+    expect(first.qualified.has(1931)).toBe(false);
+    await observe(B.token, [named]);
+    expect((await read()).qualified.has(1931)).toBe(true);
+    const full = async () => (await snapshot(db, config.quorum, NOW, glossary, "all")).rows.some(r => r.uid === 1931);
+    expect(await full()).toBe(true);
+    await optOut(db, 1931, NOW + 86400);
+    expect(await full()).toBe(false);
+    expect(await read()).toMatchObject({ rows: [], seen: new Set() });
   });
 
   it("keeps whether a reply's own words held a picture, past the text purge", async () => {

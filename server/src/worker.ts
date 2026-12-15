@@ -67,7 +67,7 @@ export async function pool<T>(items: T[], n: number, fn: (item: T) => Promise<vo
 }
 
 /** Map.groupBy, which the es2023 target does not type. */
-function groupBy<T, K>(items: T[], key: (x: T) => K): Map<K, T[]> {
+export function groupBy<T, K>(items: T[], key: (x: T) => K): Map<K, T[]> {
   const out = new Map<K, T[]>();
   for (const x of items) {
     const list = out.get(key(x));

@@ -20,7 +20,7 @@
 //                                  open decides; then:
 //   node scripts/op.ts gold submit draw.jsonl [--by name]
 //                                  a line whose reply now shows a different slice is refused: draw it again
-//   node scripts/op.ts eval [--classifier gpt-6.2-sol@low] [--limit 100] [--jobs 4] [--no-images] [--max-usd 5]
+//   node scripts/op.ts eval [--classifier gpt-6.2-sol@low] [--target-strength] [--limit 100] [--jobs 4] [--no-images] [--max-usd 5]
 //                                  scores every stored classification of the labeled set against the labels and, with
 //                                  --classifier, runs that one on it (its first --limit replies, random ones before
 //                                  correction cases) with the current prompt; prints gross misreads only: strong
@@ -33,7 +33,7 @@
 // before it is sent. Output and draw files hold forum text: keep them out of the repository. `run` and `eval` exit 1
 // when a floor got no answer the server or the labeled set could take.
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs, promisify } from "node:util";
@@ -45,6 +45,7 @@ import { required } from "../src/config.ts";
 import { floorPictures, parseReplies, PROMPT_VER, render, slicePictures } from "../src/prompt.ts";
 import { MAX_EXCLUDE } from "../src/op.ts";
 import { sliceAuthors, type Slice, type Target } from "../src/slice.ts";
+import { digest, eligible, plan, readingOf, selection } from "./compare.ts";
 import { pool } from "../src/worker.ts";
 
 const run = promisify(execFile);
@@ -57,6 +58,7 @@ const { values: opt, positionals } = parseArgs({
     slices: { type: "string", default: "40" },
     jobs: { type: "string", default: "4" },
     "no-images": { type: "boolean", default: false },
+    "target-strength": { type: "boolean" },
     stance: { type: "string" },
     purpose: { type: "string" },
     sarcasm: { type: "string" },
@@ -78,6 +80,10 @@ function count(name: "slices" | "jobs" | "n" | "limit" | "authors"): number {
   if (!Number.isSafeInteger(n) || n < 1) throw new Error(`--${name} takes a whole number of at least 1`);
   return n;
 }
+
+const [cmd, arg, arg2] = positionals;
+if (opt["target-strength"] && (cmd !== "eval" || !opt.classifier))
+  throw new Error("--target-strength requires eval --classifier");
 
 const maxUsd = Number(opt["max-usd"]);
 if (!(maxUsd > 0)) throw new Error("--max-usd takes a positive number of dollars");
@@ -168,7 +174,7 @@ async function checkAuthors(s: Slice): Promise<void> {
  * With `targetPictures`, a slice whose targets' pictures cannot all be fetched is not asked: the answer could not count
  * as seeing them. Pictures of context floors are attached when they can be.
  */
-async function ask(classifier: string, s: Slice, images: boolean, targetPictures = false): Promise<Asked> {
+async function ask(classifier: string, s: Slice, images: boolean, targetPictures = false, targetStrength = opt["target-strength"]): Promise<Asked> {
   const [model, effort] = classifier.split("@");
   const claude = !!model?.startsWith("claude-") && !effort;
   if (!model || (!claude && !(model.startsWith("gpt-") && effort))) throw new Error(`no runner for ${classifier}`);
@@ -182,6 +188,7 @@ async function ask(classifier: string, s: Slice, images: boolean, targetPictures
     }
     await checkAuthors(s);
     const r = render(s, attached);
+    if (targetStrength) r.system += `\n判断 strong 时，逐个对象看作者把多强的感情放在它身上。对整件事的兴奋、对发言人的恼火、引文里的情绪，都不能直接分给每个被提到的人。多人并列时，若作者明确骂了每个人，分别计入。反讽和间接辩护也可以有明确方向，方向明确本身不代表感情强烈。`;
     if (claude) {
       const most = maxClaudeUsd(model, r, pics.files.length);
       if (spend.paid + spend.held + most > maxUsd) throw new OverBudget(`--max-usd ${maxUsd} reached: $${spend.paid.toFixed(2)} paid`);
@@ -198,7 +205,7 @@ async function ask(classifier: string, s: Slice, images: boolean, targetPictures
     writeFileSync(join(dir, "schema.json"), JSON.stringify(r.schema));
     const prompt = `${r.system}\n\n输入：\n${r.user}\n\n按输出格式回答，不要做别的事。`;
     const args = ["exec", "-m", model, "-c", `model_reasoning_effort="${effort}"`, "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"];
-    args.push("-C", dir, "--output-schema", join(dir, "schema.json"), "-o", join(dir, "out.json"));
+    args.push("-C", dir, "-c", `projects={${JSON.stringify(realpathSync(dir))}={trust_level="trusted"}}`, "--output-schema", join(dir, "schema.json"), "-o", join(dir, "out.json"));
     if (pics.files.length) args.push("-i", pics.files.join(","));
     await new Promise<void>((ok, fail) => {
       const child = execFile("codex", [...args, "-"], { env: modelEnv, maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60_000 }, (e) => (e ? fail(e) : ok()));
@@ -331,6 +338,7 @@ const targetOfItem = (it: LabeledItem) => it.item.floors.find((f) => f.target?.p
  */
 function score(name: string, items: LabeledItem[], readOf: (it: LabeledItem) => Read | null): void {
   const stance = [...new Set([YES, SUSPECT_P])].map((at) => ({ at, calls: 0, agreed: 0, reversed: 0, none: 0, joke: 0 }));
+  const recall = { support: { hits: 0, total: 0 }, oppose: { hits: 0, total: 0 } };
   const sarcasm = { called: 0, agreed: 0 };
   const purpose = { n: 0, agreed: 0, attack: 0, attackAgreed: 0 };
   const single = { fired: 0, agreed: 0, other: 0, unlabeled: 0 };
@@ -338,6 +346,11 @@ function score(name: string, items: LabeledItem[], readOf: (it: LabeledItem) => 
   let classified = 0;
   for (const it of items) {
     const r = readOf(it);
+    for (const { key, stance } of it.stances) {
+      if (stance !== "support" && stance !== "oppose") continue;
+      recall[stance].total++;
+      if ((r?.answers.stances[key]?.[stance] ?? 0) >= YES) recall[stance].hits++;
+    }
     if (!r) continue;
     classified++;
     const { answers } = r;
@@ -387,6 +400,7 @@ function score(name: string, items: LabeledItem[], readOf: (it: LabeledItem) => 
     }
   }
   console.log(`\n${name}: ${classified} of ${items.length} labeled replies classified`);
+  for (const [side, { hits, total }] of Object.entries(recall)) console.log(`  ${side} recall including missing answers: ${hits}/${total}`);
   for (const s of stance)
     console.log(`  stance at ≥ ${s.at}: ${s.calls} calls, ${s.agreed} agreed, ${s.reversed} read the other way, ${s.none} read as no stance (${s.joke} on a joke)`);
   console.log(`  sarcasm at ≥ ${YES}: ${sarcasm.called} called, ${sarcasm.agreed} agreed`);
@@ -401,9 +415,13 @@ async function evalClassifier(classifier: string | undefined): Promise<void> {
   const jobs = count("jobs");
   const limit = opt.limit === undefined ? undefined : count("limit");
   const set = await api<{ items: LabeledItem[]; classifications: StoredClassification[] }>("GET", "/gold");
-  const random = set.items.filter((i) => i.source === "random");
-  const cases = set.items.filter((i) => i.source === "case");
-  console.log(`${random.length} random labeled replies, ${cases.length} correction cases scored apart`);
+  const items = [...set.items.filter(i => i.source === "random"), ...set.items.filter(i => i.source === "case")].slice(0, limit);
+  const withdrawn = new Set<LabeledItem>();
+  function report(name: string, read: (it: LabeledItem) => Read | null) {
+    const eligible = items.filter(it => !withdrawn.has(it));
+    score(name, eligible.filter(it => it.source === "random"), read);
+    score(name + ", correction cases", eligible.filter(it => it.source === "case"), read);
+  }
   const stored = new Map<string, StoredClassification[]>();
   for (const j of set.classifications) {
     const k = `${j.classifier}@${j.promptVer}`;
@@ -413,17 +431,10 @@ async function evalClassifier(classifier: string | undefined): Promise<void> {
   // entries.
   const storedOf = (js: StoredClassification[]) => (it: LabeledItem) =>
     js.find((j) => j.pid === it.pid && j.contentHash === it.contentHash && j.termsHash === targetOfItem(it)?.target?.termsHash) ?? null;
-  for (const [k, js] of stored) {
-    score(`stored ${k}`, random, storedOf(js));
-    score(`stored ${k}, correction cases`, cases, storedOf(js));
-  }
-  if (!classifier) return;
-  const items = [...random, ...cases].slice(0, limit);
   // Each labeled reply version is scored on the answer from its own slice; edited versions of one reply are separate.
   const fresh = new Map<LabeledItem, Read>();
   let failed = 0;
-  let withdrawn = 0;
-  await pool(items, jobs, async (it) => {
+  if (classifier) await pool(items, jobs, async (it) => {
     try {
       const a = await ask(classifier, it.item, !opt["no-images"]);
       const parsed = parseReplies(it.item, a.output, a.attached);
@@ -431,26 +442,76 @@ async function evalClassifier(classifier: string | undefined): Promise<void> {
       if (j) fresh.set(it, { answers: j.answers, imagesSeen: j.imagesSeen });
       else throw new Error(parsed.rejected.find((r) => r.pid === it.pid)?.reason ?? "not answered");
     } catch (e) {
-      if (e instanceof AuthorOptedOut) withdrawn++;
+      if (e instanceof AuthorOptedOut) withdrawn.add(it);
       else failed++;
       console.error(`${it.pid}: ${e instanceof Error ? e.message : String(e)}`);
     }
   });
-  if (withdrawn) console.error(`${withdrawn} labeled replies were withdrawn by an author and are not scored`);
+  if (withdrawn.size) console.error(`${withdrawn.size} labeled replies were withdrawn by an author and are not scored`);
+  for (const [k, js] of stored) report(`stored ${k}`, storedOf(js));
+  if (!classifier) return;
   if (spend.paid) console.error(`$${spend.paid.toFixed(2)} paid to the Anthropic API`);
   const freshOf = (it: LabeledItem) => fresh.get(it) ?? null;
-  score(`${classifier}@${PROMPT_VER} (now)`, items.filter((it) => it.source === "random"), freshOf);
-  score(`${classifier}@${PROMPT_VER} (now), correction cases`, items.filter((it) => it.source === "case"), freshOf);
+  const name = `${classifier}@${PROMPT_VER} (${opt["target-strength"] ? "target-strength" : "now"})`;
+  report(name, freshOf);
   if (failed) {
-    console.error(`${failed} labeled replies got no usable answer and are not scored`);
+    console.error(`${failed} labeled replies got no usable answer and count as misses for recall`);
     process.exitCode = 1;
   }
 }
 
-const [cmd, arg, arg2] = positionals;
+async function reply(pid: number) {
+  const { slice } = await api<{ slice: Slice | null }>("GET", `/replies/${pid}`);
+  if (!slice || !eligible(slice)) throw new Error("Ineligible reply");
+  return slice;
+}
+
+async function prepare() {
+  const ids = selection.parse(JSON.parse(readFileSync(0, "utf8")));
+  const items = [];
+  for (const pid of new Set(ids)) {
+    const slice = await reply(pid);
+    await checkAuthors(slice);
+    items.push({ pid, digest: digest(slice) });
+  }
+  console.log(JSON.stringify(items));
+}
+
+async function compare(classifier: string) {
+  const items = plan.parse(JSON.parse(readFileSync(0, "utf8")));
+  const jobs = count("jobs");
+  if (!classifier.startsWith("gpt-") || jobs < 2 || jobs > 4 || items.length > count("limit") || new Set(items.map(i => i.pid)).size !== items.length)
+    throw new Error("Compare needs a GPT classifier, 2–4 jobs and distinct replies within --limit");
+  const pairs = [];
+  for (let i = 0; i < items.length; i += jobs) {
+    const batch = await Promise.all(items.slice(i, i + jobs).map(async ({ pid, digest: expected }) => {
+      const slice = await reply(pid);
+      const floor = slice.floors.find(f => f.target?.pid === pid);
+      const target = floor?.target;
+      if (!target || digest(slice) !== expected) throw new Error("Changed reply");
+      const read = async (candidate: boolean) => {
+        const { output } = await ask(classifier, slice, false, false, candidate);
+        const { classified } = parseReplies(slice, output, null);
+        const result = classified.find(j => j.pid === pid && j.contentHash === target.contentHash);
+        if (!result) throw new Error("Missing paired answer");
+        return result.answers;
+      };
+      const a = await read(false);
+      const b = await read(true);
+      return { uid: floor.uid, readings: target.candidates.map(({ key }) => ({
+        pid, contentHash: target.contentHash, key, a: readingOf(a, key), b: readingOf(b, key),
+      })) };
+    }));
+    pairs.push(...batch);
+  }
+  console.log(JSON.stringify({ uids: [...new Set(pairs.map(p => p.uid))], pairs: pairs.flatMap(p => p.readings) }));
+}
+
 const show = (x: unknown) => console.log(JSON.stringify(x, null, 2));
 
 if (cmd === "run" && opt.classifier) await runClassifier(opt.classifier);
+else if (cmd === "prepare") await prepare();
+else if (cmd === "compare" && opt.classifier) await compare(opt.classifier);
 else if (cmd === "show" && arg) show(await api("GET", `/replies/${arg}`));
 else if (cmd === "user" && arg) show(await api("GET", `/users/${arg}`));
 else if (cmd === "review") show(await api("GET", "/review"));

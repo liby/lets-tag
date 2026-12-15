@@ -177,7 +177,7 @@ function styleOf(classified: ReplyRow[], labels: Ranked[], teamsWithStance: numb
   return null;
 }
 
-function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key: string) => string): UserCard {
+export function distinctReplies(rows: ReplyRow[]): ReplyRow[] {
   // One text pasted into several threads is one statement: it counts once, where it first appeared.
   const seenText = new Set<string>();
   const classified: ReplyRow[] = [];
@@ -186,6 +186,11 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
     seenText.add(r.textHash);
     classified.push(r);
   }
+  return classified;
+}
+
+function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key: string) => string): UserCard {
+  const classified = distinctReplies(rows);
   const periods = new Map<number, Map<string, { name: string; stances: Stance[] }>>();
   const stanceTotal = new Map<string, number>();
   for (const r of classified) {

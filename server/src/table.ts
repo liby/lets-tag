@@ -10,6 +10,14 @@ const KEEP_VERSIONS_SEC = 48 * 3600;
 
 type Names = NonNullable<UsersResponse["users"][string]["names"]>;
 
+export function hideDisputed(cards: Map<number, UserCard>) {
+  for (const card of cards.values()) {
+    card.labels = card.labels.filter((label) => !label.disputed);
+    if (card.cardOnly) card.cardOnly = card.cardOnly.filter((label) => !label.disputed);
+  }
+  return cards;
+}
+
 export class TableStore {
   private db: Db;
   private version: Version | null = null;
@@ -65,10 +73,7 @@ export class TableStore {
       names.delete(uid);
     }
     this.withdrawn.clear();
-    for (const card of cards.values()) {
-      card.labels = card.labels.filter((label) => !label.disputed);
-      if (card.cardOnly) card.cardOnly = card.cardOnly.filter((label) => !label.disputed);
-    }
+    hideDisputed(cards);
     this.byName.clear();
     for (const [uid, { current, former }] of names) {
       for (const name of [current, ...former]) {

@@ -4,7 +4,7 @@ import type { ReplyRow } from "../../aggregate.ts";
 import { effective, type Override, type StoredClassification } from "../../answers.ts";
 import type { Quorum } from "../../config.ts";
 import { REPLY_PROMPTS } from "../../prompt.ts";
-import type { Db } from "../client.ts";
+import type { Db, Tx } from "../client.ts";
 import { classifications, feedback, optouts, overrides, posts, tableVersions, userCards, userNames } from "../schema.ts";
 import { listedRank } from "./classifications.ts";
 import { postWinners, reached } from "./observations.ts";
@@ -13,7 +13,7 @@ import { postWinners, reached } from "./observations.ts";
  * Quorum-reached replies dated from `sinceSec` on, each with what aggregation reads of it (answers.ts `effective`): its
  * override, over each listed classifier's newest classification, preferring glossary `glossaryVer`, then `REPLY_PROMPTS` in order.
  */
-export async function replyRows(db: Db, quorum: Quorum, sinceSec: number, glossaryVer: string): Promise<ReplyRow[]> {
+export async function replyRows(db: Db | Tx, quorum: Quorum, sinceSec: number, glossaryVer: string, uids?: number[]): Promise<(ReplyRow & { contentHash: string })[]> {
   // The date filter applies to the winner: filtering versions first would let another version win.
   const v = postWinners(
     db
@@ -30,10 +30,11 @@ export async function replyRows(db: Db, quorum: Quorum, sinceSec: number, glossa
       .$dynamic(),
     quorum,
   ).as("v");
+  const included = and(gte(v.postdate, new Date(sinceSec * 1000)), uids && inArray(v.uid, uids));
   const rows = await db
     .select({ pid: v.pid, contentHash: v.contentHash, tid: v.tid, uid: v.uid, postdate: v.postdate, textHash: v.textHash, hasImage: v.hasImage })
     .from(v)
-    .where(gte(v.postdate, new Date(sinceSec * 1000)));
+    .where(included);
   const key = (pid: number, contentHash: string) => `${pid}:${contentHash}`;
   const classified = new Map<string, StoredClassification[]>();
   const js = await db
@@ -48,7 +49,7 @@ export async function replyRows(db: Db, quorum: Quorum, sinceSec: number, glossa
     })
     .from(classifications)
     .innerJoin(v, and(eq(classifications.pid, v.pid), eq(classifications.contentHash, v.contentHash)))
-    .where(and(isNotNull(listedRank(classifications.classifier)), gte(v.postdate, new Date(sinceSec * 1000))))
+    .where(and(isNotNull(listedRank(classifications.classifier)), included))
     // A glossary change undone leaves the classification under the restored glossary current but no longer the latest.
     .orderBy(
       classifications.pid, classifications.contentHash, classifications.classifier,
@@ -65,17 +66,18 @@ export async function replyRows(db: Db, quorum: Quorum, sinceSec: number, glossa
     .select({ pid: overrides.pid, contentHash: overrides.contentHash, stances: overrides.stances, purpose: overrides.purpose, sarcasm: overrides.sarcasm })
     .from(overrides)
     .innerJoin(v, and(eq(overrides.pid, v.pid), eq(overrides.contentHash, v.contentHash)))
-    .where(gte(v.postdate, new Date(sinceSec * 1000)));
+    .where(included);
   const overridden = new Map<string, Override>(os.map(({ pid, contentHash, ...o }) => [key(pid, contentHash), o]));
   return rows.map(({ postdate, contentHash, ...r }) => ({
     ...r,
+    contentHash,
     postdate: postdate.getTime() / 1000,
     classification: effective(classified.get(key(r.pid, contentHash)) ?? [], overridden.get(key(r.pid, contentHash)) ?? null, REPLY_PROMPTS),
   }));
 }
 
 /** `${uid}\u0000${label}` pairs that at least `installs` installs reported. */
-export async function disputedLabels(db: Db, installs: number): Promise<Set<string>> {
+export async function disputedLabels(db: Db | Tx, installs: number): Promise<Set<string>> {
   const rows = await db
     .select({ uid: feedback.uid, label: feedback.label })
     .from(feedback)
