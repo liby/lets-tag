@@ -42,10 +42,11 @@ describe("install token", () => {
   });
 });
 
-it("binds a read token to its expiry", () => {
-  const { token, expires_at } = issueReadToken(SECRET, NOW);
-  expect(expires_at).toBe(NOW + 30 * 86400);
-  expect(verifyReadToken(SECRET, token, expires_at - 1)).toBe(token.split(".")[0]);
+it.each(["web", "extension"] as const)("binds a %s read token to its client and expiry", (client) => {
+  const { token, expires_at } = issueReadToken(SECRET, NOW, client);
+  expect(expires_at).toBe(NOW + (client === "web" ? 1 : 7) * 86400);
+  expect(verifyReadToken(SECRET, token, expires_at - 1)).toEqual({ client, id: token.split(".")[1] });
   expect(verifyReadToken(SECRET, token, expires_at)).toBeNull();
+  expect(verifyReadToken(SECRET, token.replace(client, client === "web" ? "extension" : "web"), NOW)).toBeNull();
   expect(verifyReadToken(SECRET, token.replace(String(expires_at), String(expires_at + 1)), NOW)).toBeNull();
 });

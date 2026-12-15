@@ -68,6 +68,8 @@ Turnstile must report success on an allowed hostname. For local development, a s
 
 Lookups return 503 `not_ready` until the first index build succeeds. After a failed first build, the server retries every 30 seconds (`TABLE_RETRY_MS` in `src/main.ts`). Once the index is ready, builds run every `TABLE_EVERY_MS`. If a build fails, lookups keep using the previous index. Opt-outs take effect immediately.
 
+The first lookup with an older, unscoped read token returns 401. Both clients request a new token automatically. The server uses the browser origin to assign a quota, not to authenticate the extension. Counters are local to one server process and reset on restart.
+
 Keep request bodies and authorization headers out of logs. The server sends the visitor’s IP and Turnstile response to Cloudflare for verification. Distinguish [expired read tokens](../docs/design.md#查询成分) from rate limits. On HTTP 429, wait the number of seconds in `Retry-After` before retrying.
 
 ## Operating rules

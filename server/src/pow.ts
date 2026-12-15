@@ -2,7 +2,8 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { leadingZeroBits, type InstallChallenge, type ReadTokenResponse } from "@lets-tag/shared";
 
 export const READ_POW_DIFFICULTY = 16;
-const READ_TOKEN_DAYS = 30;
+const READ_TOKEN_DAYS = { web: 1, extension: 7 };
+export type Reader = { id: string; client: keyof typeof READ_TOKEN_DAYS };
 const CHALLENGE_TTL_SEC = 10 * 60;
 export type ChallengePurpose = "challenge" | "read-challenge";
 
@@ -49,14 +50,15 @@ export function verifyToken(secret: string, token: string): string | null {
   return sameSig(token.slice(dot + 1), sign(secret, "token", install)) ? install : null;
 }
 
-export function issueReadToken(secret: string, nowSec: number): ReadTokenResponse {
-  const expires_at = nowSec + READ_TOKEN_DAYS * 86400;
-  const body = `${randomBytes(16).toString("base64url")}.${expires_at}`;
+export function issueReadToken(secret: string, nowSec: number, client: Reader["client"]): ReadTokenResponse {
+  const expires_at = nowSec + READ_TOKEN_DAYS[client] * 86400;
+  const body = `${client}.${randomBytes(16).toString("base64url")}.${expires_at}`;
   return { token: `${body}.${sign(secret, "read-token", body)}`, expires_at };
 }
 
-export function verifyReadToken(secret: string, token: string, nowSec: number): string | null {
-  const [id, expires, sig, extra] = token.split(".");
+export function verifyReadToken(secret: string, token: string, nowSec: number): Reader | null {
+  const [client, id, expires, sig, extra] = token.split(".");
+  if (client !== "web" && client !== "extension") return null;
   if (!id || !sig || extra !== undefined || Number(expires) <= nowSec) return null;
-  return sameSig(sig, sign(secret, "read-token", `${id}.${expires}`)) ? id : null;
+  return sameSig(sig, sign(secret, "read-token", `${client}.${id}.${expires}`)) ? { id, client } : null;
 }
