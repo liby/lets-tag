@@ -6,7 +6,7 @@ import type { Floor, Slice } from "./slice.ts";
  * Prepend a new version when the reply request changes. Keep shipped versions in priority order so a reply
  * retains its previous reading until reclassified. Earlier prompts retain their original classifier ordering.
  */
-export const REPLY_PROMPTS = ["s4"] as const;
+export const REPLY_PROMPTS = ["s5", "s4"] as const;
 export const PROMPT_VER = REPLY_PROMPTS[0];
 export const HOT_PROMPT_VER = "s4";
 
@@ -154,7 +154,7 @@ export function render(s: Slice, attached: string[] | null): Rendered {
       ? TITLE_SYSTEM
       : s.kind === "hot"
         ? `${HOT_SYSTEM}\n\n${pictures}`
-        : `${REPLY_SYSTEM}\n\n${pictures}${attached ? "images_seen 填 true 表示你看了这条回复里的图片。" : "images_seen 一律填 false。"}`;
+        : `${REPLY_SYSTEM}\n\n${pictures}${attached ? "images_seen 填 true 表示你看了这条回复里的图片。" : "images_seen 一律填 false。"}\n判断 strong 时，逐个对象看作者把多强的感情放在它身上。对整件事的兴奋、对发言人的恼火、引文里的情绪，都不能直接分给每个被提到的人。多人并列时，若作者明确骂了每个人，分别计入。反讽和间接辩护也可以有明确方向，方向明确本身不代表感情强烈。`;
   return { system, user: JSON.stringify(input(s, attached), null, 1), schema: schema(s) };
 }
 
