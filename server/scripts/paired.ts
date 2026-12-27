@@ -106,9 +106,23 @@ function metrics(c: Counts) {
   };
 }
 
-const fields = Object.keys(counts()) as (keyof Counts)[];
+// Avoid millions of dynamic property lookups in the bootstrap loop.
 function add(to: Counts, from: Counts) {
-  for (const key of fields) to[key] += from[key];
+  to.authors += from.authors;
+  to.labeled += from.labeled;
+  to.cardOnly += from.cardOnly;
+  to.judged += from.judged;
+  to.correct += from.correct;
+  to.support += from.support;
+  to.supportPredicted += from.supportPredicted;
+  to.supportHits += from.supportHits;
+  to.oppose += from.oppose;
+  to.opposePredicted += from.opposePredicted;
+  to.opposeHits += from.opposeHits;
+  to.sure += from.sure;
+  to.sureHits += from.sureHits;
+  to.reversedSure += from.reversedSure;
+  to.unjudgedSure += from.unjudgedSure;
   return to;
 }
 
@@ -173,6 +187,7 @@ export function paired(input: PairedRow[]) {
   const precision: number[] = [];
   let seed = 1;
   if (blocks.length > 1) {
+    const fields = Object.keys(delta) as (keyof typeof delta)[];
     for (let i = 0; i < DRAWS; i++) {
       const a = counts(), b = counts();
       for (let j = 0; j < blocks.length; j++) {
@@ -182,7 +197,7 @@ export function paired(input: PairedRow[]) {
         add(b, block.b);
       }
       const x = metrics(a), y = metrics(b);
-      for (const k of Object.keys(delta) as (keyof typeof delta)[]) delta[k].push(y[k] - x[k]);
+      for (const k of fields) delta[k].push(y[k] - x[k]);
       precision.push(y.surePrecision);
     }
   }
