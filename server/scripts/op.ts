@@ -20,12 +20,11 @@
 //                                  open decides; then:
 //   node scripts/op.ts gold submit draw.jsonl [--by name]
 //                                  a line whose reply now shows a different slice is refused: draw it again
-//   node scripts/op.ts eval [--classifier gpt-6.2-sol@low] [--target-strength] [--limit 100] [--jobs 4] [--no-images] [--max-usd 5]
-//                                  scores every stored classification of the labeled set against the labels and, with
-//                                  --classifier, runs that one on it (its first --limit replies, random ones before
-//                                  correction cases) with the current prompt; prints gross misreads only: strong
-//                                  stances a person reads the other way or as no stance, sarcasm and purpose
-//                                  agreement, and how often a single reply would make a 实锤 label
+//   node scripts/op.ts prepare < ids.json > plan.json
+//   node scripts/op.ts compare plan.json --classifier gpt-6.2-sol@low --limit 10 --jobs 2 > readings.json
+//   node scripts/op.ts eval [--classifier gpt-6.2-sol@low --limit 10] [--jobs 4] [--no-images] [--max-usd 5]
+//                                  scores stored answers and optionally the current prompt on the same labeled replies,
+//                                  random ones before correction cases
 //
 // Reads LETS_TAG_SERVER and OPERATOR_TOKEN; inject the token from a secret manager, not typed into the shell. `gpt-*` classifiers run `codex exec` on the
 // ChatGPT account it is signed in with; `claude-*` ones call the Anthropic API with ANTHROPIC_API_KEY and stop asking
@@ -33,20 +32,21 @@
 // before it is sent. Output and draw files hold forum text: keep them out of the repository. `run` and `eval` exit 1
 // when a floor got no answer the server or the labeled set could take.
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { hash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { IMAGE_TEXT } from "@lets-tag/shared";
-import { SUSPECT_P } from "../src/aggregate.ts";
+import { MAX_AGE_SEC, SUSPECT_P } from "../src/aggregate.ts";
 import { STANCE_OPTIONS, top, YES, type Override, type ReplyAnswers } from "../src/answers.ts";
 import { askClaude, maxClaudeUsd } from "../src/claude.ts";
 import { required } from "../src/config.ts";
-import { floorPictures, parseReplies, PROMPT_VER, render, slicePictures } from "../src/prompt.ts";
-import { MAX_EXCLUDE } from "../src/op.ts";
+import { floorPictures, PROMPT_VER, render, type REPLY_PROMPTS, S4_TEXT_SYSTEM, slicePictures } from "../src/prompt.ts";
+import { MAX_EXCLUDE, MAX_OPTOUT_UIDS } from "../src/op.ts";
 import { sliceAuthors, type Slice, type Target } from "../src/slice.ts";
-import { digest, eligible, plan, readingOf, selection } from "./compare.ts";
-import { pool } from "../src/worker.ts";
+import { groupBy, pool } from "../src/worker.ts";
+import { comparison, digest, eligible, MAX_SAMPLE, plan, progress, readings, sampleAnswer, selection, type Progress } from "./compare.ts";
 
 const run = promisify(execFile);
 
@@ -58,7 +58,6 @@ const { values: opt, positionals } = parseArgs({
     slices: { type: "string", default: "40" },
     jobs: { type: "string", default: "4" },
     "no-images": { type: "boolean", default: false },
-    "target-strength": { type: "boolean" },
     stance: { type: "string" },
     purpose: { type: "string" },
     sarcasm: { type: "string" },
@@ -81,9 +80,12 @@ function count(name: "slices" | "jobs" | "n" | "limit" | "authors"): number {
   return n;
 }
 
-const [cmd, arg, arg2] = positionals;
-if (opt["target-strength"] && (cmd !== "eval" || !opt.classifier))
-  throw new Error("--target-strength requires eval --classifier");
+function sampleLimit(classifier: string, jobs: number) {
+  const limit = count("limit");
+  if (limit > MAX_SAMPLE) throw new Error(`--limit cannot exceed ${MAX_SAMPLE} replies per sample`);
+  if (classifier.startsWith("gpt-") && (jobs < 2 || jobs > 4)) throw new Error("GPT samples require --jobs 2 to 4");
+  return limit;
+}
 
 const maxUsd = Number(opt["max-usd"]);
 if (!(maxUsd > 0)) throw new Error("--max-usd takes a positive number of dollars");
@@ -115,6 +117,7 @@ async function fetchPictures(s: Slice, dir: string): Promise<{ attached: string[
   const attached: string[] = [];
   const files: string[] = [];
   for (const [i, path] of slicePictures(s).entries()) {
+    if (withdrawn(s)) throw new AuthorOptedOut();
     try {
       const res = await fetch(PICTURE_HOST + path, { signal: AbortSignal.timeout(30_000) });
       if (!res.ok) continue;
@@ -134,8 +137,8 @@ async function fetchPictures(s: Slice, dir: string): Promise<{ attached: string[
 interface Asked {
   output: unknown;
   model: string;
-  attached: string[] | null;
 }
+type Requests = Map<string, Promise<Asked>>;
 
 /**
  * The model reads forum text, so `codex` gets only what it needs to run and reach its account, and none of the
@@ -160,13 +163,29 @@ class OverBudget extends Error {}
 /** Dollars paid, and held back for requests in flight at their most expensive, against --max-usd. */
 const spend = { paid: 0, held: 0 };
 
-/** Someone the slice shows opted out after the server handed it out; the server leaves them out next time. */
-class AuthorOptedOut extends Error {}
+class AuthorOptedOut extends Error {
+  constructor() {
+    super("an author in the slice opted out");
+  }
+}
 
-/** Throws AuthorOptedOut when anyone `s` shows has opted out: checked last before the slice leaves this machine. */
+const optedOut = new Set<number>();
+const withdrawn = (s: Slice) => optedOut.size > 0 && sliceAuthors(s).some(uid => optedOut.has(uid));
+
+function gptPrompt(system: string, user: string) {
+  return `${system}\n\n输入：\n${user}\n\n按输出格式回答，不要做别的事。`;
+}
+
+async function refreshWithdrawals(uids: number[]) {
+  for (let i = 0; i < uids.length; i += MAX_OPTOUT_UIDS) {
+    const { opted_out } = await api<{ opted_out: number[] }>("POST", "/optouts", { uids: uids.slice(i, i + MAX_OPTOUT_UIDS) });
+    for (const uid of opted_out) optedOut.add(uid);
+  }
+}
+
 async function checkAuthors(s: Slice): Promise<void> {
-  const { opted_out } = await api<{ opted_out: number[] }>("POST", "/optouts", { uids: sliceAuthors(s) });
-  if (opted_out.length) throw new AuthorOptedOut("an author in the slice opted out");
+  await refreshWithdrawals(sliceAuthors(s));
+  if (withdrawn(s)) throw new AuthorOptedOut();
 }
 
 /**
@@ -174,45 +193,59 @@ async function checkAuthors(s: Slice): Promise<void> {
  * With `targetPictures`, a slice whose targets' pictures cannot all be fetched is not asked: the answer could not count
  * as seeing them. Pictures of context floors are attached when they can be.
  */
-async function ask(classifier: string, s: Slice, images: boolean, targetPictures = false, targetStrength = opt["target-strength"]): Promise<Asked> {
-  const [model, effort] = classifier.split("@");
+async function ask(classifier: string, s: Slice, images: boolean, options: {
+  targetPictures?: boolean; version?: (typeof REPLY_PROMPTS)[number]; requests?: Requests;
+} = {}) {
+  const [model, effort, extra] = classifier.split("@");
   const claude = !!model?.startsWith("claude-") && !effort;
-  if (!model || (!claude && !(model.startsWith("gpt-") && effort))) throw new Error(`no runner for ${classifier}`);
+  if (!model || extra !== undefined || (!claude && !(model.startsWith("gpt-") && effort))) throw new Error(`no runner for ${classifier}`);
   const dir = mkdtempSync(join(tmpdir(), "lets-tag-classify-"));
   try {
     const pics = images && slicePictures(s).length ? await fetchPictures(s, dir) : { attached: [], files: [] };
     const attached = images ? pics.attached : null;
-    if (targetPictures) {
+    if (options.targetPictures) {
       const missing = s.floors.flatMap((f) => (f.target && floorPictures(f).some((p) => !pics.attached.includes(p)) ? [f.target] : []));
       if (missing.length) throw new MissingPictures(missing);
     }
     await checkAuthors(s);
+    // A concurrent check can report a withdrawal while this one is in flight.
+    if (withdrawn(s)) throw new AuthorOptedOut();
     const r = render(s, attached);
-    if (targetStrength) r.system += `\n判断 strong 时，逐个对象看作者把多强的感情放在它身上。对整件事的兴奋、对发言人的恼火、引文里的情绪，都不能直接分给每个被提到的人。多人并列时，若作者明确骂了每个人，分别计入。反讽和间接辩护也可以有明确方向，方向明确本身不代表感情强烈。`;
-    if (claude) {
-      const most = maxClaudeUsd(model, r, pics.files.length);
-      if (spend.paid + spend.held + most > maxUsd) throw new OverBudget(`--max-usd ${maxUsd} reached: $${spend.paid.toFixed(2)} paid`);
-      spend.held += most;
-      try {
-        const pictures = pics.files.map((f) => ({ mediaType: "image/jpeg" as const, base64: readFileSync(f).toString("base64") }));
-        const a = await askClaude(required("ANTHROPIC_API_KEY"), model, r, pictures);
-        spend.paid += a.usage.usd;
-        return { output: a.output, model: a.model, attached };
-      } finally {
-        spend.held -= most;
+    if (options.version === "s4") r.system = S4_TEXT_SYSTEM;
+    const send = async (): Promise<Asked> => {
+      if (claude) {
+        const most = maxClaudeUsd(model, r, pics.files.length);
+        if (spend.paid + spend.held + most > maxUsd) throw new OverBudget(`--max-usd ${maxUsd} reached: $${spend.paid.toFixed(2)} paid`);
+        spend.held += most;
+        try {
+          const pictures = pics.files.map((f) => ({ mediaType: "image/jpeg" as const, base64: readFileSync(f).toString("base64") }));
+          const a = await askClaude(required("ANTHROPIC_API_KEY"), model, r, pictures);
+          spend.paid += a.usage.usd;
+          return { output: a.output, model: a.model };
+        } finally {
+          spend.held -= most;
+        }
       }
-    }
-    writeFileSync(join(dir, "schema.json"), JSON.stringify(r.schema));
-    const prompt = `${r.system}\n\n输入：\n${r.user}\n\n按输出格式回答，不要做别的事。`;
-    const args = ["exec", "-m", model, "-c", `model_reasoning_effort="${effort}"`, "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"];
-    args.push("-C", dir, "-c", `projects={${JSON.stringify(realpathSync(dir))}={trust_level="trusted"}}`, "--output-schema", join(dir, "schema.json"), "-o", join(dir, "out.json"));
-    if (pics.files.length) args.push("-i", pics.files.join(","));
-    await new Promise<void>((ok, fail) => {
-      const child = execFile("codex", [...args, "-"], { env: modelEnv, maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60_000 }, (e) => (e ? fail(e) : ok()));
-      child.stdin!.on("error", () => {}); // a child that never started fails through the callback
-      child.stdin!.end(prompt);
-    });
-    return { output: JSON.parse(readFileSync(join(dir, "out.json"), "utf8")), model, attached };
+      writeFileSync(join(dir, "schema.json"), JSON.stringify(r.schema));
+      const prompt = gptPrompt(r.system, r.user);
+      const args = ["exec", "-m", model, "-c", `model_reasoning_effort="${effort}"`, "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only"];
+      args.push("-C", dir, "-c", `projects={${JSON.stringify(realpathSync(dir))}={trust_level="trusted"}}`, "--output-schema", join(dir, "schema.json"), "-o", join(dir, "out.json"));
+      if (pics.files.length) args.push("-i", pics.files.join(","));
+      await new Promise<void>((ok, fail) => {
+        const child = execFile("codex", [...args, "-"], { env: modelEnv, maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60_000 }, (e) => (e ? fail(e) : ok()));
+        child.stdin!.on("error", () => {}); // a child that never started fails through the callback
+        child.stdin!.end(prompt);
+      });
+      return { output: JSON.parse(readFileSync(join(dir, "out.json"), "utf8")), model };
+    };
+    const { requests } = options;
+    if (!requests) return { ...await send(), attached };
+
+    // Each frozen slice maps the same raw answer to its own entity keys and attachment paths.
+    const key = digest([r, pics.files.map(f => hash("sha256", readFileSync(f)))]);
+    const answer = requests.get(key) ?? send();
+    requests.set(key, answer);
+    return { ...await answer, attached };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -262,7 +295,7 @@ async function runClassifier(classifier: string): Promise<void> {
   const classify = async (s: Slice) => {
     const targets = targetsOf(s);
     try {
-      const a = await ask(classifier, s, !opt["no-images"], images);
+      const a = await ask(classifier, s, !opt["no-images"], { targetPictures: images });
       const { results } = await api<{ results: { pid: number; ok: boolean; reason?: string; images_seen?: boolean }[] }>("POST", "/classifications", {
         classifier,
         prompt_ver: PROMPT_VER,
@@ -413,105 +446,163 @@ function score(name: string, items: LabeledItem[], readOf: (it: LabeledItem) => 
 
 async function evalClassifier(classifier: string | undefined): Promise<void> {
   const jobs = count("jobs");
-  const limit = opt.limit === undefined ? undefined : count("limit");
+  const limit = classifier ? sampleLimit(classifier, jobs) : opt.limit === undefined ? undefined : count("limit");
   const set = await api<{ items: LabeledItem[]; classifications: StoredClassification[] }>("GET", "/gold");
   const items = [...set.items.filter(i => i.source === "random"), ...set.items.filter(i => i.source === "case")].slice(0, limit);
-  const withdrawn = new Set<LabeledItem>();
-  function report(name: string, read: (it: LabeledItem) => Read | null) {
-    const eligible = items.filter(it => !withdrawn.has(it));
-    score(name, eligible.filter(it => it.source === "random"), read);
-    score(name + ", correction cases", eligible.filter(it => it.source === "case"), read);
-  }
-  const stored = new Map<string, StoredClassification[]>();
-  for (const j of set.classifications) {
-    const k = `${j.classifier}@${j.promptVer}`;
-    stored.set(k, [...(stored.get(k) ?? []), j]);
-  }
+  const stored = groupBy(set.classifications, j => `${j.classifier}@${j.promptVer}`);
   // Only a classification of the labeled input compares: same reply version and the same candidates and glossary
   // entries.
   const storedOf = (js: StoredClassification[]) => (it: LabeledItem) =>
     js.find((j) => j.pid === it.pid && j.contentHash === it.contentHash && j.termsHash === targetOfItem(it)?.target?.termsHash) ?? null;
   // Each labeled reply version is scored on the answer from its own slice; edited versions of one reply are separate.
   const fresh = new Map<LabeledItem, Read>();
-  let failed = 0;
+  const requests: Requests = new Map();
   if (classifier) await pool(items, jobs, async (it) => {
+    if (withdrawn(it.item)) return;
     try {
-      const a = await ask(classifier, it.item, !opt["no-images"]);
-      const parsed = parseReplies(it.item, a.output, a.attached);
-      const j = parsed.classified.find((x) => x.pid === it.pid && x.contentHash === it.contentHash);
-      if (j) fresh.set(it, { answers: j.answers, imagesSeen: j.imagesSeen });
-      else throw new Error(parsed.rejected.find((r) => r.pid === it.pid)?.reason ?? "not answered");
+      const a = await ask(classifier, it.item, !opt["no-images"], { requests });
+      if (withdrawn(it.item)) return;
+      fresh.set(it, sampleAnswer(it.item, it, a.output, a.attached));
     } catch (e) {
-      if (e instanceof AuthorOptedOut) withdrawn.add(it);
-      else failed++;
       console.error(`${it.pid}: ${e instanceof Error ? e.message : String(e)}`);
     }
   });
-  if (withdrawn.size) console.error(`${withdrawn.size} labeled replies were withdrawn by an author and are not scored`);
+  if (spend.paid) console.error(`$${spend.paid.toFixed(2)} paid to the Anthropic API`);
+  await refreshWithdrawals([...new Set(items.flatMap(it => sliceAuthors(it.item)))]);
+  const eligible = items.filter(it => !withdrawn(it.item));
+  const removed = items.length - eligible.length;
+  if (removed) console.error(`${removed} labeled replies were withdrawn by an author and are not scored`);
+  const random = eligible.filter(it => it.source === "random");
+  const cases = eligible.filter(it => it.source === "case");
+  function report(name: string, read: (it: LabeledItem) => Read | null) {
+    score(name, random, read);
+    score(name + ", correction cases", cases, read);
+  }
   for (const [k, js] of stored) report(`stored ${k}`, storedOf(js));
   if (!classifier) return;
-  if (spend.paid) console.error(`$${spend.paid.toFixed(2)} paid to the Anthropic API`);
   const freshOf = (it: LabeledItem) => fresh.get(it) ?? null;
-  const name = `${classifier}@${PROMPT_VER} (${opt["target-strength"] ? "target-strength" : "now"})`;
-  report(name, freshOf);
+  report(`${classifier}@${PROMPT_VER} (now)`, freshOf);
+  const failed = eligible.filter(it => !fresh.has(it)).length;
   if (failed) {
     console.error(`${failed} labeled replies got no usable answer and count as misses for recall`);
     process.exitCode = 1;
   }
 }
 
-async function reply(pid: number) {
-  const { slice } = await api<{ slice: Slice | null }>("GET", `/replies/${pid}`);
-  if (!slice || !eligible(slice)) throw new Error("Ineligible reply");
-  return slice;
+class IneligibleReply extends Error {}
+
+const invalidatesSample = (e: unknown) => e instanceof AuthorOptedOut || e instanceof IneligibleReply;
+
+function checkAge(posted: number) {
+  if (!(posted >= Math.floor(Date.now() / 1000) - MAX_AGE_SEC)) throw new IneligibleReply("Reply outside replay window");
+}
+
+async function reply(pid: number, expected?: string) {
+  const { slice, versions } = await api<{
+    slice: Slice | null;
+    versions: { contentHash: string; postdate: string }[];
+  }>("GET", `/replies/${pid}`);
+  const floors = slice?.floors.filter(f => f.target);
+  const floor = floors?.[0];
+  if (!slice || floors?.length !== 1 || floor?.target?.pid !== pid || !eligible(slice)) throw new IneligibleReply("Ineligible reply");
+  if (expected && digest(slice) !== expected) throw new IneligibleReply("Changed reply");
+  // The operator route builds the target from the winner. Other versions can have a different date.
+  const { target, uid } = floor;
+  const keys = target.candidates.map(c => c.key);
+  if (!keys.length || new Set(keys).size !== keys.length) throw new IneligibleReply("Invalid comparison targets");
+  const version = versions.find(v => v.contentHash === target.contentHash);
+  const posted = Date.parse(version?.postdate ?? "") / 1000;
+  checkAge(posted);
+  await checkAuthors(slice);
+  return { slice, posted, uid, target };
 }
 
 async function prepare() {
   const ids = selection.parse(JSON.parse(readFileSync(0, "utf8")));
   const items = [];
-  for (const pid of new Set(ids)) {
-    const slice = await reply(pid);
-    await checkAuthors(slice);
+  for (const pid of ids) {
+    const { slice } = await reply(pid);
     items.push({ pid, digest: digest(slice) });
   }
   console.log(JSON.stringify(items));
 }
 
-async function compare(classifier: string) {
-  const items = plan.parse(JSON.parse(readFileSync(0, "utf8")));
+async function compare(classifier: string, path?: string) {
+  const prompts = comparison.parse({ a: "s4", b: PROMPT_VER, classifier });
   const jobs = count("jobs");
-  if (!classifier.startsWith("gpt-") || jobs < 2 || jobs > 4 || items.length > count("limit") || new Set(items.map(i => i.pid)).size !== items.length)
-    throw new Error("Compare needs a GPT classifier, 2–4 jobs and distinct replies within --limit");
-  const pairs = [];
-  for (let i = 0; i < items.length; i += jobs) {
-    const batch = await Promise.all(items.slice(i, i + jobs).map(async ({ pid, digest: expected }) => {
-      const slice = await reply(pid);
-      const floor = slice.floors.find(f => f.target?.pid === pid);
-      const target = floor?.target;
-      if (!target || digest(slice) !== expected) throw new Error("Changed reply");
-      const read = async (candidate: boolean) => {
-        const { output } = await ask(classifier, slice, false, false, candidate);
-        const { classified } = parseReplies(slice, output, null);
-        const result = classified.find(j => j.pid === pid && j.contentHash === target.contentHash);
-        if (!result) throw new Error("Missing paired answer");
-        return result.answers;
-      };
-      const a = await read(false);
-      const b = await read(true);
-      return { uid: floor.uid, readings: target.candidates.map(({ key }) => ({
-        pid, contentHash: target.contentHash, key, a: readingOf(a, key), b: readingOf(b, key),
-      })) };
-    }));
-    pairs.push(...batch);
+  const limit = sampleLimit(classifier, jobs);
+  if (!path) throw new Error("Compare needs a private plan file to resume interrupted samples");
+  path = realpathSync(path);
+  const stat = statSync(path);
+  if (!stat.isFile() || stat.nlink !== 1) throw new Error("Use a regular plan file without hard links");
+  const items = plan.parse(JSON.parse(readFileSync(path, "utf8")));
+  if (!classifier.startsWith("gpt-") || items.length > limit || new Set(items.map(i => i.pid)).size !== items.length)
+    throw new Error("Compare needs a GPT classifier and distinct replies within --limit");
+  const file = path + ".partial";
+  const lock = path + ".lock";
+  const temp = join(lock, "next");
+  mkdirSync(lock, { mode: 0o700 });
+  try {
+    const planId = digest(items);
+    const saved = existsSync(file) ? progress.parse(JSON.parse(readFileSync(file, "utf8"))) : null;
+    if (saved && saved.plan !== planId) throw new Error("Progress belongs to a different plan");
+    const sample: Awaited<ReturnType<typeof reply>>[] = [];
+    for (const item of items) sample.push(await reply(item.pid, item.digest));
+    const requests = sample.map(({ slice }) => {
+      const { user, system, schema } = render(slice, null);
+      return digest([gptPrompt(S4_TEXT_SYSTEM, user), gptPrompt(system, user), schema]);
+    });
+    if (new Set(requests).size !== sample.length) throw new IneligibleReply("Duplicate model input");
+    const answers: Progress["answers"] = saved?.answers ?? items.map(() => ({}));
+    const checksum = () => digest([planId, prompts, requests, answers]);
+    if (saved && (saved.checksum !== checksum() || answers.length !== items.length ||
+        answers.some((pair, i) => Object.values(pair).some(a => a.length !== sample[i]!.target.candidates.length))))
+      throw new Error("Progress does not match the sample and classifier");
+
+    for (let i = 0; i < sample.length; i += jobs) {
+      for (const side of ["a", "b"] as const) {
+        // Finish in-flight requests and save their readings before deciding whether to start another round.
+        const batch = await Promise.allSettled(sample.slice(i, i + jobs).map(async ({ slice, posted, target }, j) => {
+          const pair = answers[i + j]!;
+          if (pair[side]) return;
+          checkAge(posted);
+          const { output } = await ask(classifier, slice, false, { version: prompts[side] });
+          pair[side] = readings(slice, target, output);
+          writeFileSync(temp, JSON.stringify({ plan: planId, checksum: checksum(), answers }), { mode: 0o600 });
+          renameSync(temp, file);
+        }));
+        const failed = batch.filter(r => r.status === "rejected");
+        if (failed.length) {
+          const invalid = failed.find(r => invalidatesSample(r.reason));
+          if (invalid) throw invalid.reason;
+          for (const { slice } of sample) await checkAuthors(slice);
+          throw failed[0]!.reason;
+        }
+      }
+    }
+    for (const item of items) await reply(item.pid, item.digest);
+    const pairs = sample.flatMap(({ slice, target, uid }, i) => {
+      const context = sliceAuthors(slice).filter(id => id !== uid).map(digest);
+      return target.candidates.map(({ key }, j) => ({
+        pid: target.pid, contentHash: target.contentHash, key, context, a: answers[i]!.a![j]!, b: answers[i]!.b![j]!,
+      }));
+    });
+    writeFileSync(1, JSON.stringify({ comparison: prompts, uids: [...new Set(sample.map(s => s.uid))], pairs }) + "\n");
+  } catch (e) {
+    if (invalidatesSample(e)) rmSync(file, { force: true });
+    throw e;
+  } finally {
+    rmSync(temp, { force: true });
+    rmdirSync(lock);
   }
-  console.log(JSON.stringify({ uids: [...new Set(pairs.map(p => p.uid))], pairs: pairs.flatMap(p => p.readings) }));
 }
 
+const [cmd, arg, arg2] = positionals;
 const show = (x: unknown) => console.log(JSON.stringify(x, null, 2));
 
 if (cmd === "run" && opt.classifier) await runClassifier(opt.classifier);
 else if (cmd === "prepare") await prepare();
-else if (cmd === "compare" && opt.classifier) await compare(opt.classifier);
+else if (cmd === "compare" && opt.classifier) await compare(opt.classifier, arg);
 else if (cmd === "show" && arg) show(await api("GET", `/replies/${arg}`));
 else if (cmd === "user" && arg) show(await api("GET", `/users/${arg}`));
 else if (cmd === "review") show(await api("GET", "/review"));

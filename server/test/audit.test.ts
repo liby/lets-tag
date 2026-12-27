@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { audit, compare, version } from "../scripts/audit.ts";
+import { audit, compare, request, version } from "../scripts/audit.ts";
+import { paired } from "../scripts/paired.ts";
 import { replyAnswers } from "./fixtures.ts";
 
 const now = Date.parse("2026-12-02") / 1000;
@@ -11,6 +12,7 @@ const row = {
 };
 const input = { rows: [row], hidden: new Set<number>(), disputed: new Set<string>(), teamOf: (key: string) => key, now };
 const change = { pid: row.pid, version: version(row), key: "p:a", strength: 0.69 };
+const base = { pid: row.pid, contentHash: row.contentHash, key: "p:a", a: { direction: -1, strength: 0.4 }, b: { direction: -1, strength: 0.8 } } as const;
 
 it("replays a target's strength against the entire author history, including period fallback", () => {
   const old = { ...row, pid: 11, postdate: Date.parse("2026-10-15") / 1000, textHash: "old" };
@@ -40,11 +42,41 @@ it("rejects patches after edits or a new reading", () => {
 });
 
 it("uses both fresh readings, leaving a direction change out of the strength comparison", () => {
-  const base = { pid: row.pid, contentHash: row.contentHash, key: "p:a", a: { direction: -1, strength: 0.4 }, b: { direction: -1, strength: 0.8 } } as const;
-  const run = compare(input, [base, { ...base, key: "p:b", b: { direction: 1, strength: 1 } }]);
+  const legacy = { uids: [1], pairs: [base, { ...base, key: "p:b", b: { direction: 1, strength: 1 } }] };
+  const parsed = request.parse(legacy);
+  expect(parsed.comparison).toBeUndefined();
+  expect(() => request.parse({ ...legacy, comparison: { a: "s5", b: "s4", classifier: "gpt-test@low" } })).toThrow();
+  const run = compare(input, parsed.pairs!);
   expect(run.stats).toEqual({ targets: 2, directionChanges: 1, compared: 1 });
+  expect(run.result[0]?.sampled).toEqual(["A"]);
   expect(run.a.get(1)?.labels).toEqual([]);
   expect(run.result[0]?.replies[0]?.candidateStrength).toEqual({ "p:a": 0.8, "p:b": 0.4 });
   expect(run.b.get(1)?.labels.map(l => l.name)).toEqual(["A"]);
   expect(() => compare(input, [{ ...base, contentHash: "edited" }])).toThrow("stale");
+});
+
+it("keeps other authors, periods and targets in the replay but out of the paired score", () => {
+  const old = { ...row, pid: 11, postdate: Date.parse("2026-10-15") / 1000, textHash: "old" };
+  const other = { ...row, pid: 12, uid: 2, tid: 21 };
+  const extra = { ...row, pid: 13, tid: 22, textHash: "extra", classification: { ...row.classification, strong: { "p:a": 0, "p:b": 1 } } };
+  const { result } = compare({ ...input, rows: [row, old, other, extra] }, [{ ...base, a: base.b }]);
+  expect(result.map(r => r.sampled)).toEqual([["A"], [], []]);
+  expect(result[0]!.a.labels.map(l => l.name)).toContain("B");
+  const score = paired(result.map(r => ({ ...r, gold: r.b.labels })));
+  expect(score).toMatchObject({ rows: 1, controls: 2, groups: 1, b: { sure: 1, oppose: 1 }, numericalChecks: "unverified" });
+});
+
+it("does not count a pasted, capped or contradicted strength as an independent prediction", () => {
+  const first = { ...row, pid: 8 };
+  const second = { ...row, pid: 9, textHash: "second" };
+  const opposite = { ...second, classification: { ...row.classification, stances: replyAnswers({ stances: [[1, 0]] }, ["p:a"]).stances } };
+  for (const history of [[first], [{ ...first, textHash: "first" }, second], [opposite]]) {
+    const { result } = compare({ ...input, rows: [row, ...history] }, [base]);
+    expect(paired(result)).toMatchObject({ rows: 0, groups: 0, numericalChecks: "unverified" });
+  }
+});
+
+it("refuses repeated reply targets before an edit or pair can overwrite another", () => {
+  expect(() => audit(input, [change, { ...change, strength: 1 }])).toThrow("Duplicate");
+  expect(() => compare(input, [base, { ...base, b: base.a }])).toThrow("Duplicate");
 });

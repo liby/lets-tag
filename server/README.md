@@ -83,17 +83,21 @@ Keep request bodies and authorization headers out of logs. The server sends the 
 
 Use `scripts/op.ts` for classification and corrections. Its header lists the commands. Set `LETS_TAG_SERVER` and inject `OPERATOR_TOKEN` from a secret manager to keep it out of the shell.
 
-Get [maintainer approval](../AGENTS.md#production) before `run` or `eval`. The `gpt-*` classifiers use `codex exec` with the signed-in ChatGPT account. The `claude-*` classifiers use the Anthropic API. Inject `ANTHROPIC_API_KEY` the same way and cap each run with `--max-usd`.
+Get [maintainer approval](../AGENTS.md#production) for the model and batch before `run`, `eval` or `compare`. The `gpt-*` classifiers use `codex exec` with the signed-in ChatGPT account. The `claude-*` classifiers use the Anthropic API. Inject `ANTHROPIC_API_KEY` the same way and cap each run with `--max-usd`.
 
-Both fetch pictures from NGA's image host. Conversion requires macOS `sips`, so other platforms send no pictures. The online worker skips picture-only replies. Use `run --scope images` for replies whose pictures no classifier at the selected rank or higher has seen.
+`run` and `eval` can fetch pictures from NGA's image host. Conversion requires macOS `sips`, so other platforms send no pictures. The online worker skips picture-only replies. Use `run --scope images` for replies whose pictures no classifier at the selected rank or higher has seen.
 
 ### Evaluation
 
 1. Run `gold sample`. It lists skipped replies and threads whose first page needs a visit. Label the draw file in place. Each entry includes the picture addresses for its context.
 2. Run `gold submit`. Exit code 1 can mean a label was saved without its context. The server can retain a sample past the text purge only when it can identify every author, so it can delete the sample if any of them opts out. It needs page 1 to identify the thread starter and matching reports to identify quoted authors. Only eligible samples enter the draw. The limit is `MAX_ITEMS` in `src/db/queries/overrides.ts`.
-3. With the maintainer’s approval, run `eval --classifier <id>`. Compare the new results with stored classifications. Check strong stances the reviewer reversed or found unsupported, agreement on sarcasm and attacks, how often a single reply earns a 实锤 label and how many replies with pictures the classifier saw in full. The report scores individual corrections (`override` without `gold`) separately from random samples.
+3. Run `eval` to score stored answers by classifier and prompt version without calling a model. Use `eval --classifier <id> --limit 10` for a fresh sample with the current prompt. The limit counts labeled reply versions, random replies first. Both reports score the same sample and keep corrections separate.
 
-With approval, add `--target-strength` to `eval --classifier` to test whether the author directs strong emotion at each target. This experiment keeps the regular input and schema. It cannot run under `run` or save answers. The stored and fresh reports use the same limit and exclude withdrawals. Missing answers count against recall.
+Within one diagnostic run, identical prompts, schemas and attached pictures share one model request. Each reply keeps its own judgment. Missing or ambiguous answers count against recall. Before reporting, `eval` checks all sampled authors again, including authors in the context. Withdrawn replies drop out of both reports without replacement. If that check fails, neither report prints.
+
+Each invocation of `eval --classifier` asks afresh and can spend quota again, even on the same sample. Use `compare` for a resumable study.
+
+Check unsupported or reversed strong stances, sarcasm, attacks, single-reply 实锤 labels and picture coverage. Stored answers can come from different contexts. Use a paired sample to isolate the prompt change.
 
 ### Replay a card
 
@@ -107,29 +111,51 @@ To isolate strength, add a `changes` array to the request. Each entry takes `pid
 
 Compare `a` and `b` within each period. The latest row also includes `current` with the full cards, which may fall back to an earlier period. `replies` includes duplicates and missing classifications so readers can trace omissions. Only the earliest classified copy of a text counts across periods.
 
-### Compare two prompts without editing scores
+### Compare s4 and s5 on a sample
 
-From `server/`, prepare a JSON array of reply IDs outside the repository. Check the text and context for personal details. The filter rejects unknown authors, images and common identifiers but cannot catch every name. Keep the plan, readings and audit output private.
+Split the sample into development and holdout sets. Include random replies, low scores or neutral readings, support, opposition, disagreements and new 实锤 labels. Use a new private directory for each set. Put a JSON array of reply IDs in `ids.json`. Check the text and context for personal details. The filter rejects unknown authors, images and common identifiers but cannot catch every name.
+
+From `server/`, set `work` to that directory.
 
 ```sh
-node scripts/op.ts prepare < "$work/ids.json" > "$work/plan.json"
-node scripts/op.ts compare --classifier gpt-6.2-sol@low --jobs 2 --limit 10 < "$work/plan.json" > "$work/readings.json"
-node scripts/audit.ts < "$work/readings.json" > "$work/comparison.jsonl"
+(
+  set -Ce
+  umask 077
+  node scripts/op.ts prepare < "$work/ids.json" > "$work/plan.json"
+  node scripts/op.ts compare "$work/plan.json" --classifier gpt-6.2-sol@low --jobs 2 --limit 10 > "$work/readings.json"
+  node scripts/audit.ts < "$work/readings.json" > "$work/comparison.jsonl"
+)
 ```
 
-Only run `compare` after approval for the batch and model. It checks the context against the plan once before each pair. Both calls use that snapshot and check withdrawals separately. The example allows up to ten replies. Nothing is submitted to the classification table.
+Both `compare` and `eval --classifier` require an explicit `--limit` of at most 48 replies (`MAX_SAMPLE`). Use 2 to 4 jobs for GPT. The example permits up to 20 calls per attempt. Neither command submits classifications.
 
-The audit compares the current prompt (A) with the target-strength prompt (B). It uses fresh strengths only where both directions agree with the stored positive or negative stance. It counts direction changes separately. Set `uids` in the readings to `"all"` to include unaffected authors. Use independent judgments to assess accuracy.
+`compare` takes the plan filename so an interrupted run can resume beside it. Before spending quota it checks the whole sample for changed context, duplicate model inputs, withdrawals and winning posts outside the replay window (`MAX_AGE_SEC`). It asks s4 (A) and s5 (B) about the same text with the same GPT classifier, checking withdrawals before each call. It rechecks the sample before printing complete pairs.
+
+On failure, check the remaining budget before retrying. Repeat only the `compare` line with the original plan and classifier, redirecting to a fresh output file. It checks the plan, both prompts, schema and saved readings before asking for missing answers. A missing or ambiguous answer may still have consumed quota.
+
+Keep the plan in place. Its private `plan.json.partial` holds only digests, directions and strengths. A completed run reuses these readings after rechecking the sample. Symlinks share the original file's progress and lock. Hard links are refused. Withdrawal or a stale reply clears progress. After a crash, confirm the process has stopped before removing its `plan.json.lock` directory. Delete the work directory after review, withdrawal or abandonment.
+
+Reuse saved readings for offline audits. The `comparison` field records both versions and the classifier. Keep older files without that field separate. An older `s4 (target-strength)` report already tested the extra instruction. The audit replaces strength only where both directions agree with the stored positive or negative stance. It counts direction changes separately. To include unaffected authors, set `uids` to `"all"` in a copy of the readings. This only expands the local replay.
 
 ### Score a blinded comparison
 
 Freeze independent judgments before looking at either prediction. Use separate files for random authors, diagnostic cases and a later time window. Keep authors and threads out of other splits. Fill `gold` per author and period with an array of labels such as `[{"name":"A","dir":1,"tier":2}]`. Use `[]` for no stance and `null` for unknown. Tier 2 requires human confirmation of both direction and strength.
 
-Run `node scripts/paired.ts < comparison.jsonl` on each file. It scores period labels and counts card-only hints separately. It resamples connected authors and threads together 10,000 times. `delta95` gives paired 95% intervals for B minus A. Missing denominators leave the relevant interval unknown.
+For paired readings, the audit lists `sampled` target names per author and period. They include equal strengths when the reply scores in both versions. Repeated text, the per-thread cap and contradictory stances can exclude a reading. Keep the complete cards for inspection. Only sampled targets enter scoring, including the matching part of `gold`. Rows with an empty list are replay controls. Replay older tagged readings to obtain this list. Untagged files without a list still score whole periods.
 
-For `numericalChecks` to pass, the lower bound for macro F1 improvement must exceed zero. Support recall, opposition recall and the share of judged authors with a correct label may each lose at most two percentage points at the lower bound. Confirmed tier 2 precision needs a lower bound of at least 95%. For perfect precision use the exact lower bound with one success per independent group.
+Run `node scripts/paired.ts < comparison.jsonl` on each file. It scores period labels and counts card-only hints separately. Check `recoveredMisses` and `newMisses` for recall, and `removedFalsePositives` and `newFalsePositives` for spurious labels. Correcting a reversed direction both recovers a miss and removes a false positive.
 
-Require both random and later samples to pass. Stop on a new reversed tier 2 label, a quote attributed to the wrong speaker or evidence linked to the wrong author. Check the last two by hand. Review gains and losses on indirect defenses, jokes and comparisons separately before changing the production prompt.
+The scorer resamples connected authors and threads together 10,000 times. This includes connections through control rows and the authors of opening posts, quotes and other floors in the sampled slices. The `context` digests link authors across threads without loading their cards. Treat these digests as private identifiers and keep them with the rows when labeling.
+
+Older readings without `context` only link the authors and threads in the replay. If the original plan and completed progress are still valid, rerun `compare` with them to recover the links without new model calls. Otherwise check shared context separately before judging independence.
+
+`delta95` gives paired 95% intervals for B minus A. Missing denominators leave the relevant interval unknown.
+
+For `numericalChecks` to pass, the lower bound for macro F1 improvement must exceed zero. Support recall, opposition recall and the share of judged authors with a correct label may each lose at most two percentage points at the lower bound.
+
+Both precision checks apply only to tier 2 predictions from version B. The bootstrap lower bound for precision across labels must reach 95% (`MIN_PRECISION`). Labels in the same group can fail together, so count each independent group with tier 2 predictions once. A group succeeds only if every such prediction is correct. The exact binomial lower bound for that success rate must also reach 95%. At that rate the probability of observing at most `failedGroups` failures (`groupTail`) must be at most 0.025. An unjudged tier 2 prediction from B leaves both checks unverified.
+
+A single sample is diagnostic. Even perfect precision in 48 independent groups leaves the lower bound below 95%. Require both random and later samples to pass. Stop on a new reversed tier 2 label, a quote attributed to the wrong speaker or evidence linked to the wrong author. Check the last two by hand. Review gains and losses on indirect defenses, jokes and comparisons separately before changing the production prompt.
 
 ### Feedback
 

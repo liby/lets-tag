@@ -95,8 +95,9 @@ interface Stance {
 }
 
 type Ranked = Label & { key: string; lb: number };
+type OnScored = (pid: number, key: string, name: string) => void;
 
-function periodLabels(uid: number, byEntity: Map<string, { name: string; stances: Stance[] }>, disputed: Set<string>) {
+function periodLabels(uid: number, byEntity: Map<string, { name: string; stances: Stance[] }>, disputed: Set<string>, onScored?: OnScored) {
   const labels: Ranked[] = [];
   const cardOnly: Label[] = [];
   for (const [key, { name, stances }] of byEntity) {
@@ -121,7 +122,10 @@ function periodLabels(uid: number, byEntity: Map<string, { name: string; stances
       const scored = counted.filter((x) => p(x) >= SUSPECT_P);
       // The cap limits how much one thread counts, not which replies can contradict.
       const contradicted = stances.some((x) => (dir === 1 ? x.po : x.ps) >= SUSPECT_P);
-      const points = contradicted ? 0 : scored.reduce((t, x) => t + (x.strength >= SUSPECT_P ? STRONG_POINTS : CLEAR_POINTS), 0);
+      const points = contradicted ? 0 : scored.reduce((t, x) => {
+        onScored?.(x.pid, key, name);
+        return t + (x.strength >= SUSPECT_P ? STRONG_POINTS : CLEAR_POINTS);
+      }, 0);
       const suspected =
         (points >= SUSPECT_POINTS && new Set(scored.map((x) => x.tid)).size >= SUSPECT_THREADS) || (!contradicted && dir === -1 && scored.some((x) => x.insulting));
       const byPoints = points >= SURE_POINTS ? "high" : suspected ? "mid" : null;
@@ -189,7 +193,7 @@ export function distinctReplies(rows: ReplyRow[]): ReplyRow[] {
   return classified;
 }
 
-function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key: string) => string): UserCard {
+function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key: string) => string, onScored?: OnScored): UserCard {
   const classified = distinctReplies(rows);
   const periods = new Map<number, Map<string, { name: string; stances: Stance[] }>>();
   const stanceTotal = new Map<string, number>();
@@ -219,7 +223,7 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
   let current: Ranked[] = [];
   let cardOnly: Label[] = [];
   for (const [, entities] of [...periods].sort((a, b) => b[0] - a[0])) {
-    const period = periodLabels(uid, entities, disputed);
+    const period = periodLabels(uid, entities, disputed, onScored);
     current = period.labels;
     if (current.length) break;
     if (!cardOnly.length) cardOnly = period.cardOnly;
@@ -258,7 +262,7 @@ function card(uid: number, rows: ReplyRow[], disputed: Set<string>, teamOf: (key
 }
 
 /** Builds every user's card from quorum-reached replies and what aggregation reads of each (answers.ts `effective`). */
-export function aggregate({ rows, now, disputed, hidden, teamOf }: AggregateInput): Map<number, UserCard> {
+export function aggregate({ rows, now, disputed, hidden, teamOf }: AggregateInput, onScored?: OnScored): Map<number, UserCard> {
   const byUser = new Map<number, ReplyRow[]>();
   for (const r of rows) {
     if (hidden.has(r.uid) || r.postdate < now - MAX_AGE_SEC) continue;
@@ -267,6 +271,6 @@ export function aggregate({ rows, now, disputed, hidden, teamOf }: AggregateInpu
     else byUser.set(r.uid, [r]);
   }
   const out = new Map<number, UserCard>();
-  for (const uid of [...byUser.keys()].sort((a, b) => a - b)) out.set(uid, card(uid, byUser.get(uid)!, disputed, teamOf));
+  for (const uid of [...byUser.keys()].sort((a, b) => a - b)) out.set(uid, card(uid, byUser.get(uid)!, disputed, teamOf, onScored));
   return out;
 }

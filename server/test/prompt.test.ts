@@ -59,7 +59,7 @@ describe("render", () => {
 
   it("versions reply requests separately from hot replies and their titles", () => {
     const digest = (requests: unknown[]) => createHash("sha256").update(JSON.stringify(requests)).digest("hex").slice(0, 16);
-    const replies: Record<string, string> = { s4: "303d9720344d70ed" };
+    const replies: Record<string, string> = { s4: "303d9720344d70ed", s5: "2321d7e718c36747" };
     const threads: Record<string, string> = { s4: "891e2e36c87d846d" };
     const hot = hotSlice(g, HEAD, [{ pid: 201, contentHash: "h", uid: 9005, text: "Wei 太强了" }]);
     expect(digest([render(slice, null), render(slice, ["mon_1/a.jpg"])])).toBe(replies[PROMPT_VER]);

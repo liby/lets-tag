@@ -1,4 +1,4 @@
-import type { UserCard } from "@lets-tag/shared";
+import { DISPUTE_INSTALLS, type UserCard } from "@lets-tag/shared";
 import { and, count, desc, eq, gt, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { ReplyRow } from "../../aggregate.ts";
 import { effective, type Override, type StoredClassification } from "../../answers.ts";
@@ -7,6 +7,7 @@ import { REPLY_PROMPTS } from "../../prompt.ts";
 import type { Db, Tx } from "../client.ts";
 import { classifications, feedback, optouts, overrides, posts, tableVersions, userCards, userNames } from "../schema.ts";
 import { listedRank } from "./classifications.ts";
+import { optedOutAmong } from "./installs.ts";
 import { postWinners, reached } from "./observations.ts";
 
 /**
@@ -84,6 +85,24 @@ export async function disputedLabels(db: Db | Tx, installs: number): Promise<Set
     .groupBy(feedback.uid, feedback.label)
     .having(gte(count(), installs));
   return new Set(rows.map((r) => `${r.uid}\u0000${r.label}`));
+}
+
+export function auditSnapshot(db: Db, quorum: Quorum, sinceSec: number, glossaryVer: string, uids: number[] | "all") {
+  return db.transaction(async (tx) => {
+    const selected = await replyRows(tx, quorum, sinceSec, glossaryVer, uids === "all" ? undefined : uids);
+    const ids = [...new Set(selected.map((r) => r.uid))];
+    const hidden = await optedOutAmong(tx, ids);
+    const visible = ids.filter((uid) => !hidden.has(uid));
+    const names = await tx.select({ uid: userNames.uid, qualified: reached(userNames, quorum) })
+      .from(userNames).where(inArray(userNames.uid, visible));
+    return {
+      rows: selected.filter((r) => !hidden.has(r.uid)),
+      disputed: await disputedLabels(tx, DISPUTE_INSTALLS),
+      hidden,
+      seen: new Set(names.map((n) => n.uid)),
+      qualified: new Set(names.filter((n) => n.qualified).map((n) => n.uid)),
+    };
+  }, { accessMode: "read only", isolationLevel: "repeatable read" });
 }
 
 export async function optedOutUids(db: Db, nowSec: number): Promise<Set<number>> {

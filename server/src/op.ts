@@ -31,6 +31,7 @@ const MAX_DRAW = 200;
 const DRAW_BATCHES = 10;
 /** Reply versions one work request can exclude: a run's worth of targets. */
 export const MAX_EXCLUDE = 5000;
+export const MAX_OPTOUT_UIDS = 1000;
 /** A classified slice with its output; floors of MAX_FLOORS full replies fit well within it. */
 const CLASSIFICATION_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -176,7 +177,7 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
 
   // A local classifier checks a slice's authors right before sending it: they can opt out after it was handed out.
   app.post("/optouts", async (c) => {
-    const body = z.object({ uids: z.array(z.number().int()).max(1000) }).safeParse(await c.req.json().catch(() => null));
+    const body = z.object({ uids: z.array(z.number().int()).max(MAX_OPTOUT_UIDS) }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "bad_request" }, 400);
     return c.json({ opted_out: [...(await optedOutAmong(db, body.data.uids))] });
   });

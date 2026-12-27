@@ -2,33 +2,55 @@ import { readFileSync } from "node:fs";
 import { Label } from "@lets-tag/shared";
 import { z } from "zod/mini";
 import { groupBy } from "../src/worker.ts";
+import { comparison, context, digest } from "./compare.ts";
 
 const labels = z.array(z.pick(Label, { name: true, dir: true, tier: true })).check(z.refine((xs) => new Set(xs.map((x) => x.name)).size === xs.length));
 const prediction = z.object({ labels, cardOnly: z.optional(labels) }).check(z.refine((x) => !x.labels.length || !x.cardOnly?.length));
-const row = z.object({ uid: z.int(), period: z.int(), tids: z.array(z.int()).check(z.minLength(1)), gold: z.nullable(labels), a: prediction, b: prediction });
+const row = z.object({
+  uid: z.int(), period: z.int(), tids: z.array(z.int()).check(z.minLength(1)), gold: z.nullable(labels),
+  context,
+  sampled: z.optional(z.array(z.string()).check(z.refine(names => new Set(names).size === names.length))),
+  comparison: z.optional(comparison), a: prediction, b: prediction,
+});
 export type PairedRow = z.infer<typeof row>;
 
-// An author can bridge threads across periods. Draw the entire connected component together.
-function groups(rows: PairedRow[]) {
+function cohort(input: PairedRow[]) {
+  const seen = new Set<string>();
+  const rows: PairedRow[] = [];
+  for (const r of input) {
+    const key = r.uid + ":" + r.period;
+    if (seen.has(key)) throw new Error("Duplicate author-period");
+    seen.add(key);
+    const names = r.sampled;
+    if (!names) {
+      rows.push(r);
+      continue;
+    }
+    if (!names.length) continue;
+    const included = (label: { name: string }) => names.includes(label.name);
+    const select = (p: PairedRow["a"]) => ({ labels: p.labels.filter(included), cardOnly: p.cardOnly?.filter(included) });
+    rows.push({ ...r, a: select(r.a), b: select(r.b), gold: r.gold?.filter(included) ?? null });
+  }
+  return rows;
+}
+
+// Even a control period can link two samples. Only scored rows enter the draws.
+function groups(input: PairedRow[], scored: PairedRow[]) {
   const parent = new Map<number, number>();
-  const owner = new Map<number, number>();
+  const owner = new Map<number | string, number>();
   function root(u: number) {
     while (parent.has(u)) u = parent.get(u)!;
     return u;
   }
-  const seen = new Set<string>();
-  for (const { uid, tids, period } of rows) {
-    const key = uid + ":" + period;
-    if (seen.has(key)) throw new Error("Duplicate author-period");
-    seen.add(key);
-    for (const tid of tids) {
+  for (const { uid, tids, context = [] } of input) {
+    for (const link of [...tids, digest(uid), ...context]) {
       const a = root(uid);
-      const b = root(owner.get(tid) ?? uid);
+      const b = root(owner.get(link) ?? uid);
       if (a !== b) parent.set(Math.max(a, b), Math.min(a, b));
-      owner.set(tid, uid);
+      owner.set(link, uid);
     }
   }
-  return [...groupBy(rows, (r) => root(r.uid)).values()];
+  return [...groupBy(scored, (r) => root(r.uid)).values()];
 }
 
 const counts = () => ({
@@ -97,8 +119,22 @@ function interval(values: number[]): [number, number] | null {
   return [values[0.025 * DRAWS]!, values[0.975 * DRAWS]!];
 }
 
+// Exact binomial test of the 95% lower bound at the required clean-group rate.
+// Sum P(0..errors) in log steps so a tiny P(0) cannot zero the whole tail.
+const MIN_PRECISION = 0.95;
+function cleanGroupTail(n: number, errors: number) {
+  let logP = n * Math.log(MIN_PRECISION);
+  let tail = Math.exp(logP);
+  for (let i = 1; i <= errors; i++) {
+    logP += Math.log((n - i + 1) / i * (1 - MIN_PRECISION) / MIN_PRECISION);
+    tail += Math.exp(logP);
+  }
+  return Math.min(tail, 1);
+}
+
 function changes(rows: PairedRow[]) {
   let rescued = 0, regressed = 0, newReversedSure = 0, fixedSureErrors = 0, newSureErrors = 0;
+  let recoveredMisses = 0, newMisses = 0, removedFalsePositives = 0, newFalsePositives = 0;
   for (const { gold, a, b } of rows) {
     if (!gold) continue;
     for (const name of new Set([...gold, ...a.labels, ...b.labels].map((x) => x.name))) {
@@ -106,8 +142,14 @@ function changes(rows: PairedRow[]) {
       const expected = target?.dir;
       const before = a.labels.find((x) => x.name === name);
       const after = b.labels.find((x) => x.name === name);
-      if (before?.dir !== expected && after?.dir === expected) rescued++;
-      if (before?.dir === expected && after?.dir !== expected) regressed++;
+      if (before?.dir !== after?.dir) {
+        if (after?.dir === expected) rescued++;
+        if (before?.dir === expected) regressed++;
+        if (before && before.dir !== expected) removedFalsePositives++;
+        if (after && after.dir !== expected) newFalsePositives++;
+        if (expected && after?.dir === expected) recoveredMisses++;
+        if (expected && before?.dir === expected) newMisses++;
+      }
       const oldSure = before?.tier === 2 ? before.dir : null;
       const newSure = after?.tier === 2 ? after.dir : null;
       if (oldSure === newSure) continue;
@@ -116,12 +158,16 @@ function changes(rows: PairedRow[]) {
       if (expected && newSure && newSure !== expected) newReversedSure++;
     }
   }
-  return { rescued, regressed, newReversedSure, fixedSureErrors, newSureErrors };
+  return { rescued, regressed, recoveredMisses, newMisses, removedFalsePositives, newFalsePositives, newReversedSure, fixedSureErrors, newSureErrors };
 }
 
-export function paired(rows: PairedRow[]) {
-  if (!rows.length) throw new Error("Empty comparison");
-  const blocks = groups(rows).map((rs) => ({ a: count(rs, "a"), b: count(rs, "b") }));
+export function paired(input: PairedRow[]) {
+  if (!input.length) throw new Error("Empty comparison");
+  const { comparison, sampled } = input[0]!;
+  if (input.some(r => r.comparison?.classifier !== comparison?.classifier || !!r.sampled !== !!sampled)) throw new Error("Mixed comparisons");
+  if (comparison && !sampled) throw new Error("Missing sampled targets. Replay the readings.");
+  const rows = cohort(input);
+  const blocks = groups(input, rows).map((rs) => ({ a: count(rs, "a"), b: count(rs, "b") }));
   const delta: Record<"macroF1" | "supportRecall" | "opposeRecall" | "correctCoverage", number[]> =
     { macroF1: [], supportRecall: [], opposeRecall: [], correctCoverage: [] };
   const precision: number[] = [];
@@ -145,7 +191,8 @@ export function paired(rows: PairedRow[]) {
     return { ...c, ...metrics(c) };
   };
   const b = summary("b");
-  const sureGroups = blocks.filter((x) => x.b.sure).length;
+  const sureGroups = blocks.filter(({ b }) => b.sure);
+  const failedGroups = sureGroups.filter(({ b }) => b.sureHits !== b.sure).length;
   const delta95 = {
     macroF1: interval(delta.macroF1),
     supportRecall: interval(delta.supportRecall),
@@ -153,20 +200,20 @@ export function paired(rows: PairedRow[]) {
     correctCoverage: interval(delta.correctCoverage),
   };
   const surePrecision95 = b.unjudgedSure ? null : interval(precision);
-  // A perfect bootstrap sample has no spread. Count one success per independent group.
-  const perfectLower95 = !b.unjudgedSure && sureGroups && b.sureHits === b.sure ? 0.025 ** (1 / sureGroups) : null;
+  const groupTail = b.unjudgedSure || !sureGroups.length ? null : cleanGroupTail(sureGroups.length, failedGroups);
+  const perfectLower95 = groupTail !== null && !failedGroups ? 0.025 ** (1 / sureGroups.length) : null;
   const errors = changes(rows);
   function check() {
     if (errors.newReversedSure) return "fail";
     const { macroF1, supportRecall, opposeRecall, correctCoverage } = delta95;
-    const lower = perfectLower95 ?? surePrecision95?.[0];
-    if (lower === undefined || !macroF1 || !supportRecall || !opposeRecall || !correctCoverage) return "unverified";
+    if (!surePrecision95 || groupTail === null || !macroF1 || !supportRecall || !opposeRecall || !correctCoverage) return "unverified";
     const worstLoss = Math.min(supportRecall[0], opposeRecall[0], correctCoverage[0]);
-    return lower >= 0.95 && macroF1[0] > 0 && worstLoss >= -0.02 ? "pass" : "fail";
+    return groupTail <= 0.025 && surePrecision95[0] >= MIN_PRECISION && macroF1[0] > 0 && worstLoss >= -0.02 ? "pass" : "fail";
   }
   return {
-    rows: rows.length, unjudged: rows.filter((r) => !r.gold).length, groups: blocks.length,
-    a: summary("a"), b, ...errors, delta95, surePrecision95, perfectLower95, numericalChecks: check(),
+    comparison, rows: rows.length, controls: input.length - rows.length, unjudged: rows.filter((r) => !r.gold).length, groups: blocks.length,
+    a: summary("a"), b, ...errors, delta95, surePrecision95, perfectLower95,
+    sureGroups: sureGroups.length, failedGroups, groupTail, numericalChecks: check(),
   };
 }
 
