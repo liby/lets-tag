@@ -493,10 +493,6 @@ class IneligibleReply extends Error {}
 
 const invalidatesSample = (e: unknown) => e instanceof AuthorOptedOut || e instanceof IneligibleReply;
 
-function checkAge(posted: number) {
-  if (!(posted >= Math.floor(Date.now() / 1000) - MAX_AGE_SEC)) throw new IneligibleReply("Reply outside replay window");
-}
-
 async function reply(pid: number, expected?: string) {
   const { slice, versions } = await api<{
     slice: Slice | null;
@@ -512,9 +508,8 @@ async function reply(pid: number, expected?: string) {
   if (!keys.length || new Set(keys).size !== keys.length) throw new IneligibleReply("Invalid comparison targets");
   const version = versions.find(v => v.contentHash === target.contentHash);
   const posted = Date.parse(version?.postdate ?? "") / 1000;
-  checkAge(posted);
-  await checkAuthors(slice);
-  return { slice, posted, uid, target };
+  if (!(posted >= Math.floor(Date.now() / 1000) - MAX_AGE_SEC)) throw new IneligibleReply("Reply outside replay window");
+  return { slice, uid, target };
 }
 
 async function prepare() {
@@ -522,6 +517,7 @@ async function prepare() {
   const items = [];
   for (const pid of ids) {
     const { slice } = await reply(pid);
+    await checkAuthors(slice);
     items.push({ pid, digest: digest(slice) });
   }
   console.log(JSON.stringify(items));
@@ -546,8 +542,16 @@ async function compare(classifier: string, path?: string) {
     const planId = digest(items);
     const saved = existsSync(file) ? progress.parse(JSON.parse(readFileSync(file, "utf8"))) : null;
     if (saved && saved.plan !== planId) throw new Error("Progress belongs to a different plan");
-    const sample: Awaited<ReturnType<typeof reply>>[] = [];
-    for (const item of items) sample.push(await reply(item.pid, item.digest));
+    async function readSample() {
+      const sample = [];
+      for (const item of items) {
+        const current = await reply(item.pid, item.digest);
+        await checkAuthors(current.slice);
+        sample.push(current);
+      }
+      return sample;
+    }
+    const sample = await readSample();
     const requests = sample.map(({ slice }) => {
       const { user, system, schema } = render(slice, null);
       return digest([gptPrompt(S4_TEXT_SYSTEM, user), gptPrompt(system, user), schema]);
@@ -559,13 +563,14 @@ async function compare(classifier: string, path?: string) {
         answers.some((pair, i) => Object.values(pair).some(a => a.length !== sample[i]!.target.candidates.length))))
       throw new Error("Progress does not match the sample and classifier");
 
-    for (let i = 0; i < sample.length; i += jobs) {
+    for (let i = 0; i < items.length; i += jobs) {
       for (const side of ["a", "b"] as const) {
         // Finish in-flight requests and save their readings before deciding whether to start another round.
-        const batch = await Promise.allSettled(sample.slice(i, i + jobs).map(async ({ slice, posted, target }, j) => {
+        const batch = await Promise.allSettled(items.slice(i, i + jobs).map(async (item, j) => {
           const pair = answers[i + j]!;
           if (pair[side]) return;
-          checkAge(posted);
+          // A new observation can identify an author the original slice's withdrawal check cannot see.
+          const { slice, target } = await reply(item.pid, item.digest);
           const { output } = await ask(classifier, slice, false, { version: prompts[side] });
           pair[side] = readings(slice, target, output);
           writeFileSync(temp, JSON.stringify({ plan: planId, checksum: checksum(), answers }), { mode: 0o600 });
@@ -575,12 +580,12 @@ async function compare(classifier: string, path?: string) {
         if (failed.length) {
           const invalid = failed.find(r => invalidatesSample(r.reason));
           if (invalid) throw invalid.reason;
-          for (const { slice } of sample) await checkAuthors(slice);
+          await readSample();
           throw failed[0]!.reason;
         }
       }
     }
-    for (const item of items) await reply(item.pid, item.digest);
+    await readSample();
     const pairs = sample.flatMap(({ slice, target, uid }, i) => {
       const context = sliceAuthors(slice).filter(id => id !== uid).map(digest);
       return target.candidates.map(({ key }, j) => ({

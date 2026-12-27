@@ -129,7 +129,7 @@ From `server/`, set `work` to that directory.
 
 Both `compare` and `eval --classifier` require an explicit `--limit` of at most 48 replies (`MAX_SAMPLE`). Use 2 to 4 jobs for GPT. The example permits up to 20 calls per attempt. Neither command submits classifications.
 
-`compare` takes the plan filename so an interrupted run can resume beside it. Before spending quota it checks the whole sample for changed context, duplicate model inputs, withdrawals and winning posts outside the replay window (`MAX_AGE_SEC`). It asks s4 (A) and s5 (B) about the same text with the same GPT classifier, checking withdrawals before each call. It rechecks the sample before printing complete pairs.
+`compare` takes the plan filename so an interrupted run can resume beside it. Before spending quota it checks the whole sample for changed context, duplicate model inputs, withdrawals and winning posts outside the replay window (`MAX_AGE_SEC`). It asks s4 (A) and s5 (B) about the same text with the same GPT classifier. Before each call it fetches the reply again, checks its context against the plan and checks withdrawals. It rechecks the sample after a failed call and before printing complete pairs.
 
 On failure, check the remaining budget before retrying. Repeat only the `compare` line with the original plan and classifier, redirecting to a fresh output file. It checks the plan, both prompts, schema and saved readings before asking for missing answers. A missing or ambiguous answer may still have consumed quota.
 

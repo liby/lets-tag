@@ -38,6 +38,7 @@ const gold = {
 function operator(argv: string[], input: unknown, options: {
   dir?: string; withdrawAfter?: number; omit?: number | "all"; age?: number; alias?: boolean; duplicate?: "floor" | "stance";
   gold?: typeof gold; withdrawAtCheck?: number; failCheck?: number; replies?: typeof slices;
+  withdrawnContext?: { uid: number; replies: typeof slices };
 } = {}) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), "lets-tag-compare-"));
   if (!options.dir) onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
@@ -56,21 +57,24 @@ function operator(argv: string[], input: unknown, options: {
     let checks = 0;
     globalThis.fetch = async (url, init) => {
       const route = init.method + " " + new URL(url).pathname;
+      const log = ${JSON.stringify(log)};
+      const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\\n").length : 0;
+      const withdrawn = calls >= ${options.withdrawAfter ?? Infinity};
       if (route.startsWith("GET /op/v1/replies/")) {
         const pid = Number(route.split("/").pop());
         const versions = [
           { contentHash: "other", postdate: new Date(now) },
           { contentHash: "v1", postdate: new Date(Math.floor(now / 1000) * 1000 - ${options.age ?? 0} * 1000) },
         ];
-        return Response.json({ slice: ${JSON.stringify(options.replies ?? slices)}[pid - 10], versions });
+        const replies = withdrawn ? ${JSON.stringify(options.withdrawnContext?.replies ?? options.replies ?? slices)} : ${JSON.stringify(options.replies ?? slices)};
+        return Response.json({ slice: replies[pid - 10], versions });
       }
       if (route === "GET /op/v1/gold") return Response.json(${JSON.stringify(options.gold ?? gold)});
       if (route === "POST /op/v1/optouts") {
-        const log = ${JSON.stringify(log)};
-        const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\\n").length : 0;
-        const withdrawn = ++checks === ${options.withdrawAtCheck ?? 0} || calls >= ${options.withdrawAfter ?? Infinity};
+        const uid = ${options.withdrawnContext?.uid ?? 1};
+        const hidden = ++checks === ${options.withdrawAtCheck ?? 0} || withdrawn;
         if (checks === ${options.failCheck ?? 0}) throw new Error("Check failed");
-        return Response.json({ opted_out: withdrawn && JSON.parse(init.body).uids.includes(1) ? [1] : [] });
+        return Response.json({ opted_out: hidden && JSON.parse(init.body).uids.includes(uid) ? [uid] : [] });
       }
       throw new Error("Unexpected request " + route);
     };
@@ -266,6 +270,28 @@ it("checks withdrawals again before B and never emits a partial pair", () => {
   expect(run.stdout).toBe("");
   expect(readFileSync(run.log, "utf8").trim().split("\n")).toHaveLength(1);
   expect(existsSync(run.partial)).toBe(false);
+});
+
+it.each(["quote", "opening post", "later batch", "failed call"])("rejects a stale sample after a new author attribution (%s)", scenario => {
+  const i = scenario === "later batch" ? 2 : 0;
+  const row = { ...floor, pid: 10 + i, lou: 1 + i, quotedPid: 9, quotedUids: [3], quotedText: "原话" };
+  const replies = slices.slice(0, i + 1);
+  replies[i] = replySlice(new Glossary(GLOSSARY), { ...head, opExcerpt: "开头" }, [row], [row]);
+  // A new observation names a withdrawn author outside the original slice. The target version stays the same.
+  const hidden = [...replies];
+  hidden[i] = scenario === "opening post"
+    ? { ...replies[i]!, opExcerpt: null, opUids: [] }
+    : { ...replies[i]!, floors: replies[i]!.floors.map(f => ({ ...f, quote: null })) };
+  const items = replies.map((s, j) => ({ pid: 10 + j, digest: digest(s) }));
+  const withdrawAfter = i ? 4 : scenario === "failed call" ? 2 : 1;
+  const run = operator([...args.slice(0, -1), String(items.length)], items, {
+    replies, withdrawAfter, withdrawnContext: { uid: 4, replies: hidden }, omit: scenario === "failed call" ? 2 : undefined,
+  });
+  expect(run.status).toBe(1);
+  expect(run.stdout).toBe("");
+  expect(readFileSync(run.log, "utf8").trim().split("\n")).toHaveLength(withdrawAfter);
+  expect(existsSync(run.partial)).toBe(false);
+  expect(run.stderr).toMatch(/Ineligible reply|Changed reply/);
 });
 
 it("checks the winning post date in prepare and compare, including the replay cutoff itself", () => {
