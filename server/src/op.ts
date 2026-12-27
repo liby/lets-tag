@@ -10,14 +10,14 @@ import type { Db, Tx } from "./db/client.ts";
 import { optedOutAmong, withdrawnContexts, withFrozenItems } from "./db/queries/installs.ts";
 import { addClassification } from "./db/queries/classifications.ts";
 import { deleteOverride, drawReplies, labeledSet, replyDetail, reportedLabels, saveOverride, userDetail, versionAuthor, visibleCards, winnerOf } from "./db/queries/overrides.ts";
-import { threadContexts, threadFloors } from "./db/queries/threads.ts";
+import { headOf, singleReplies, threadContexts, threadFloors } from "./db/queries/threads.ts";
 import { replyRows } from "./db/queries/cards.ts";
 import type { Glossary } from "./glossary.ts";
 import { sameSig } from "./pow.ts";
 import { parseReplies, PROMPT_VER } from "./prompt.ts";
 import type { RateLimiter } from "./ratelimit.ts";
-import { authorsKnown, replySlice, sliceAuthors, targetOf, type Slice } from "./slice.ts";
-import { headOf, replyWork } from "./worker.ts";
+import { authorsKnown, sliceAuthors, targetOf, type Slice } from "./slice.ts";
+import { replyWork } from "./worker.ts";
 
 const HOUR = 3600_000;
 /** Failed operator logins per IP. Higher = more guesses at the token. */
@@ -107,14 +107,8 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
   const sliceOf = async (pid: number, connection: Db | Tx = db) => {
     const w = await winnerOf(connection, config.quorum, pid);
     if (!w) return null;
-    const [contexts, floors] = await Promise.all([threadContexts(connection, config.quorum, [w.tid]), threadFloors(connection, config.quorum, [w.tid])]);
-    const context = contexts.get(w.tid);
-    const head = context && headOf(w.tid, context);
-    const rows = floors.get(w.tid) ?? [];
-    const row = rows.find((r) => r.pid === pid && r.contentHash === w.contentHash);
-    if (!head || !row) return { winner: w, slice: null };
-    const slice = replySlice(glossary, head, rows, [row]);
-    return { winner: w, slice: slice.floors.some((f) => f.target?.candidates.length) ? slice : null };
+    const slices = await singleReplies(connection, config.quorum, glossary, [w]);
+    return { winner: w, slice: slices.get(pid) ?? null };
   };
 
   app.post("/work", async (c) => {

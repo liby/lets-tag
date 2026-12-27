@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import { audit, compare, request, version } from "../scripts/audit.ts";
+import { digest } from "../scripts/compare.ts";
+import type { Slice } from "../src/slice.ts";
 import { paired } from "../scripts/paired.ts";
 import { replyAnswers } from "./fixtures.ts";
 
@@ -10,9 +12,14 @@ const row = {
   uid: 1, pid: 10, tid: 20, postdate: now, contentHash: "v1", textHash: "text", hasImage: false,
   classification: { ...scores, candidates, strong: scores.strong!, imagesSeen: false, conflicts: [], unconfirmed: [] },
 };
-const input = { rows: [row], hidden: new Set<number>(), disputed: new Set<string>(), teamOf: (key: string) => key, now };
+const slice: Slice = {
+  kind: "reply", tid: row.tid, fid: 479, subject: "测试", subjectHash: "s", opExcerpt: null, opUids: [2], glossary: [], entities: {},
+  floors: [{ pid: row.pid, uid: row.uid, ref: "F1", lou: 1, author: "A", quote: null, text: "测试", images: [],
+    target: { pid: row.pid, contentHash: row.contentHash, termsHash: "t", candidates } }],
+};
+const input = { rows: [row], slices: new Map([[row.pid, slice]]), hidden: new Set<number>(), disputed: new Set<string>(), teamOf: (key: string) => key, now };
 const change = { pid: row.pid, version: version(row), key: "p:a", strength: 0.69 };
-const base = { pid: row.pid, contentHash: row.contentHash, key: "p:a", a: { direction: -1, strength: 0.4 }, b: { direction: -1, strength: 0.8 } } as const;
+const base = { context: [digest(2)] as string[], digest: digest(slice), pid: row.pid, contentHash: row.contentHash, key: "p:a", a: { direction: -1, strength: 0.4 }, b: { direction: -1, strength: 0.8 } } as const;
 
 it("replays a target's strength against the entire author history, including period fallback", () => {
   const old = { ...row, pid: 11, postdate: Date.parse("2026-10-15") / 1000, textHash: "old" };
@@ -42,10 +49,11 @@ it("rejects patches after edits or a new reading", () => {
 });
 
 it("uses both fresh readings, leaving a direction change out of the strength comparison", () => {
-  const legacy = { uids: [1], pairs: [base, { ...base, key: "p:b", b: { direction: 1, strength: 1 } }] };
-  const parsed = request.parse(legacy);
-  expect(parsed.comparison).toBeUndefined();
-  expect(() => request.parse({ ...legacy, comparison: { a: "s5", b: "s4", classifier: "gpt-test@low" } })).toThrow();
+  const readings = { comparison: { a: "s4", b: "s5", classifier: "test" }, uids: [1], pairs: [base, { ...base, key: "p:b", b: { direction: 1, strength: 1 } }] };
+  const parsed = request.parse(readings);
+  expect(() => request.parse({ ...readings, comparison: undefined })).toThrow();
+  expect(() => request.parse({ ...readings, pairs: [{ ...base, digest: undefined }] })).toThrow();
+  expect(() => request.parse({ ...readings, comparison: { a: "s5", b: "s4", classifier: "gpt-test@low" } })).toThrow();
   const run = compare(input, parsed.pairs!);
   expect(run.stats).toEqual({ targets: 2, directionChanges: 1, compared: 1 });
   expect(run.result[0]?.sampled).toEqual(["A"]);
@@ -53,6 +61,13 @@ it("uses both fresh readings, leaving a direction change out of the strength com
   expect(run.result[0]?.replies[0]?.candidateStrength).toEqual({ "p:a": 0.8, "p:b": 0.4 });
   expect(run.b.get(1)?.labels.map(l => l.name)).toEqual(["A"]);
   expect(() => compare(input, [{ ...base, contentHash: "edited" }])).toThrow("stale");
+});
+
+it("rejects unverifiable context even for targets that would not be scored", () => {
+  const skipped = { ...base, b: { ...base.b, direction: 1 as const } };
+  expect(() => compare({ ...input, slices: new Map() }, [skipped])).toThrow("stale comparison context");
+  expect(() => compare(input, [{ ...skipped, context: [] }])).toThrow("stale comparison context");
+  expect(() => compare(input, [{ ...skipped, digest: digest({ ...slice, subject: "变了" }) }])).toThrow("stale comparison context");
 });
 
 it("keeps other authors, periods and targets in the replay but out of the paired score", () => {

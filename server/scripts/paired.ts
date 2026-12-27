@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
 import { Label } from "@lets-tag/shared";
 import { z } from "zod/mini";
+import { loggable } from "../src/db/client.ts";
 import { groupBy } from "../src/worker.ts";
+import { readAudit } from "./audit.ts";
 import { comparison, context, digest } from "./compare.ts";
 
 const labels = z.array(z.pick(Label, { name: true, dir: true, tier: true })).check(z.refine((xs) => new Set(xs.map((x) => x.name)).size === xs.length));
 const prediction = z.object({ labels, cardOnly: z.optional(labels) }).check(z.refine((x) => !x.labels.length || !x.cardOnly?.length));
 const row = z.object({
   uid: z.int(), period: z.int(), tids: z.array(z.int()).check(z.minLength(1)), gold: z.nullable(labels),
-  context,
+  context, readingsDigest: z.optional(z.string().check(z.length(64))),
   sampled: z.optional(z.array(z.string()).check(z.refine(names => new Set(names).size === names.length))),
   comparison: z.optional(comparison), a: prediction, b: prediction,
 });
@@ -233,12 +235,31 @@ export function paired(input: PairedRow[]) {
 }
 
 if (import.meta.main) {
+  let fromAudit = false;
   const rows = readFileSync(0, "utf8").trim().split("\n").map((line, i) => {
     try {
-      return row.parse(JSON.parse(line));
+      const source = JSON.parse(line);
+      const parsed = row.parse(source);
+      if (parsed.readingsDigest || parsed.comparison || parsed.context || parsed.sampled || "current" in source || "replies" in source) fromAudit = true;
+      return parsed;
     } catch {
       throw new Error("Invalid comparison at line " + (i + 1));
     }
   });
-  console.log(JSON.stringify(paired(rows), null, 2));
+  try {
+    // Only standalone manual predictions have no audit to replay. Check controls too, since they link groups.
+    const file = process.argv[2];
+    if (fromAudit || file) {
+      if (!file) throw new Error("Supply the original audit request to verify the comparison before scoring.");
+      const fresh = await readAudit(readFileSync(file, "utf8"));
+      const expected = new Map(fresh.rows.map(r => [r.uid + ":" + r.period, row.parse(r)]));
+      if (rows.length !== expected.size || rows.some(r =>
+        JSON.stringify({ ...r, gold: null }) !== JSON.stringify(expected.get(r.uid + ":" + r.period))))
+        throw new Error("Changed comparison. Repeat the audit before scoring.");
+    }
+    console.log(JSON.stringify(paired(rows), null, 2));
+  } catch (e) {
+    console.error(loggable(e));
+    process.exitCode = 1;
+  }
 }

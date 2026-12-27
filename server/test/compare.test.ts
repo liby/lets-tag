@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { compare, request } from "../scripts/audit.ts";
+import { paired } from "../scripts/paired.ts";
 import { digest } from "../scripts/compare.ts";
 import { MAX_AGE_SEC } from "../src/aggregate.ts";
 import { maxClaudeUsd } from "../src/claude.ts";
@@ -40,7 +41,7 @@ function operator(argv: string[], input: unknown, options: {
   dir?: string; withdrawAfter?: number; omit?: number | "all"; age?: number; alias?: boolean; duplicate?: "floor" | "stance";
   gold?: typeof gold; withdrawAtCheck?: number; failCheck?: number; replies?: typeof slices;
   withdrawnContext?: { uid: number; replies: typeof slices };
-  staleCheck?: number;
+  staleCheck?: number; preflight?: number | "both";
   hiddenQuoteAfter?: number; oldServer?: boolean; unversioned?: boolean; claudeError?: "timeout" | "http";
 } = {}) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), "lets-tag-compare-"));
@@ -58,6 +59,8 @@ function operator(argv: string[], input: unknown, options: {
     const now = Date.now();
     Date.now = () => now;
     let checks = 0;
+    let release;
+    const waiting = new Promise(resolve => { release = resolve; });
     globalThis.fetch = async (url, init) => {
       const route = init.method + " " + new URL(url).pathname;
       const log = ${JSON.stringify(log)};
@@ -70,6 +73,10 @@ function operator(argv: string[], input: unknown, options: {
           { contentHash: "v1", postdate: new Date(Math.floor(now / 1000) * 1000 - ${options.age ?? 0} * 1000) },
         ];
         const replies = withdrawn ? ${JSON.stringify(options.withdrawnContext?.replies ?? options.replies ?? slices)} : ${JSON.stringify(options.replies ?? slices)};
+        if (checks >= 2 && pid === ${options.preflight === "both" ? 0 : options.preflight ?? 0}) {
+          await waiting;
+          return Response.json({ slice: { ...replies[pid - 10], subject: "改过" }, versions });
+        }
         return Response.json({ slice: replies[pid - 10], versions });
       }
       if (route === "GET /op/v1/gold") {
@@ -84,7 +91,15 @@ function operator(argv: string[], input: unknown, options: {
         const hidden = ++checks === ${options.withdrawAtCheck ?? 0} || withdrawn;
         if (checks === ${options.failCheck ?? 0}) throw new Error("Check failed");
         const { uids, contexts = [] } = JSON.parse(init.body);
-        if (${!!options.staleCheck}) {
+        if (${!!options.preflight} && checks === 3) {
+          if (${options.preflight === "both"}) await waiting;
+          else {
+            release();
+            await new Promise(resolve => setImmediate(resolve));
+          }
+        }
+        if (checks === 4) release();
+        if (${!!options.staleCheck} && checks > ${argv[0] === "compare" ? 2 : 0}) {
           const old = checks === ${options.staleCheck ?? 0};
           if (old) await new Promise(resolve => setImmediate(resolve));
           return Response.json({ opted_out: [], withdrawn: old ? [] : contexts.flatMap((c, i) => c.tid === 1 ? [i] : []) });
@@ -139,7 +154,7 @@ it("asks for s4 and s5 once each on the prepared text, with the same schema and 
   expect(request.parse(JSON.parse(run.stdout))).toEqual({
     changes: [],
     comparison: { a: "s4", b: "s5", classifier }, uids: [2],
-    pairs: [{ pid: 10, contentHash: "v1", key: "t:blg", context: [digest(1)], a: { direction: 1, strength: 0.9 }, b: { direction: 1, strength: 0.3 } }],
+    pairs: [{ pid: 10, contentHash: "v1", digest: digest(slice), key: "t:blg", context: [digest(1)], a: { direction: 1, strength: 0.9 }, b: { direction: 1, strength: 0.3 } }],
   });
 });
 
@@ -245,13 +260,16 @@ it("links sampled authors through the frozen context without requesting the cont
       classification: { ...answers, candidates: target!.candidates, strong: answers.strong!, imagesSeen: false, conflicts: [], unconfirmed: [] },
     };
   });
-  const { result } = compare({ rows, now, teamOf: key => key, hidden: new Set(), disputed: new Set() }, pairs!);
+  const current = new Map(replies.map(s => [s.floors[1]!.pid, s]));
+  const { result } = compare({ slices: current, rows, now, teamOf: key => key, hidden: new Set(), disputed: new Set() }, pairs!);
   const input = result.map(r => JSON.stringify({ ...r, comparison, gold: [] })).join("\n");
   const score = spawnSync(process.execPath, ["scripts/paired.ts"], {
     cwd: join(import.meta.dirname, ".."), input, encoding: "utf8", timeout: 5000, env: { HOME: run.dir, TMPDIR: run.dir },
   });
-  expect(score.status, score.stderr).toBe(0);
-  expect(JSON.parse(score.stdout)).toMatchObject({ groups: 2, rows: 3, controls: 0 });
+  expect(score.status).toBe(1);
+  expect(score.stderr).toContain("original audit request");
+  expect(score.stdout).toBe("");
+  expect(paired(result.map(r => ({ ...r, comparison, gold: [] })))).toMatchObject({ groups: 2, rows: 3, controls: 0 });
 });
 
 it.each([false, true])("rechecks both reports after the last response, missing answer: %s", missing => {
@@ -334,6 +352,31 @@ it.each([1, 2])("rechecks a stale response for a shared later author before send
   expect(run.stderr).toContain("2 labeled replies were withdrawn");
   expect(JSON.parse(readFileSync(run.log, "utf8")).prompt).toContain(control.item.subject);
   expect(run.stdout).toContain("gpt-test@low@s5 (now), correction cases: 1 of 1");
+});
+
+it.each([10, 11, "both"] as const)("honors concurrent preflight results before dispatch: %s", preflight => {
+  const plans = slices.slice(0, 2).map((s, i) => ({ pid: i + 10, digest: digest(s) }));
+  const run = operator([...args.slice(0, -1), "2"], plans, { preflight });
+  if (preflight === "both") {
+    expect(run.status, run.stderr).toBe(0);
+    expect(readFileSync(run.log, "utf8").trim().split("\n")).toHaveLength(4);
+  } else {
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("Changed reply");
+    expect(run.stdout).toBe("");
+    expect(existsSync(run.log)).toBe(false);
+    expect(existsSync(run.partial)).toBe(false);
+  }
+});
+
+it.each([3, 4])("cancels a stale comparison check %i after a concurrent withdrawal", staleCheck => {
+  const plans = slices.slice(0, 2).map((s, i) => ({ pid: i + 10, digest: digest(s) }));
+  const run = operator([...args.slice(0, -1), "2"], plans, { staleCheck });
+  expect(run.status).toBe(1);
+  expect(run.stderr).toContain("opted out");
+  expect(run.stdout).toBe("");
+  expect(existsSync(run.log)).toBe(false);
+  expect(existsSync(run.partial)).toBe(false);
 });
 
 it("checks withdrawals again before B and never emits a partial pair", () => {

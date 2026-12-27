@@ -21,11 +21,11 @@ import {
   type Scope,
   type Versions,
 } from "./db/queries/classifications.ts";
-import { threadContexts, threadFloors, type ThreadContext } from "./db/queries/threads.ts";
+import { headOf, threadContexts, threadFloors, type ThreadContext } from "./db/queries/threads.ts";
 import type { Glossary } from "./glossary.ts";
 import { ClassifierHttpError, type OnlineClassifier } from "./claude.ts";
 import { HOT_PROMPT_VER, parseHot, parseReplies, parseTitle, PROMPT_VER, render } from "./prompt.ts";
-import { hotSlice, MAX_TARGETS, replySlice, sliceAuthors, sliceContext, targetOf, titleSlice, type FloorRow, type Slice, type ThreadHead } from "./slice.ts";
+import { hotSlice, MAX_TARGETS, replySlice, sliceAuthors, sliceContext, targetOf, titleSlice, type FloorRow, type Slice } from "./slice.ts";
 
 const CONCURRENCY = 4;
 /** Windows of pending replies, each enough for `limit` slices, looked through per pass: many are skipped or confirmed without asking. */
@@ -76,9 +76,6 @@ export function groupBy<T, K>(items: T[], key: (x: T) => K): Map<K, T[]> {
   }
   return out;
 }
-
-export const headOf = (tid: number, t: ThreadContext): ThreadHead | null =>
-  t.subject !== null && t.subjectHash !== null ? { tid, fid: t.fid, subject: t.subject, subjectHash: t.subjectHash, opExcerpt: t.opExcerpt, opUids: t.opUids } : null;
 
 const failureKey = (kind: string, ids: (number | string)[]) => `${kind}:${ids.join(":")}`;
 

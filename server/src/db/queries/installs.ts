@@ -68,6 +68,16 @@ export function quoteSources() {
     union all select quoted_pid, quoted_uid, first_seen from ${posts} where quoted_pid > 0 and quoted_uid is not null`;
 }
 
+// PID zero on a quote, a hot reply or a floor identifies only this thread's opening post.
+// Unlike posts, opening versions have no first_seen. New links are reconciled on ingest.
+export function openingSources(tid: SQLWrapper) {
+  return sql`select uid, '-infinity'::timestamptz as first_seen from ${threadFields}
+      where tid = ${tid} and field = 'op_excerpt' and uid is not null
+    union all select quoted_uid, first_seen from ${posts} where tid = ${tid} and quoted_pid = 0 and quoted_uid is not null
+    union all select uid, first_seen from ${posts} where tid = ${tid} and pid = 0
+    union all select uid, first_seen from ${hotReplies} where tid = ${tid} and pid = 0`;
+}
+
 // An opening author reported without text has no version to keep a UID on. Mark the uncertainty
 // without an author or observer ID so a stale slice cannot immediately restore the erased sample.
 export const UNKNOWN_OPENING = "unknown-opening-author";
@@ -75,18 +85,24 @@ export function unknownOpening(tid: SQLWrapper) {
   return sql`exists (select 1 from ${threadFields} where tid = ${tid} and field = 'op_excerpt' and content_hash = ${UNKNOWN_OPENING})`;
 }
 
+// A live quote can outlast the opening version that identified its author. Do not infer
+// consent from a missing UID. A frozen sample already retains its original authors.
+export function forgottenOpening(tid: SQLWrapper) {
+  return sql`exists (select 1 from ${threadFields} where tid = ${tid} and field = 'op_excerpt' and value is null)`;
+}
+
 // A withdrawal can still be on file when upgrading, even after expiry. Check for overlap with the
 // stored sample and source before discarding that evidence. Live slices use only current withdrawals.
 function hiddenContext(tid: SQL, quotes: SQL, legacy?: SQL) {
   const since = legacy ? sql`${overrides.updatedAt}` : sql`now()`;
   return sql`(${unknownOpening(tid)} or exists (select 1 from ${optouts} o join (
-    select uid, ${since} as since from ${threadFields} where tid = ${tid} and field = 'op_excerpt'
+    select uid, greatest(${since}, first_seen) as since from (${openingSources(tid)}) sources
     union all
     select author.uid, greatest(${since}, p.first_seen, author.first_seen) from (${quotes}) q
       join ${posts} p on p.pid = q.pid and p.uid = q.uid and (p.content_hash = q.hash or (q.hash is null and ${legacy ?? sql`true`}))
       cross join lateral (
         select p.quoted_uid as uid, p.first_seen
-        union all select src.uid, src.first_seen from (${quoteSources()}) src where src.pid = p.quoted_pid
+        union all select src.uid, src.first_seen from (${quoteSources()}) src where p.quoted_pid > 0 and src.pid = p.quoted_pid
       ) author
   ) a on a.uid = o.uid where o.expires_at > a.since))`;
 }
@@ -103,11 +119,17 @@ export async function withdrawnContexts(db: Db | Tx, contexts: ReturnType<typeof
     eq(sampleRevision, sql`c.item->'frozen'->>'revision'`),
     isNotNull(overrides.item), not(withdrawnItem(db)),
   ));
-  const live = hiddenContext(sql`(c.item->>'tid')::bigint`, sql`select * from jsonb_to_recordset(c.item->'quotes') as f(pid bigint, uid bigint, hash text)`);
+  const quotes = sql`select * from jsonb_to_recordset(c.item->'quotes') as f(pid bigint, uid bigint, hash text)`;
+  // A slice without a visible opening excerpt can still contain a quote of that opening.
+  const live = hiddenContext(sql`coalesce((c.item->>'tid')::bigint, opening.tid)`, quotes);
+  const check = sql`select ${live} or ${forgottenOpening(sql`opening.tid`)} from (
+    select (select p.tid from (${quotes}) q join ${posts} p on p.pid = q.pid and p.uid = q.uid
+      where (q.hash is null or q.hash = p.content_hash) and p.quoted_pid = 0 limit 1) as tid
+  ) opening`;
   const rows = await db
     .select({ index: sql<number>`(c.n - 1)::int` })
     .from(sql`jsonb_array_elements(${JSON.stringify(contexts)}::jsonb) with ordinality as c(item, n)`)
-    .where(sql`case when c.item ? 'frozen' then ${notExists(frozen)} else ${live} end`);
+    .where(sql`case when c.item ? 'frozen' then ${notExists(frozen)} else (${check}) end`);
   return rows.map(r => r.index);
 }
 

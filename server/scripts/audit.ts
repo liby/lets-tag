@@ -8,9 +8,10 @@ import { close, connect, loggable } from "../src/db/client.ts";
 import { auditSnapshot } from "../src/db/queries/cards.ts";
 import { Glossary, loadGlossaryData } from "../src/glossary.ts";
 import { periodOf } from "../src/periods.ts";
+import type { Slice } from "../src/slice.ts";
 import { hideDisputed } from "../src/table.ts";
 import { groupBy } from "../src/worker.ts";
-import { comparison, digest, pair } from "./compare.ts";
+import { comparison, contextOf, digest, eligible, pair } from "./compare.ts";
 import type { PairedRow } from "./paired.ts";
 
 export const request = z.strictObject({
@@ -18,7 +19,7 @@ export const request = z.strictObject({
   comparison: comparison.optional(),
   pairs: z.array(pair).min(1).optional(),
   changes: z.array(z.strictObject({ pid: z.int(), version: z.string(), key: z.string(), strength: z.number().min(0).max(1) })).default([]),
-}).refine(r => r.pairs ? !r.changes.length : !r.comparison, "Choose pairs or manual changes");
+}).refine(r => r.pairs ? !!r.comparison && !r.changes.length : !r.comparison, "Choose pairs or manual changes");
 type Row = ReplyRow & { contentHash: string };
 type Input = Omit<AggregateInput, "rows"> & { rows: Row[] };
 
@@ -55,7 +56,11 @@ function replay(input: Input, changes: z.infer<typeof request>["changes"]) {
   return { a, b, rows, changed };
 }
 
-export function audit(input: Input, changes: z.infer<typeof request>["changes"], pairs?: z.infer<typeof pair>[]) {
+export function audit(input: Input, changes: z.infer<typeof request>["changes"]) {
+  return report(input, changes);
+}
+
+function report(input: Input, changes: z.infer<typeof request>["changes"], pairs?: z.infer<typeof pair>[]) {
   const targets = distinctTargets(changes);
   const byReply = groupBy(pairs ?? [], p => p.pid);
   const { a, b, rows, changed } = replay(input, changes);
@@ -95,15 +100,20 @@ export function audit(input: Input, changes: z.infer<typeof request>["changes"],
   return { result, a, b, changed };
 }
 
-export function compare(input: Input, pairs: z.infer<typeof pair>[]) {
+export function compare(input: Input & { slices: Map<number, Slice> }, pairs: z.infer<typeof pair>[]) {
   distinctTargets(pairs);
   const byPid = new Map(input.rows.map(r => [r.pid, r]));
   const aRows = new Map<number, Row>();
   const changes = [];
   let directionChanges = 0;
-  for (const { pid, contentHash, key, a, b } of pairs) {
+  for (const { pid, contentHash, digest: expected, context, key, a, b } of pairs) {
     const row = byPid.get(pid);
     if (!row || row.contentHash !== contentHash || input.hidden.has(row.uid)) throw new Error("Missing or stale reply");
+    const slice = input.slices.get(pid);
+    const floor = slice?.floors.find(f => f.target?.pid === pid);
+    if (!slice || !eligible(slice) || digest(slice) !== expected || floor?.uid !== row.uid ||
+        !floor.target?.candidates.some(c => c.key === key) || !isDeepStrictEqual(context, contextOf(slice, row.uid)))
+      throw new Error("Missing or stale comparison context. Discard this sample.");
     const c = row.classification;
     if (a.direction !== b.direction) directionChanges++;
     if (!a.direction || a.direction !== b.direction || c?.strong?.[key] === undefined || sideOf(c.stances[key]) !== a.direction ||
@@ -116,27 +126,42 @@ export function compare(input: Input, pairs: z.infer<typeof pair>[]) {
   const baseline = input.rows.map(row => aRows.get(row.pid) ?? row);
   const edits = changes.map(change => ({ ...change, version: version(aRows.get(change.pid)!) }));
   const stats = { targets: pairs.length, directionChanges, compared: edits.length };
-  return { ...audit({ ...input, rows: baseline }, edits, pairs), stats };
+  return { ...report({ ...input, rows: baseline }, edits, pairs), stats };
 }
 
-if (import.meta.main) {
-  const { uids, changes, pairs, comparison } = request.parse(JSON.parse(readFileSync(0, "utf8")));
+/** Rebuild both the cards and the single-target inputs in one read-only snapshot. */
+export async function readAudit(source: string) {
+  const { uids, changes, pairs, comparison } = request.parse(JSON.parse(source));
   const db = connect(required("DATABASE_URL"));
   try {
     const glossary = new Glossary(loadGlossaryData());
     const now = Math.floor(Date.now() / 1000);
-    const data = await auditSnapshot(db, loadQuorum(), now - MAX_AGE_SEC, glossary.version, uids);
+    const sample = pairs && { glossary, pids: new Set(pairs.map(p => p.pid)) };
+    const data = await auditSnapshot(db, loadQuorum(), now - MAX_AGE_SEC, glossary.version, uids, sample);
     const input = { ...data, now, teamOf: (key: string) => glossary.teamOf(key) };
     const run = pairs ? compare(input, pairs) : audit(input, changes);
-    if ("stats" in run) console.error(JSON.stringify(run.stats));
     const { result, a, b, changed } = run;
-    for (const r of result) console.log(JSON.stringify({ ...r, comparison, nameSeen: data.seen.has(r.uid), nameQualified: data.qualified.has(r.uid) }));
-    console.error(JSON.stringify({ now, rules: RULE_VER, glossary: glossary.version, requested: uids === "all" ? "all" : new Set(uids).size, authors: a.size, recomputed: changed.size,
-      cardsChanged: [...changed].filter(uid => !isDeepStrictEqual(a.get(uid), b.get(uid))).length }));
+    // Two studies can produce identical labels from different inputs.
+    const readingsDigest = pairs && digest(pairs);
+    return {
+      rows: result.map(r => ({ ...r, comparison, readingsDigest, nameSeen: data.seen.has(r.uid), nameQualified: data.qualified.has(r.uid) })),
+      stats: "stats" in run ? run.stats : undefined,
+      summary: { now, rules: RULE_VER, glossary: glossary.version, requested: uids === "all" ? "all" : uids.length, authors: a.size, recomputed: changed.size,
+        cardsChanged: [...changed].filter(uid => !isDeepStrictEqual(a.get(uid), b.get(uid))).length },
+    };
+  } finally {
+    await close(db);
+  }
+}
+
+if (import.meta.main) {
+  try {
+    const { rows, stats, summary } = await readAudit(readFileSync(0, "utf8"));
+    if (stats) console.error(JSON.stringify(stats));
+    for (const r of rows) console.log(JSON.stringify(r));
+    console.error(JSON.stringify(summary));
   } catch (e) {
     console.error(loggable(e));
     process.exitCode = 1;
-  } finally {
-    await close(db);
   }
 }

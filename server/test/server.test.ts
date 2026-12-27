@@ -1,8 +1,13 @@
 // Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses its own database and drops it afterwards.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { inspect } from "node:util";
 import { HOT_MAX, labelText, solvePow, ReadTokenResponse, STYLE_TEXT, UsersResponse, UserWords, type HotObservation, type ObserveRequest, type ReplyObservation, type ThreadHot } from "@lets-tag/shared";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { contextOf, digest } from "../scripts/compare.ts";
 import { MAX_AGE_SEC } from "../src/aggregate.ts";
 import { createApp } from "../src/app.ts";
 import type { Config } from "../src/config.ts";
@@ -1536,6 +1541,69 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await frozenSample(16210)).toEqual(control);
   });
 
+  it.each(["first", "later", "unrelated"])("limits PID zero to the opening in its own thread: %s", async order => {
+    const tid = order === "first" ? 1710 : order === "later" ? 1711 : 1712;
+    const pid = tid * 10, uid = pid + 1;
+    const quoted = { pid: 0, uid: null, text: "主楼原话", images: [] };
+    const page = { ...thread(tid, 479, "测试", [reply(pid, uid, 1, "BLG 加油", { quoted })]), op_uid: tid };
+    for (const t of [A, B]) expect((await observe(t.token, [page])).status).toBe(202);
+    const read = async () => ((await (await op("GET", "/replies/" + pid)).json()) as { slice: Slice }).slice;
+    const current = await read();
+    expect(current.floors[0]!.quote?.uids).toEqual([tid]);
+    const label = { source: "random", by: "tester", stances: [], content_hash: current.floors[0]!.target!.contentHash };
+    expect(await (await op("PUT", "/overrides/" + pid, label)).json()).toMatchObject({ frozen: true });
+    const saved = (await frozenSample(pid))!;
+    const stale = { ...current, opUids: [], opExcerpt: null };
+    const other = reply(pid + 2, pid + 3, 2, "转引", { quoted: { ...quoted, uid: pid + 4 } });
+    const later = { ...thread(order === "unrelated" ? tid + 20 : tid, 479, "测试", [other]), op_uid: null, op_excerpt: "" };
+    if (order === "first") await optOut(db, pid + 4, NOW + 86400);
+    expect((await observe(C.token, [later])).status).toBe(202);
+    if (order !== "first") await optOut(db, pid + 4, NOW + 86400);
+    const live = await read();
+    const keep = order === "unrelated";
+    expect(live.floors[0]!.quote?.text ?? null).toBe(keep ? quoted.text : null);
+    expect(live.opExcerpt).toBe(keep ? page.op_excerpt : null);
+    expect(await checkSamples(stale, saved)).toMatchObject({ withdrawn: keep ? [] : [0, 1] });
+    await sql`update optouts set expires_at = now() - interval '1 minute' where uid = ${pid + 4}`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await frozenSample(pid)).toEqual(keep ? saved : undefined);
+    expect(await sql`select item is not null as kept, item_uids is not null as ids, stances from overrides where pid = ${pid}`)
+      .toEqual([{ kept: keep, ids: keep, stances: [] }]);
+  });
+
+  it.each([false, true])("hides a quote without a UID after opening withdrawal, withdrawal first: %s", async first => {
+    const tid = first ? 1720 : 1721, pid = tid * 10;
+    const quoted = { pid: 0, uid: null, text: "楼主原话", images: [] };
+    const page = { ...thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油", { quoted })]), op_uid: tid };
+    if (first) await optOut(db, tid, NOW + 86400);
+    for (const t of [A, B]) expect((await observe(t.token, [page])).status).toBe(202);
+    if (!first) await optOut(db, tid, NOW + 86400);
+    const { slice } = await (await op("GET", "/replies/" + pid)).json() as { slice: Slice };
+    expect(slice).toMatchObject({ opExcerpt: null, opUids: [], floors: [{ quote: null }] });
+    await worker["ask"](slice, () => true);
+    expect(classifier.requests.at(-1)!.user).not.toContain(quoted.text);
+  });
+
+  it("rejects live PID zero quotes across a late attribution and the opening text purge", async () => {
+    const tid = 1730, pid = 17301;
+    const quoted = { pid: 0, uid: null, text: "主楼原话", images: [] };
+    const page = thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油", { quoted })]);
+    const read = async () => ((await (await op("GET", "/replies/" + pid)).json()) as { slice: Slice }).slice;
+    for (const t of [A, B]) await observe(t.token, [{ ...page, op_uid: null, op_excerpt: "" }]);
+    const old = await read();
+    expect(old.floors[0]!.quote?.text).toBe(quoted.text);
+    expect(sliceContext(old).tid).toBeNull();
+    await optOut(db, tid, NOW + 86400);
+    await observe(C.token, [{ ...page, op_uid: tid }]);
+    expect(await checkSamples(old)).toEqual({ opted_out: [], withdrawn: [0] });
+    expect((await read()).floors[0]!.quote).toBeNull();
+    await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = ${tid} and field = 'op_excerpt'`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select uid from thread_fields where tid = ${tid} and field = 'op_excerpt'`).toEqual([{ uid: null }]);
+    expect(await checkSamples(old)).toEqual({ opted_out: [], withdrawn: [0] });
+    expect((await read()).floors[0]!.quote).toBeNull();
+  });
+
   it.each([0, 1])("invalidates a delayed worker check after a sibling sees a withdrawal: %i", async slow => {
     const source = 16900 + slow * 100;
     const pages = [0, 1, 2].map(i => {
@@ -1609,5 +1677,51 @@ describe.skipIf(!url)("server with Postgres", () => {
     await optOut(db, 1615, NOW + 86400);
     expect(await checkSamples(slice, saved)).toMatchObject({ withdrawn: [0, 1] });
     expect(await sql`select item from overrides where pid = 16101`).toEqual([{ item: null }]);
+  });
+
+  it("verifies saved readings against the database again after blind labeling", async () => {
+    const live = new Glossary(loadGlossaryData());
+    const api = createApp({ db, config: { ...config, operatorToken: OPERATOR_TOKEN }, tables, glossary: live, vocab });
+    const pages = [1750, 1751, 1752].map((tid, i) => ({
+      ...thread(tid, 479, "测试", [reply(tid * 10, i < 2 ? 1760 : 1761, 1, "前楼"), reply(tid * 10 + 1, tid + 20, 2, "BLG 加油")]),
+      op_uid: tid,
+    }));
+    for (const t of [A, B]) expect((await observe(t.token, pages)).status).toBe(202);
+    await newWorker({ glossary: live }).runOnce();
+    const pairs = await Promise.all(pages.map(async ({ tid }) => {
+      const pid = tid * 10 + 1;
+      const { slice } = await (await call(api, "/op/v1/replies/" + pid, OPERATOR_TOKEN)).json() as { slice: Slice };
+      const target = slice.floors.find(f => f.target)!.target!;
+      return { pid, contentHash: target.contentHash, key: target.candidates[0]!.key, context: contextOf(slice, tid + 20), digest: digest(slice),
+        a: { direction: 1, strength: 0.1 }, b: { direction: 1, strength: 0.9 } };
+    }));
+    const readings = JSON.stringify({ uids: pages.map(p => p.tid + 20), comparison: { a: "s4", b: "s5", classifier: "test" }, pairs });
+    const dir = mkdtempSync(join(tmpdir(), "lets-tag-readings-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    const file = join(dir, "readings.json");
+    writeFileSync(file, readings);
+    const own = new URL(url!);
+    own.pathname = "/" + database;
+    const { PGHOST, PGUSER, PGPORT } = process.env;
+    const run = (args: string[], input: string) => spawnSync(process.execPath, args, {
+      input, encoding: "utf8", timeout: 5000, cwd: join(import.meta.dirname, ".."),
+      env: { DATABASE_URL: own.href, PGHOST, PGUSER, PGPORT, HOME: dir, TMPDIR: dir },
+    });
+    const result = run(["scripts/audit.ts"], readings);
+    expect(result.status, result.stderr).toBe(0);
+    const judged = result.stdout.trim().split("\n").map(line => JSON.stringify({ ...JSON.parse(line), gold: [] }));
+    const score = (lines: string[]) => run(["scripts/paired.ts", file], lines.join("\n"));
+    const scored = score(judged);
+    expect(scored.status, scored.stderr).toBe(0);
+    expect(JSON.parse(scored.stdout)).toMatchObject({ groups: 2, rows: 3, controls: 0 });
+    expect(score(judged.slice(1)).stderr).toContain("Changed comparison");
+    const legacy = judged.map(line => JSON.stringify({ ...JSON.parse(line), readingsDigest: undefined }));
+    expect(score(legacy).stderr).toContain("Changed comparison");
+    await optOut(db, 1760, NOW + 86400);
+    for (const rejected of [run(["scripts/audit.ts"], readings), score(judged)]) {
+      expect(rejected.status).toBe(1);
+      expect(rejected.stderr).toContain("stale comparison context");
+      expect(rejected.stdout).toBe("");
+    }
   });
 });

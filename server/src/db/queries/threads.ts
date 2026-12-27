@@ -1,12 +1,11 @@
 import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import type { HotAnswers } from "../../answers.ts";
 import type { Quorum } from "../../config.ts";
-import type { Candidate } from "../../glossary.ts";
-import type { FloorRow } from "../../slice.ts";
+import type { Candidate, Glossary } from "../../glossary.ts";
+import { replySlice, type FloorRow, type Slice, type ThreadHead } from "../../slice.ts";
 import type { Db, Tx } from "../client.ts";
 import { hotClassifications, hotReplies, posts, threadFields, titleClassifications } from "../schema.ts";
-import { anyOptedOut, optedOut, quoteSources, unknownOpening } from "./installs.ts";
+import { anyOptedOut, forgottenOpening, openingSources, optedOut, quoteSources, unknownOpening } from "./installs.ts";
 import { listedRank } from "./classifications.ts";
 import { hotWinners, mostObserved, postWinners, titleFirst } from "./observations.ts";
 
@@ -47,11 +46,7 @@ export async function threadContexts(db: Db | Tx, quorum: Quorum, tids: number[]
   const board = db.selectDistinctOn([v.tid], { tid: v.tid, fid: v.fid }).from(v).where(inArray(v.tid, tids)).orderBy(v.tid, desc(v.lastSeen)).as("board");
   const subject = field("subject");
   const excerpt = field("op_excerpt");
-  const opRow = alias(threadFields, "op_row");
-  const opUids = sql<number[]>`array(${db
-    .selectDistinct({ uid: opRow.uid })
-    .from(opRow)
-    .where(and(eq(opRow.tid, board.tid), eq(opRow.field, "op_excerpt"), isNotNull(opRow.uid)))})`.mapWith(uidArray);
+  const opUids = sql<number[]>`array(select distinct uid from (${openingSources(board.tid)}) opening order by uid)`.mapWith(uidArray);
   const rank = listedRank(titleClassifications.classifier);
   const claim = db
     .select({ pClaim: titleClassifications.pClaim })
@@ -73,7 +68,8 @@ export async function threadContexts(db: Db | Tx, quorum: Quorum, tids: number[]
       subject: subject.value,
       subjectHash: subject.contentHash,
       opExcerpt: excerpt.value,
-      opUids,
+      opUids: sql<number[]>`case when exists (select 1 from ${threadFields} where tid = ${board.tid}
+        and field = 'op_excerpt' and uid is not null) then ${opUids} else '{}'::bigint[] end`.mapWith(uidArray),
       opHidden: or(unknownOpening(board.tid), anyOptedOut(db, opUids))!,
       pClaim: claim.pClaim,
     })
@@ -87,6 +83,26 @@ export async function threadContexts(db: Db | Tx, quorum: Quorum, tids: number[]
       return [tid, { ...ctx, ...op }];
     }),
   );
+}
+
+export const headOf = (tid: number, t: ThreadContext): ThreadHead | null =>
+  t.subject !== null && t.subjectHash !== null ? { tid, fid: t.fid, subject: t.subject, subjectHash: t.subjectHash, opExcerpt: t.opExcerpt, opUids: t.opUids } : null;
+
+/** Rebuild the same single-target inputs for operator reads and for a batch of saved readings. */
+export async function singleReplies(db: Db | Tx, quorum: Quorum, glossary: Glossary, winners: { pid: number; tid: number; contentHash: string }[]) {
+  const tids = [...new Set(winners.map(w => w.tid))];
+  const [contexts, floors] = await Promise.all([threadContexts(db, quorum, tids), threadFloors(db, quorum, tids)]);
+  const slices = new Map<number, Slice>();
+  for (const w of winners) {
+    const context = contexts.get(w.tid);
+    const head = context && headOf(w.tid, context);
+    const rows = floors.get(w.tid) ?? [];
+    const row = rows.find(r => r.pid === w.pid && r.contentHash === w.contentHash);
+    if (!head || !row) continue;
+    const slice = replySlice(glossary, head, rows, [row]);
+    if (slice.floors.some(f => f.target?.candidates.length)) slices.set(w.pid, slice);
+  }
+  return slices;
 }
 
 export interface HotRow {
@@ -149,7 +165,7 @@ export async function hotRows(db: Db, quorum: Quorum, tid: number, pids: number[
 export async function threadFloors(db: Db | Tx, quorum: Quorum, tids: number[]): Promise<Map<number, FloorRow[]>> {
   const out = new Map<number, FloorRow[]>();
   if (tids.length === 0) return out;
-  const v = postWinners(
+  const v = db.$with("v").as(postWinners(
     db
       .selectDistinctOn([posts.pid], {
         pid: posts.pid,
@@ -169,12 +185,20 @@ export async function threadFloors(db: Db | Tx, quorum: Quorum, tids: number[]):
       .$dynamic(),
     quorum,
     db.select({ pid: posts.pid }).from(posts).where(and(inArray(posts.tid, tids), isNotNull(posts.ownText))),
-  ).as("v");
-  // Every author named for a quote: by the quoting floor's observation, and by the stored versions of the quoted pid.
-  // The quote has an author only when they agree, and is hidden while any of them is opted out.
-  const sourceUids = sql`select uid from (${quoteSources()}) src where src.pid = ${v.quotedPid}`;
-  const quotedUids = sql<number[]>`array(select distinct u from (select ${v.quotedUid} as u union ${sourceUids}) n where u is not null)`.mapWith(uidArray);
-  const rows = await db
+  ));
+  // Resolve positive PIDs once per batch. A correlated lookup scans the hot boxes and reverse
+  // quotes for every floor, including floors without a quote.
+  const sources = db.select({
+    pid: sql<number>`src.pid`.as("source_pid"),
+    uids: sql<number[]>`array_agg(distinct src.uid order by src.uid)`.as("uids"),
+  }).from(sql`(${quoteSources()}) src`)
+    .where(inArray(sql`src.pid`, db.select({ pid: v.quotedPid }).from(v).where(sql`${v.quotedPid} > 0`)))
+    .groupBy(sql`src.pid`).as("sources");
+  const quotedUids = sql<number[]>`case
+    when ${v.quotedPid} = 0 then array(select distinct uid from (${openingSources(v.tid)}) opening order by uid)
+    when ${v.quotedPid} is null then array_remove(array[${v.quotedUid}], null)
+    else coalesce(${sources.uids}, '{}'::bigint[]) end`.mapWith(uidArray);
+  const rows = await db.with(v)
     .select({
       pid: v.pid,
       contentHash: v.contentHash,
@@ -188,9 +212,10 @@ export async function threadFloors(db: Db | Tx, quorum: Quorum, tids: number[]):
       quotedUids,
       images: v.images,
       quotedImages: v.quotedImages,
-      quoteHidden: anyOptedOut(db, quotedUids),
+      quoteHidden: or(anyOptedOut(db, quotedUids), and(eq(v.quotedPid, 0), forgottenOpening(v.tid)))!,
     })
     .from(v)
+    .leftJoin(sources, eq(sources.pid, v.quotedPid))
     .where(and(isNotNull(v.ownText), not(optedOut(db, v.uid))));
   for (const { quoteHidden, ...r } of rows) {
     const list = out.get(r.tid) ?? [];

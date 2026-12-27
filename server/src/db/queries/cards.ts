@@ -3,9 +3,12 @@ import { and, count, desc, eq, gt, gte, inArray, isNotNull, lt, ne, sql } from "
 import type { ReplyRow } from "../../aggregate.ts";
 import { effective, type Override, type StoredClassification } from "../../answers.ts";
 import type { Quorum } from "../../config.ts";
+import type { Glossary } from "../../glossary.ts";
+import type { Slice } from "../../slice.ts";
 import { REPLY_PROMPTS } from "../../prompt.ts";
 import type { Db, Tx } from "../client.ts";
 import { classifications, feedback, optouts, overrides, posts, tableVersions, userCards, userNames } from "../schema.ts";
+import { singleReplies } from "./threads.ts";
 import { listedRank } from "./classifications.ts";
 import { optedOutAmong } from "./installs.ts";
 import { postWinners, reached } from "./observations.ts";
@@ -87,7 +90,7 @@ export async function disputedLabels(db: Db | Tx, installs: number): Promise<Set
   return new Set(rows.map((r) => `${r.uid}\u0000${r.label}`));
 }
 
-export function auditSnapshot(db: Db, quorum: Quorum, sinceSec: number, glossaryVer: string, uids: number[] | "all") {
+export function auditSnapshot(db: Db, quorum: Quorum, sinceSec: number, glossaryVer: string, uids: number[] | "all", sample?: { pids: Set<number>; glossary: Glossary }) {
   return db.transaction(async (tx) => {
     const selected = await replyRows(tx, quorum, sinceSec, glossaryVer, uids === "all" ? undefined : uids);
     const ids = [...new Set(selected.map((r) => r.uid))];
@@ -95,8 +98,12 @@ export function auditSnapshot(db: Db, quorum: Quorum, sinceSec: number, glossary
     const visible = ids.filter((uid) => !hidden.has(uid));
     const names = await tx.select({ uid: userNames.uid, qualified: reached(userNames, quorum) })
       .from(userNames).where(inArray(userNames.uid, visible));
+    const rows = selected.filter(r => !hidden.has(r.uid));
+    const slices = sample
+      ? await singleReplies(tx, quorum, sample.glossary, rows.filter(r => sample.pids.has(r.pid)))
+      : new Map<number, Slice>();
     return {
-      rows: selected.filter((r) => !hidden.has(r.uid)),
+      rows, slices,
       disputed: await disputedLabels(tx, DISPUTE_INSTALLS),
       hidden,
       seen: new Set(names.map((n) => n.uid)),

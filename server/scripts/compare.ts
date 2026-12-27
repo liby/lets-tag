@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { sideOf } from "../src/answers.ts";
 import { parseReplies, render, slicePictures } from "../src/prompt.ts";
-import { authorsKnown, type Slice, type Target } from "../src/slice.ts";
+import { authorsKnown, sliceAuthors, type Slice, type Target } from "../src/slice.ts";
 
 export const MAX_SAMPLE = 48;
 export const selection = z.array(z.int().positive()).min(1).max(MAX_SAMPLE).refine(ids => new Set(ids).size === ids.length, "Duplicate reply");
@@ -25,8 +25,11 @@ export const progress = z.strictObject({
 });
 export type Progress = z.infer<typeof progress>;
 export const context = z.array(z.string().length(64)).optional();
+export function contextOf(slice: Slice, uid: number) {
+  return sliceAuthors(slice).filter(id => id !== uid).map(digest);
+}
 export const pair = z.strictObject({
-  pid: z.int(), contentHash: z.string(), key: z.string(), a: reading, b: reading, context,
+  pid: z.int(), contentHash: z.string(), key: z.string(), a: reading, b: reading, context: context.unwrap(), digest: z.string().length(64),
 });
 
 // The production parser ignores extras. A sample needs exactly one answer per floor and candidate.

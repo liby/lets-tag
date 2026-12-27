@@ -46,7 +46,7 @@ import { floorPictures, PROMPT_VER, render, type REPLY_PROMPTS, S4_TEXT_SYSTEM, 
 import { MAX_EXCLUDE, MAX_OPTOUT_UIDS } from "../src/op.ts";
 import { sliceAuthors, sliceContext, type Slice, type Target } from "../src/slice.ts";
 import { groupBy, pool } from "../src/worker.ts";
-import { comparison, digest, eligible, MAX_SAMPLE, plan, progress, readings, sampleAnswer, selection, type Progress } from "./compare.ts";
+import { comparison, contextOf, digest, eligible, MAX_SAMPLE, plan, progress, readings, sampleAnswer, selection, type Progress } from "./compare.ts";
 
 const run = promisify(execFile);
 
@@ -177,7 +177,7 @@ function gptPrompt(system: string, user: string) {
   return `${system}\n\n输入：\n${user}\n\n按输出格式回答，不要做别的事。`;
 }
 
-async function refreshWithdrawals(slices: Slice[]) {
+async function refreshWithdrawals(slices: Slice[], batchController?: AbortController) {
   const uids = [...new Set(slices.flatMap(sliceAuthors))];
   for (let i = 0; i < Math.max(uids.length, slices.length); i += MAX_OPTOUT_UIDS) {
     const batch = slices.slice(i, i + MAX_OPTOUT_UIDS);
@@ -187,11 +187,12 @@ async function refreshWithdrawals(slices: Slice[]) {
     if (!Array.isArray(withdrawn)) throw new Error("Server does not check context withdrawals");
     for (const index of withdrawn) hidden.add(batch[index]!);
     for (const uid of opted_out) optedOut.add(uid);
+    if (withdrawn.length || opted_out.length) batchController?.abort(new AuthorOptedOut());
   }
 }
 
-async function checkAuthors(s: Slice): Promise<void> {
-  await refreshWithdrawals([s]);
+async function checkAuthors(s: Slice, batchController?: AbortController): Promise<void> {
+  await refreshWithdrawals([s], batchController);
   if (withdrawn(s)) throw new AuthorOptedOut();
 }
 
@@ -201,7 +202,7 @@ async function checkAuthors(s: Slice): Promise<void> {
  * as seeing them. Pictures of context floors are attached when they can be.
  */
 async function ask(classifier: string, s: Slice, images: boolean, options: {
-  targetPictures?: boolean; version?: (typeof REPLY_PROMPTS)[number]; requests?: Requests;
+  targetPictures?: boolean; version?: (typeof REPLY_PROMPTS)[number]; requests?: Requests; batchController?: AbortController;
 } = {}) {
   const [model, effort, extra] = classifier.split("@");
   const claude = !!model?.startsWith("claude-") && !effort;
@@ -219,7 +220,8 @@ async function ask(classifier: string, s: Slice, images: boolean, options: {
     let before;
     do {
       before = hidden.size + optedOut.size;
-      await checkAuthors(s);
+      await checkAuthors(s, options.batchController);
+      options.batchController?.signal.throwIfAborted();
       if (withdrawn(s)) throw new AuthorOptedOut();
     } while (before !== hidden.size + optedOut.size);
     const r = render(s, attached);
@@ -513,22 +515,27 @@ class IneligibleReply extends Error {}
 
 const invalidatesSample = (e: unknown) => e instanceof AuthorOptedOut || e instanceof IneligibleReply;
 
-async function reply(pid: number, expected?: string) {
+async function reply(pid: number, expected?: string, batchController?: AbortController) {
+  function invalid(reason: string): never {
+    const error = new IneligibleReply(reason);
+    batchController?.abort(error);
+    throw error;
+  }
   const { slice, versions } = await api<{
     slice: Slice | null;
     versions: { contentHash: string; postdate: string }[];
   }>("GET", `/replies/${pid}`);
   const floors = slice?.floors.filter(f => f.target);
   const floor = floors?.[0];
-  if (!slice || floors?.length !== 1 || floor?.target?.pid !== pid || !eligible(slice)) throw new IneligibleReply("Ineligible reply");
-  if (expected && digest(slice) !== expected) throw new IneligibleReply("Changed reply");
+  if (!slice || floors?.length !== 1 || floor?.target?.pid !== pid || !eligible(slice)) invalid("Ineligible reply");
+  if (expected && digest(slice) !== expected) invalid("Changed reply");
   // The operator route builds the target from the winner. Other versions can have a different date.
   const { target, uid } = floor;
   const keys = target.candidates.map(c => c.key);
-  if (!keys.length || new Set(keys).size !== keys.length) throw new IneligibleReply("Invalid comparison targets");
+  if (!keys.length || new Set(keys).size !== keys.length) invalid("Invalid comparison targets");
   const version = versions.find(v => v.contentHash === target.contentHash);
   const posted = Date.parse(version?.postdate ?? "") / 1000;
-  if (!(posted >= Math.floor(Date.now() / 1000) - MAX_AGE_SEC)) throw new IneligibleReply("Reply outside replay window");
+  if (!(posted >= Math.floor(Date.now() / 1000) - MAX_AGE_SEC)) invalid("Reply outside replay window");
   return { slice, uid, target };
 }
 
@@ -586,12 +593,14 @@ async function compare(classifier: string, path?: string) {
     for (let i = 0; i < items.length; i += jobs) {
       for (const side of ["a", "b"] as const) {
         // Finish in-flight requests and save their readings before deciding whether to start another round.
+        // Publish a failed preflight before yielding. A sibling may have an older response in flight.
+        const batchController = new AbortController();
         const batch = await Promise.allSettled(items.slice(i, i + jobs).map(async (item, j) => {
           const pair = answers[i + j]!;
           if (pair[side]) return;
           // A new observation can identify an author the original slice's withdrawal check cannot see.
-          const { slice, target } = await reply(item.pid, item.digest);
-          const { output } = await ask(classifier, slice, false, { version: prompts[side] });
+          const { slice, target } = await reply(item.pid, item.digest, batchController);
+          const { output } = await ask(classifier, slice, false, { version: prompts[side], batchController });
           pair[side] = readings(slice, target, output);
           writeFileSync(temp, JSON.stringify({ plan: planId, checksum: checksum(), answers }), { mode: 0o600 });
           renameSync(temp, file);
@@ -607,9 +616,9 @@ async function compare(classifier: string, path?: string) {
     }
     await readSample();
     const pairs = sample.flatMap(({ slice, target, uid }, i) => {
-      const context = sliceAuthors(slice).filter(id => id !== uid).map(digest);
+      const context = contextOf(slice, uid);
       return target.candidates.map(({ key }, j) => ({
-        pid: target.pid, contentHash: target.contentHash, key, context, a: answers[i]!.a![j]!, b: answers[i]!.b![j]!,
+        pid: target.pid, contentHash: target.contentHash, digest: items[i]!.digest, key, context, a: answers[i]!.a![j]!, b: answers[i]!.b![j]!,
       }));
     });
     writeFileSync(1, JSON.stringify({ comparison: prompts, uids: [...new Set(sample.map(s => s.uid))], pairs }) + "\n");

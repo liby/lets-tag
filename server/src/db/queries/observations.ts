@@ -147,7 +147,8 @@ export async function addObservations(db: Db, install: string, o: Observations, 
           });
         // A new source can identify an old quote, or a re-read can restore a missing link to a known source.
         const authors = replies.flatMap(r => r.quotedUid == null ? [r.uid] : [r.uid, r.quotedUid]);
-        const sources = replies.flatMap(r => r.quotedPid == null ? [] : [r.quotedPid]);
+        // PID zero is linked by the sample's thread even before the quoting PID is restored.
+        const sources = replies.flatMap(r => r.quotedPid ? [r.quotedPid] : []);
         const linked = sources.length ? sql`select uid from (${quoteSources()}) src where ${inArray(sql`src.pid`, sources)}` : null;
         const [match] = await tx.select({ uid: optouts.uid }).from(optouts).where(and(
           sql`${optouts.expiresAt} > now()`,
