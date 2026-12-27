@@ -3,7 +3,7 @@ import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { MAX_OBSERVERS, type Quorum } from "../../config.ts";
 import type { Db, Tx } from "../client.ts";
 import { hotReplies, optouts, posts, threadFields, userNames } from "../schema.ts";
-import { dropWithdrawnItems, optedOutAmong, quoteSources, UNKNOWN_OPENING, withFrozenItems } from "./installs.ts";
+import { dropWithdrawnItems, openingSources, optedOutAmong, quoteSources, UNKNOWN_OPENING, withFrozenItems } from "./installs.ts";
 
 type Observed = { observers: PgColumn; lastSeen: PgColumn };
 
@@ -78,55 +78,7 @@ export async function addObservations(db: Db, install: string, o: Observations, 
   const hot = byKey(o.hot, (r) => JSON.stringify([r.tid, r.pid, r.contentHash]));
   const replies = byKey(o.posts, (r) => JSON.stringify([r.pid, r.contentHash]));
   const names = byKey(o.names, (r) => JSON.stringify([r.uid, r.name]));
-  await Promise.all([
-    names.length &&
-      db.transaction(async (tx) => {
-        // Keep an opt-out from committing between the check and the upsert.
-        await tx.execute(sql`lock table ${optouts} in share mode`);
-        const hidden = await optedOutAmong(tx, names.map((r) => r.uid));
-        const visible = names.filter((r) => !hidden.has(r.uid));
-        if (!visible.length) return;
-        await tx
-          .insert(userNames)
-          .values(visible.map((r) => ({ ...r, ...seen })))
-          .onConflictDoUpdate({
-            target: [userNames.uid, userNames.name],
-            set: {
-              observers: sql`(array_prepend(${install}::text, array_remove(${userNames.observers}, ${install})))[1:${MAX_OBSERVERS}]`,
-              observedAt: sql`(array[clock_timestamp()] || array(
-                select seen from unnest(${userNames.observers}, ${userNames.observedAt}) as s(id, seen) where id <> ${install}
-              ))[1:${MAX_OBSERVERS}]`,
-              lastSeen: sql`clock_timestamp()`,
-            },
-          });
-        await verifyNames(tx, quorum, visible.map((r) => r.uid));
-      }),
-    fields.length &&
-      withFrozenItems(db, async tx => {
-        const authors = fields.flatMap(r => r.uid == null ? [] : [r.uid]);
-        // Opening versions have no first_seen. Reconcile old evidence before adding a link
-        // that did not exist during an expired withdrawal.
-        const expired = and(inArray(optouts.uid, authors), sql`${optouts.expiresAt} <= now()`);
-        if (authors.length && (await tx.select({ uid: optouts.uid }).from(optouts).where(expired).limit(1)).length) {
-          await dropWithdrawnItems(tx);
-          await tx.delete(optouts).where(expired);
-        }
-        await tx
-          .insert(threadFields)
-          .values(fields.map((r) => ({ ...r, ...seen })))
-          .onConflictDoUpdate({
-            target: [threadFields.tid, threadFields.field, threadFields.contentHash],
-            // The text, and the opening post's author with it, come back when the thread is read again after a purge.
-            set: { observers: observer(threadFields), lastSeen: sql`now()`, value: sql`coalesce(${threadFields.value}, excluded.value)`, uid: sql`coalesce(${threadFields.uid}, excluded.uid)` },
-          });
-        const unknown = o.unretained.length && await tx.execute(sql`
-          insert into ${threadFields} (tid, field, content_hash, observers)
-          select distinct a.tid, 'op_excerpt', ${UNKNOWN_OPENING}, '{}'::text[]
-          from jsonb_to_recordset(${JSON.stringify(o.unretained)}::jsonb) a(tid bigint, uid bigint)
-          where not exists (select 1 from ${threadFields} f where f.tid = a.tid and f.field = 'op_excerpt' and f.uid = a.uid)
-          on conflict (tid, field, content_hash) do update set last_seen = now() returning tid`);
-        if ((unknown && unknown.length) || (await optedOutAmong(tx, authors)).size) await dropWithdrawnItems(tx);
-      }),
+  const links = Promise.all([
     hot.length &&
       withFrozenItems(db, async tx => {
         await tx
@@ -157,6 +109,61 @@ export async function addObservations(db: Db, install: string, o: Observations, 
         if (match) await dropWithdrawnItems(tx);
       }),
   ]);
+  await Promise.all([
+    names.length &&
+      db.transaction(async (tx) => {
+        // Keep an opt-out from committing between the check and the upsert.
+        await tx.execute(sql`lock table ${optouts} in share mode`);
+        const hidden = await optedOutAmong(tx, names.map((r) => r.uid));
+        const visible = names.filter((r) => !hidden.has(r.uid));
+        if (!visible.length) return;
+        await tx
+          .insert(userNames)
+          .values(visible.map((r) => ({ ...r, ...seen })))
+          .onConflictDoUpdate({
+            target: [userNames.uid, userNames.name],
+            set: {
+              observers: sql`(array_prepend(${install}::text, array_remove(${userNames.observers}, ${install})))[1:${MAX_OBSERVERS}]`,
+              observedAt: sql`(array[clock_timestamp()] || array(
+                select seen from unnest(${userNames.observers}, ${userNames.observedAt}) as s(id, seen) where id <> ${install}
+              ))[1:${MAX_OBSERVERS}]`,
+              lastSeen: sql`clock_timestamp()`,
+            },
+          });
+        await verifyNames(tx, quorum, visible.map((r) => r.uid));
+      }),
+    links,
+    // An upload without an excerpt can itself identify the author through a PID-zero quote.
+    fields.length && (o.unretained.length ? links.then(saveFields) : saveFields()),
+  ]);
+
+  function saveFields() {
+    return withFrozenItems(db, async tx => {
+      const authors = fields.flatMap(r => r.uid == null ? [] : [r.uid]);
+      // Opening versions have no first_seen. Reconcile old evidence before adding a link
+      // that did not exist during an expired withdrawal.
+      const expired = and(inArray(optouts.uid, authors), sql`${optouts.expiresAt} <= now()`);
+      if (authors.length && (await tx.select({ uid: optouts.uid }).from(optouts).where(expired).limit(1)).length) {
+        await dropWithdrawnItems(tx);
+        await tx.delete(optouts).where(expired);
+      }
+      await tx
+        .insert(threadFields)
+        .values(fields.map((r) => ({ ...r, ...seen })))
+        .onConflictDoUpdate({
+          target: [threadFields.tid, threadFields.field, threadFields.contentHash],
+          // The text, and the opening post's author with it, come back when the thread is read again after a purge.
+          set: { observers: observer(threadFields), lastSeen: sql`now()`, value: sql`coalesce(${threadFields.value}, excluded.value)`, uid: sql`coalesce(${threadFields.uid}, excluded.uid)` },
+        });
+      const unknown = o.unretained.length && await tx.execute(sql`
+        insert into ${threadFields} (tid, field, content_hash, observers)
+        select distinct a.tid, 'op_excerpt', ${UNKNOWN_OPENING}, '{}'::text[]
+        from jsonb_to_recordset(${JSON.stringify(o.unretained)}::jsonb) a(tid bigint, uid bigint)
+        where not exists (select 1 from (${openingSources(sql`a.tid`)}) f where f.uid = a.uid)
+        on conflict (tid, field, content_hash) do update set last_seen = now() returning tid`);
+      if ((unknown && unknown.length) || (await optedOutAmong(tx, authors)).size) await dropWithdrawnItems(tx);
+    });
+  }
 }
 
 const PID_CHUNK = 10_000;

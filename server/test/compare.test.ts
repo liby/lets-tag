@@ -142,6 +142,15 @@ function operator(argv: string[], input: unknown, options: {
   return { ...result, dir, log, partial: file + ".partial" };
 }
 
+it("provides a manual audit digest only for a reply with known authors", () => {
+  for (const reply of [slice, { ...slice, opUids: [] }]) {
+    const run = operator(["show", "10"], null, { replies: [reply] });
+    expect(run.status, run.stderr).toBe(0);
+    expect(JSON.parse(run.stdout)).toMatchObject({ slice: reply, digest: reply.opUids.length ? digest(reply) : null });
+    expect(existsSync(run.log)).toBe(false);
+  }
+});
+
 it("asks for s4 and s5 once each on the prepared text, with the same schema and separate strengths", () => {
   const run = operator(args, plan);
   expect(run.status, run.stderr).toBe(0);

@@ -68,14 +68,18 @@ export function quoteSources() {
     union all select quoted_pid, quoted_uid, first_seen from ${posts} where quoted_pid > 0 and quoted_uid is not null`;
 }
 
-// PID zero on a quote, a hot reply or a floor identifies only this thread's opening post.
+// These links survive the text purge. Zero identifies only this thread's opening post.
+function openingLinks(tid: SQLWrapper) {
+  return sql`select quoted_uid as uid, first_seen from ${posts} where tid = ${tid} and quoted_pid = 0 and quoted_uid is not null
+    union all select uid, first_seen from ${posts} where tid = ${tid} and pid = 0
+    union all select uid, first_seen from ${hotReplies} where tid = ${tid} and pid = 0`;
+}
+
 // Unlike posts, opening versions have no first_seen. New links are reconciled on ingest.
 export function openingSources(tid: SQLWrapper) {
   return sql`select uid, '-infinity'::timestamptz as first_seen from ${threadFields}
       where tid = ${tid} and field = 'op_excerpt' and uid is not null
-    union all select quoted_uid, first_seen from ${posts} where tid = ${tid} and quoted_pid = 0 and quoted_uid is not null
-    union all select uid, first_seen from ${posts} where tid = ${tid} and pid = 0
-    union all select uid, first_seen from ${hotReplies} where tid = ${tid} and pid = 0`;
+    union all ${openingLinks(tid)}`;
 }
 
 // An opening author reported without text has no version to keep a UID on. Mark the uncertainty
@@ -95,15 +99,17 @@ export function forgottenOpening(tid: SQLWrapper) {
 // stored sample and source before discarding that evidence. Live slices use only current withdrawals.
 function hiddenContext(tid: SQL, quotes: SQL, legacy?: SQL) {
   const since = legacy ? sql`${overrides.updatedAt}` : sql`now()`;
-  return sql`(${unknownOpening(tid)} or exists (select 1 from ${optouts} o join (
+  return sql`(${unknownOpening(tid)} or exists (
+    with quoted as (
+      select p.quoted_pid, p.quoted_uid, p.first_seen from (${quotes}) q
+        join ${posts} p on p.pid = q.pid and p.uid = q.uid and (p.content_hash = q.hash or (q.hash is null and ${legacy ?? sql`true`}))
+    )
+    select 1 from ${optouts} o join (
     select uid, greatest(${since}, first_seen) as since from (${openingSources(tid)}) sources
+    union all select quoted_uid, greatest(${since}, first_seen) from quoted
     union all
-    select author.uid, greatest(${since}, p.first_seen, author.first_seen) from (${quotes}) q
-      join ${posts} p on p.pid = q.pid and p.uid = q.uid and (p.content_hash = q.hash or (q.hash is null and ${legacy ?? sql`true`}))
-      cross join lateral (
-        select p.quoted_uid as uid, p.first_seen
-        union all select src.uid, src.first_seen from (${quoteSources()}) src where p.quoted_pid > 0 and src.pid = p.quoted_pid
-      ) author
+    select src.uid, greatest(${since}, q.first_seen, src.first_seen) from quoted q
+      join (${quoteSources()}) src on src.pid = q.quoted_pid where q.quoted_pid > 0
   ) a on a.uid = o.uid where o.expires_at > a.since))`;
 }
 
@@ -122,9 +128,10 @@ export async function withdrawnContexts(db: Db | Tx, contexts: ReturnType<typeof
   const quotes = sql`select * from jsonb_to_recordset(c.item->'quotes') as f(pid bigint, uid bigint, hash text)`;
   // A slice without a visible opening excerpt can still contain a quote of that opening.
   const live = hiddenContext(sql`coalesce((c.item->>'tid')::bigint, opening.tid)`, quotes);
-  const check = sql`select ${live} or ${forgottenOpening(sql`opening.tid`)} from (
-    select (select p.tid from (${quotes}) q join ${posts} p on p.pid = q.pid and p.uid = q.uid
-      where (q.hash is null or q.hash = p.content_hash) and p.quoted_pid = 0 limit 1) as tid
+  const check = sql`select ${live} or opening.purged or ${forgottenOpening(sql`opening.tid`)} from (
+    select min(p.tid) as tid, bool_or(p.quoted_text is null) as purged
+      from (${quotes}) q join ${posts} p on p.pid = q.pid and p.uid = q.uid
+      where (q.hash is null or q.hash = p.content_hash) and p.quoted_pid = 0
   ) opening`;
   const rows = await db
     .select({ index: sql<number>`(c.n - 1)::int` })
@@ -137,9 +144,13 @@ export function withdrawnItem(db: Db | Tx) {
   const item = overrides.item;
   const tid = sql`(${item}->>'tid')::bigint`;
   const quotes = sql`select (f->>'pid')::bigint as pid, (f->>'uid')::bigint as uid,
-      coalesce(f->'target'->>'contentHash', f->>'quotingHash') as hash, f->'quote'->>'text' as original
+      coalesce(f->'target'->>'contentHash', f->>'quotingHash') as hash, f->'quote'->>'text' as original,
+      f->>'text' as body, array(select jsonb_array_elements_text(f->'images')) as pictures
     from jsonb_array_elements(${item}->'floors') f where f->>'quote' is not null`;
-  const legacy = sql`p.tid = ${tid} and p.first_seen <= ${overrides.updatedAt} and (p.quoted_text is null or p.quoted_text = q.original)`;
+  // Before quotingHash, the frozen body and its pictures still identify the text_hash from observe.ts.
+  const legacy = sql`p.tid = ${tid} and p.first_seen <= ${overrides.updatedAt} and (p.quoted_text is null or p.quoted_text = q.original)
+    and p.text_hash = encode(sha256(convert_to(case when '' <> any(q.pictures)
+      then '[' || to_json(q.body)::text || ',' || array_to_json(q.pictures)::text || ']' else q.body end, 'UTF8')), 'hex')`;
   const original = exists(db.select({ uid: optouts.uid }).from(optouts).where(and(
     sql`${optouts.uid} = any(${overrides.itemUids})`, gt(optouts.expiresAt, overrides.updatedAt),
   )));
@@ -148,10 +159,12 @@ export function withdrawnItem(db: Db | Tx) {
 
 export function dropWithdrawnItems(tx: Tx, cutoff?: Date) {
   // Losing a later opening author would break future withdrawals. Never copy that UID into the sample.
+  const tid = sql`(${overrides.item}->>'tid')::bigint`;
   const losingAuthor = cutoff && exists(tx.select({ uid: threadFields.uid }).from(threadFields).where(and(
-    eq(threadFields.tid, sql`(${overrides.item}->>'tid')::bigint`),
+    eq(threadFields.tid, tid),
     eq(threadFields.field, "op_excerpt"),
     sql`${threadFields.uid} <> all(${overrides.itemUids})`,
+    sql`not exists (select 1 from (${openingLinks(tid)}) l where l.uid = ${threadFields.uid})`,
   )).groupBy(threadFields.uid).having(sql`max(${threadFields.lastSeen}) < ${cutoff.toISOString()}::timestamptz`));
   return tx.update(overrides).set({ item: null, itemUids: null }).where(and(isNotNull(overrides.item), or(withdrawnItem(tx), losingAuthor)));
 }

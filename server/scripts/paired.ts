@@ -253,7 +253,7 @@ if (import.meta.main) {
       if (!file) throw new Error("Supply the original audit request to verify the comparison before scoring.");
       const fresh = await readAudit(readFileSync(file, "utf8"));
       const expected = new Map(fresh.rows.map(r => [r.uid + ":" + r.period, row.parse(r)]));
-      if (rows.length !== expected.size || rows.some(r =>
+      if (!fresh.rows[0]?.readingsDigest || rows.length !== expected.size || rows.some(r =>
         JSON.stringify({ ...r, gold: null }) !== JSON.stringify(expected.get(r.uid + ":" + r.period))))
         throw new Error("Changed comparison. Repeat the audit before scoring.");
     }

@@ -87,7 +87,7 @@ Get [maintainer approval](../AGENTS.md#production) for the model and batch befor
 
 Update the server and the local script together. Before sending, the script checks both the original authors and later reports about the opening post and quoted replies. An older server cannot confirm that check, so the script withholds requests and scores. Regenerate plans that include quotes on context floors. Their digests now cover which version quoted the text. For older frozen labels without that version, a withdrawal affecting any possible source removes the sample.
 
-When a withdrawal and an attribution meet, the server erases the frozen text and image URLs in the same transaction. It also erases a sample before losing track of a later opening author. For an unmatched opening author reported without an excerpt, only the uncertainty is recorded until the text purge. No author or observer ID is stored on that record. The manual judgment stays. Evaluation rechecks the exact label revision before dispatch and scoring, even after a withdrawal expires.
+When a withdrawal and an attribution meet, the server erases the frozen text and image URLs in the same transaction. It also erases a sample before losing track of a later opening author. For an unmatched opening author reported without an excerpt, only the uncertainty is recorded until the text purge. When that record expires, the server clears the text and picture paths of opening quotes in that thread. No author or observer ID is stored on the record. The manual judgment stays. Evaluation rechecks the exact label revision before dispatch and scoring, even after a withdrawal expires.
 
 `run` and `eval` can fetch pictures from NGA's image host. Conversion requires macOS `sips`, so other platforms send no pictures. The online worker skips picture-only replies. Use `run --scope images` for replies whose pictures no classifier at the selected rank or higher has seen.
 
@@ -111,7 +111,7 @@ Start with `{"uids":[1,2]}` or use `{"uids":"all"}` for a full rebuild. Each lin
 
 Inspect the original reply and its context with `op.ts show`. Check who wrote the quoted text, whether the classifier saw the images and which target the author evaluated. Compare independent threads, repeated arguments and praise for earlier seasons. A denial can flag a case for review without deciding its label.
 
-To isolate strength, add a `changes` array to the request. Each entry takes `pid`, `version` from the audit, the entity `key` and a proposed `strength` from 0 to 1. A changed winning version or effective reading invalidates the edit. No model runs. The script checks the affected authors' cards against a full rebuild of the selected cohort.
+To isolate strength, add a `changes` array to the request. Each entry takes `pid`, `version` from the audit, `digest` from `node scripts/op.ts show <pid>`, the entity `key` and a proposed `strength` from 0 to 1. Check the slice shown with that digest. A missing digest, changed context, new winning version or changed effective reading invalidates the edit. An audit without edits or paired readings is for inspection only. No model runs. The script checks the affected authors' cards against a full rebuild of the selected cohort.
 
 Compare `a` and `b` within each period. The latest row also includes `current` with the full cards, which may fall back to an earlier period. `replies` includes duplicates and missing classifications so readers can trace omissions. Only the earliest classified copy of a text counts across periods.
 

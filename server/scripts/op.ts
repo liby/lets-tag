@@ -44,7 +44,7 @@ import { askClaude, ClassifierHttpError, maxClaudeUsd } from "../src/claude.ts";
 import { required } from "../src/config.ts";
 import { floorPictures, PROMPT_VER, render, type REPLY_PROMPTS, S4_TEXT_SYSTEM, slicePictures } from "../src/prompt.ts";
 import { MAX_EXCLUDE, MAX_OPTOUT_UIDS } from "../src/op.ts";
-import { sliceAuthors, sliceContext, type Slice, type Target } from "../src/slice.ts";
+import { authorsKnown, sliceAuthors, sliceContext, type Slice, type Target } from "../src/slice.ts";
 import { groupBy, pool } from "../src/worker.ts";
 import { comparison, contextOf, digest, eligible, MAX_SAMPLE, plan, progress, readings, sampleAnswer, selection, type Progress } from "./compare.ts";
 
@@ -637,7 +637,10 @@ const show = (x: unknown) => console.log(JSON.stringify(x, null, 2));
 if (cmd === "run" && opt.classifier) await runClassifier(opt.classifier);
 else if (cmd === "prepare") await prepare();
 else if (cmd === "compare" && opt.classifier) await compare(opt.classifier, arg);
-else if (cmd === "show" && arg) show(await api("GET", `/replies/${arg}`));
+else if (cmd === "show" && arg) {
+  const detail = await api<{ slice: Slice | null }>("GET", `/replies/${arg}`);
+  show({ ...detail, digest: detail.slice && authorsKnown(detail.slice) ? digest(detail.slice) : null });
+}
 else if (cmd === "user" && arg) show(await api("GET", `/users/${arg}`));
 else if (cmd === "review") show(await api("GET", "/review"));
 else if (cmd === "override" && arg && opt.delete) await api("DELETE", `/overrides/${arg}?content_hash=${encodeURIComponent(opt.delete)}`);

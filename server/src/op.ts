@@ -262,10 +262,11 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
     for (let batch = 0; slices.length < n && batch < DRAW_BATCHES; batch++) {
       const drawn = await drawReplies(db, config.quorum, (n - slices.length) * 2, body.data.classified_by ?? null, glossary.version, drawnPids);
       if (drawn.length === 0) break;
+      const candidates = await singleReplies(db, config.quorum, glossary, drawn);
       for (const d of drawn) {
         if (slices.length >= n) break;
         drawnPids.push(d.pid);
-        const s = (await sliceOf(d.pid))?.slice;
+        const s = candidates.get(d.pid);
         // A label is kept for evaluation only with the slice it was made from, which needs every author it shows known.
         if (!s) skipped.no_slice++;
         else if (s.opUids.length !== 1) {

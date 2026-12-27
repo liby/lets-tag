@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lt, lte, ne, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, lte, ne, notExists, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { hotReplies, modelRequests, classifications, optouts, posts, skippedReplies, threadFields, usedChallenges, userNames } from "../schema.ts";
 import { dropWithdrawnItems, UNKNOWN_OPENING, withFrozenItems } from "./installs.ts";
@@ -16,7 +16,13 @@ export async function purgeExpired(db: Db, nowSec: number, glossaryVer: string):
       .set({ ownText: null, quotedText: null, images: null, quotedImages: null })
       .where(and(lt(posts.firstSeen, cutoff), isNotNull(posts.ownText)));
     await dropWithdrawnItems(tx, cutoff);
-    await tx.delete(threadFields).where(and(eq(threadFields.contentHash, UNKNOWN_OPENING), lt(threadFields.lastSeen, cutoff)));
+    // Do not let newer quotes become visible when the last warning about their author expires.
+    const retiring = and(eq(threadFields.contentHash, UNKNOWN_OPENING), lt(threadFields.lastSeen, cutoff));
+    await tx.update(posts).set({ quotedText: null, quotedImages: null }).where(and(
+      eq(posts.quotedPid, 0), isNotNull(posts.quotedText),
+      inArray(posts.tid, tx.select({ tid: threadFields.tid }).from(threadFields).where(retiring)),
+    ));
+    await tx.delete(threadFields).where(retiring);
     // A thread's title stays while the thread is still being read: new replies need it as context.
     await tx.update(threadFields).set({ value: null, uid: null }).where(and(lt(threadFields.lastSeen, cutoff), isNotNull(threadFields.value)));
     await tx.delete(optouts).where(lt(optouts.expiresAt, now));

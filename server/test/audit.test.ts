@@ -18,7 +18,7 @@ const slice: Slice = {
     target: { pid: row.pid, contentHash: row.contentHash, termsHash: "t", candidates } }],
 };
 const input = { rows: [row], slices: new Map([[row.pid, slice]]), hidden: new Set<number>(), disputed: new Set<string>(), teamOf: (key: string) => key, now };
-const change = { pid: row.pid, version: version(row), key: "p:a", strength: 0.69 };
+const change = { pid: row.pid, version: version(row), digest: digest(slice), key: "p:a", strength: 0.69 };
 const base = { context: [digest(2)] as string[], digest: digest(slice), pid: row.pid, contentHash: row.contentHash, key: "p:a", a: { direction: -1, strength: 0.4 }, b: { direction: -1, strength: 0.8 } } as const;
 
 it("replays a target's strength against the entire author history, including period fallback", () => {
@@ -64,6 +64,8 @@ it("uses both fresh readings, leaving a direction change out of the strength com
 });
 
 it("rejects unverifiable context even for targets that would not be scored", () => {
+  expect(() => request.parse({ uids: [1], changes: [{ ...change, digest: undefined }] })).toThrow();
+  expect(() => audit(input, [{ ...change, digest: digest({ ...slice, subject: "变了" }) }])).toThrow("stale comparison context");
   const skipped = { ...base, b: { ...base.b, direction: 1 as const } };
   expect(() => compare({ ...input, slices: new Map() }, [skipped])).toThrow("stale comparison context");
   expect(() => compare(input, [{ ...skipped, context: [] }])).toThrow("stale comparison context");

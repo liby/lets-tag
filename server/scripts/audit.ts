@@ -8,7 +8,7 @@ import { close, connect, loggable } from "../src/db/client.ts";
 import { auditSnapshot } from "../src/db/queries/cards.ts";
 import { Glossary, loadGlossaryData } from "../src/glossary.ts";
 import { periodOf } from "../src/periods.ts";
-import type { Slice } from "../src/slice.ts";
+import { authorsKnown, type Slice } from "../src/slice.ts";
 import { hideDisputed } from "../src/table.ts";
 import { groupBy } from "../src/worker.ts";
 import { comparison, contextOf, digest, eligible, pair } from "./compare.ts";
@@ -18,10 +18,10 @@ export const request = z.strictObject({
   uids: z.union([z.literal("all"), z.array(z.int().positive()).min(1).refine(ids => new Set(ids).size === ids.length)]),
   comparison: comparison.optional(),
   pairs: z.array(pair).min(1).optional(),
-  changes: z.array(z.strictObject({ pid: z.int(), version: z.string(), key: z.string(), strength: z.number().min(0).max(1) })).default([]),
+  changes: z.array(z.strictObject({ pid: z.int(), version: z.string(), digest: z.string().length(64), key: z.string(), strength: z.number().min(0).max(1) })).default([]),
 }).refine(r => r.pairs ? !!r.comparison && !r.changes.length : !r.comparison, "Choose pairs or manual changes");
 type Row = ReplyRow & { contentHash: string };
-type Input = Omit<AggregateInput, "rows"> & { rows: Row[] };
+type Input = Omit<AggregateInput, "rows"> & { rows: Row[]; slices: Map<number, Slice> };
 
 // A new reading or override can change the baseline even when the winning post is identical.
 export function version(row: Row) {
@@ -56,13 +56,28 @@ function replay(input: Input, changes: z.infer<typeof request>["changes"]) {
   return { a, b, rows, changed };
 }
 
-export function audit(input: Input, changes: z.infer<typeof request>["changes"]) {
-  return report(input, changes);
+function verifiedSlice(input: Input, row: Row | undefined, target: { pid: number; digest: string; key: string }) {
+  const slice = input.slices.get(target.pid);
+  const floor = slice?.floors.find(f => f.target?.pid === target.pid);
+  if (!row || !slice || !authorsKnown(slice) || digest(slice) !== target.digest || floor?.uid !== row.uid ||
+      floor.target?.contentHash !== row.contentHash || !floor.target.candidates.some(c => c.key === target.key))
+    throw new Error("Missing or stale comparison context. Discard this sample.");
+  return slice;
 }
 
-function report(input: Input, changes: z.infer<typeof request>["changes"], pairs?: z.infer<typeof pair>[]) {
+export function audit(input: Input, changes: z.infer<typeof request>["changes"]) {
+  const byPid = new Map(input.rows.map(r => [r.pid, r]));
+  const links = changes.map(change => {
+    const row = byPid.get(change.pid)!;
+    const slice = verifiedSlice(input, row, change);
+    return { pid: change.pid, context: contextOf(slice, row.uid) };
+  });
+  return report(input, changes, links, false);
+}
+
+function report(input: Input, changes: z.infer<typeof request>["changes"], links: { pid: number; context: string[] }[], paired: boolean) {
   const targets = distinctTargets(changes);
-  const byReply = groupBy(pairs ?? [], p => p.pid);
+  const byReply = groupBy(links, p => p.pid);
   const { a, b, rows, changed } = replay(input, changes);
   const byUser = groupBy(input.rows, r => r.uid);
   const candidate = new Map(rows.map(r => [r.pid, r]));
@@ -80,14 +95,14 @@ function report(input: Input, changes: z.infer<typeof request>["changes"], pairs
         if (targets.has(targetId(pid, key))) sampled.add(name);
       };
       const periodCard = (rows: Row[], trace?: typeof onScored) => hideDisputed(aggregate({ ...input, rows }, trace)).get(uid) ?? { labels: [] };
-      const before = periodCard(unique, pairs ? onScored : undefined);
-      const authors = new Set(records.flatMap(r => byReply.get(r.pid) ?? []).flatMap(p => p.context ?? []));
+      const before = periodCard(unique, paired ? onScored : undefined);
+      const authors = new Set(records.flatMap(r => byReply.get(r.pid) ?? []).flatMap(p => p.context));
       const pair: PairedRow = {
         uid, period, tids: [...new Set(records.map(r => r.tid))], gold: null,
         context: authors.size ? [...authors] : undefined,
         a: before,
         b: periodCard(unique.map(r => candidate.get(r.pid)!)),
-        sampled: pairs ? [...sampled] : undefined,
+        sampled: paired ? [...sampled] : undefined,
       };
       const current = period === latest ? { a: a.get(uid)!, b: b.get(uid)! } : undefined;
       const replies = records.map(r => ({
@@ -100,19 +115,18 @@ function report(input: Input, changes: z.infer<typeof request>["changes"], pairs
   return { result, a, b, changed };
 }
 
-export function compare(input: Input & { slices: Map<number, Slice> }, pairs: z.infer<typeof pair>[]) {
+export function compare(input: Input, pairs: z.infer<typeof pair>[]) {
   distinctTargets(pairs);
   const byPid = new Map(input.rows.map(r => [r.pid, r]));
   const aRows = new Map<number, Row>();
   const changes = [];
   let directionChanges = 0;
-  for (const { pid, contentHash, digest: expected, context, key, a, b } of pairs) {
+  for (const target of pairs) {
+    const { pid, contentHash, context, key, a, b } = target;
     const row = byPid.get(pid);
     if (!row || row.contentHash !== contentHash || input.hidden.has(row.uid)) throw new Error("Missing or stale reply");
-    const slice = input.slices.get(pid);
-    const floor = slice?.floors.find(f => f.target?.pid === pid);
-    if (!slice || !eligible(slice) || digest(slice) !== expected || floor?.uid !== row.uid ||
-        !floor.target?.candidates.some(c => c.key === key) || !isDeepStrictEqual(context, contextOf(slice, row.uid)))
+    const slice = verifiedSlice(input, row, target);
+    if (!eligible(slice) || !isDeepStrictEqual(context, contextOf(slice, row.uid)))
       throw new Error("Missing or stale comparison context. Discard this sample.");
     const c = row.classification;
     if (a.direction !== b.direction) directionChanges++;
@@ -121,12 +135,12 @@ export function compare(input: Input & { slices: Map<number, Slice> }, pairs: z.
     const base = aRows.get(pid) ?? structuredClone(row);
     base.classification!.strong![key] = a.strength;
     aRows.set(pid, base);
-    changes.push({ pid, key, strength: b.strength });
+    changes.push({ pid, key, digest: target.digest, strength: b.strength });
   }
   const baseline = input.rows.map(row => aRows.get(row.pid) ?? row);
   const edits = changes.map(change => ({ ...change, version: version(aRows.get(change.pid)!) }));
   const stats = { targets: pairs.length, directionChanges, compared: edits.length };
-  return { ...report({ ...input, rows: baseline }, edits, pairs), stats };
+  return { ...report({ ...input, rows: baseline }, edits, pairs, true), stats };
 }
 
 /** Rebuild both the cards and the single-target inputs in one read-only snapshot. */
@@ -136,13 +150,14 @@ export async function readAudit(source: string) {
   try {
     const glossary = new Glossary(loadGlossaryData());
     const now = Math.floor(Date.now() / 1000);
-    const sample = pairs && { glossary, pids: new Set(pairs.map(p => p.pid)) };
+    const targets = pairs ?? changes;
+    const sample = targets.length ? { glossary, pids: new Set(targets.map(p => p.pid)) } : undefined;
     const data = await auditSnapshot(db, loadQuorum(), now - MAX_AGE_SEC, glossary.version, uids, sample);
     const input = { ...data, now, teamOf: (key: string) => glossary.teamOf(key) };
     const run = pairs ? compare(input, pairs) : audit(input, changes);
     const { result, a, b, changed } = run;
     // Two studies can produce identical labels from different inputs.
-    const readingsDigest = pairs && digest(pairs);
+    const readingsDigest = targets.length ? digest(targets) : undefined;
     return {
       rows: result.map(r => ({ ...r, comparison, readingsDigest, nameSeen: data.seen.has(r.uid), nameQualified: data.qualified.has(r.uid) })),
       stats: "stats" in run ? run.stats : undefined,
