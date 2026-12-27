@@ -5,7 +5,7 @@ import type { Candidate, Glossary } from "../../glossary.ts";
 import { replySlice, type FloorRow, type Slice, type ThreadHead } from "../../slice.ts";
 import type { Db, Tx } from "../client.ts";
 import { hotClassifications, hotReplies, posts, threadFields, titleClassifications } from "../schema.ts";
-import { anyOptedOut, forgottenOpening, openingSources, optedOut, quoteSources, unknownOpening } from "./installs.ts";
+import { anyOptedOut, forgottenOpening, openingSources, optedOut, quoteSources } from "./installs.ts";
 import { listedRank } from "./classifications.ts";
 import { hotWinners, mostObserved, postWinners, titleFirst } from "./observations.ts";
 
@@ -70,7 +70,7 @@ export async function threadContexts(db: Db | Tx, quorum: Quorum, tids: number[]
       opExcerpt: excerpt.value,
       opUids: sql<number[]>`case when exists (select 1 from ${threadFields} where tid = ${board.tid}
         and field = 'op_excerpt' and uid is not null) then ${opUids} else '{}'::bigint[] end`.mapWith(uidArray),
-      opHidden: or(unknownOpening(board.tid), anyOptedOut(db, opUids))!,
+      opHidden: or(forgottenOpening(board.tid), anyOptedOut(db, opUids))!,
       pClaim: claim.pClaim,
     })
     .from(board)

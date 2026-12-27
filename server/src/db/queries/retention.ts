@@ -16,11 +16,14 @@ export async function purgeExpired(db: Db, nowSec: number, glossaryVer: string):
       .set({ ownText: null, quotedText: null, images: null, quotedImages: null })
       .where(and(lt(posts.firstSeen, cutoff), isNotNull(posts.ownText)));
     await dropWithdrawnItems(tx, cutoff);
-    // Do not let newer quotes become visible when the last warning about their author expires.
+    // Do not expose newer excerpts or quotes when the last warning about their author expires.
     const retiring = and(eq(threadFields.contentHash, UNKNOWN_OPENING), lt(threadFields.lastSeen, cutoff));
+    const uncertain = tx.select({ tid: threadFields.tid }).from(threadFields).where(retiring);
+    await tx.update(threadFields).set({ value: null, uid: null }).where(and(
+      eq(threadFields.field, "op_excerpt"), isNotNull(threadFields.value), inArray(threadFields.tid, uncertain),
+    ));
     await tx.update(posts).set({ quotedText: null, quotedImages: null }).where(and(
-      eq(posts.quotedPid, 0), isNotNull(posts.quotedText),
-      inArray(posts.tid, tx.select({ tid: threadFields.tid }).from(threadFields).where(retiring)),
+      eq(posts.quotedPid, 0), isNotNull(posts.quotedText), inArray(posts.tid, uncertain),
     ));
     await tx.delete(threadFields).where(retiring);
     // A thread's title stays while the thread is still being read: new replies need it as context.

@@ -1745,6 +1745,55 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await frozenSample(pid + 1)).toBeUndefined();
   });
 
+  it("rolls back the entire quote attribution when saving an opening fails", async () => {
+    const { ingest } = await import("../src/observe.ts");
+    const quoted = { pid: 0, uid: null, text: "主楼原话", images: [] };
+    const r = reply(26000, 2601, 1, "BLG 加油", { quoted });
+    const page = { ...thread(2600, 479, "测试", [r], [boxed(r)]), op_uid: 2602, op_excerpt: "" };
+    await optOut(db, page.op_uid, NOW + 86400);
+    await sql`alter table thread_fields add constraint fail_opening check (tid <> 2600 or field <> 'op_excerpt')`;
+    try {
+      await expect(ingest(db, A.install, { batch: [page] }, NOW, config.quorum)).rejects.toThrow();
+      expect(await sql`select 1 from posts where tid = 2600 union all select 1 from hot_replies where tid = 2600`).toHaveLength(0);
+    } finally {
+      await sql`alter table thread_fields drop constraint fail_opening`;
+    }
+    for (const t of [A, B]) expect((await observe(t.token, [page])).status).toBe(202);
+    const { slice } = await (await op("GET", "/replies/26000")).json() as { slice: Slice };
+    expect(slice.floors[0]!.quote).toBeNull();
+  });
+
+  it.each(["first", "later", "empty"])("keeps the winning excerpt hidden after losing another opening author: %s", async order => {
+    const tid = order === "first" ? 2610 : order === "later" ? 2611 : 2612;
+    const pid = tid * 10;
+    const page = thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油")]);
+    const read = async () => ((await (await op("GET", "/replies/" + pid)).json()) as { slice: Slice }).slice;
+    for (const t of [A, B]) expect((await observe(t.token, [page])).status).toBe(202);
+    const old = await read();
+    expect(old.opExcerpt).toBe(page.op_excerpt);
+    if (order === "first") await optOut(db, tid, NOW + 86400);
+    expect((await observe(C.token, [{ ...page, replies: [], op_uid: tid, op_excerpt: order === "empty" ? "" : page.op_excerpt }])).status).toBe(202);
+    if (order === "later") expect((await read()).opUids).toEqual([1, tid]);
+    if (order !== "first") await optOut(db, tid, NOW + 86400);
+    expect((await read()).opExcerpt).toBeNull();
+    await sql`update thread_fields set last_seen = now() - interval '31 days'
+      where tid = ${tid} and field = 'op_excerpt' and uid is distinct from 1`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select 1 from thread_fields where tid = ${tid} and uid = ${tid}`).toHaveLength(0);
+    if (order === "empty") {
+      expect(await sql`select 1 from thread_fields where tid = ${tid} and field = 'op_excerpt' and (value is not null or uid is not null)`).toHaveLength(0);
+    } else {
+      expect((await observe(A.token, [page])).status).toBe(202);
+    }
+    expect(await checkSamples(old)).toMatchObject({ withdrawn: [0] });
+    const current = await read();
+    expect(current).toMatchObject({ opExcerpt: null, opUids: [] });
+    const label = { source: "random", by: "tester", stances: [], content_hash: old.floors[0]!.target!.contentHash };
+    expect(await (await op("PUT", "/overrides/" + pid, label)).json()).toMatchObject({ frozen: false });
+    await worker["ask"](current, () => true);
+    expect(classifier.requests.at(-1)!.user).not.toContain(page.op_excerpt);
+  });
+
   it.each(["pairs", "manual"])("verifies saved readings against the database again after blind labeling: %s", async mode => {
     const live = new Glossary(loadGlossaryData());
     const api = createApp({ db, config: { ...config, operatorToken: OPERATOR_TOKEN }, tables, glossary: live, vocab });
@@ -1788,7 +1837,14 @@ describe.skipIf(!url)("server with Postgres", () => {
     const score = (lines: string[]) => run(["scripts/paired.ts", file], lines.join("\n"));
     const scored = score(judged);
     expect(scored.status, scored.stderr).toBe(0);
-    expect(JSON.parse(scored.stdout)).toMatchObject({ groups: 2, rows: 3, controls: 0 });
+    for (const row of judged) {
+      expect(JSON.parse(row)).toMatchObject({ a: { labels: [] }, b: { labels: [{ name: "BLG", dir: 1, tier: 2 }] } });
+    }
+    expect(JSON.parse(scored.stdout)).toMatchObject({
+      groups: 2, rows: 3, controls: 0,
+      a: { judged: 3, labeled: 0, supportPredicted: 0, sure: 0 },
+      b: { judged: 3, labeled: 3, supportPredicted: 3, sure: 3 },
+    });
     expect(score(judged.slice(1)).stderr).toContain("Changed comparison");
     const legacy = judged.map(line => JSON.stringify({ ...JSON.parse(line), readingsDigest: undefined }));
     expect(score(legacy).stderr).toContain("Changed comparison");

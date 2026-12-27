@@ -67,8 +67,9 @@ function byKey<T>(rows: T[], key: (r: T) => string): T[] {
 }
 
 /**
- * One transaction per upload let concurrent uploads of the same page deadlock. Each table now commits separately,
- * locking rows in key order. A multi-row upsert cannot touch one row twice, hence one row per key.
+ * Keep names separate and lock rows in key order to avoid deadlocks between uploads of the same page.
+ * A quote and all its possible author links must become visible together. Their writes share the
+ * frozen-item lock. Each accepted thread has at least a subject field.
  */
 export async function addObservations(db: Db, install: string, o: Observations, quorum: Quorum): Promise<void> {
   const observer = (t: Observed) => sql`case when ${install}::text = any(${t.observers}) or ${observerCount(t)} >= ${MAX_OBSERVERS}
@@ -78,37 +79,6 @@ export async function addObservations(db: Db, install: string, o: Observations, 
   const hot = byKey(o.hot, (r) => JSON.stringify([r.tid, r.pid, r.contentHash]));
   const replies = byKey(o.posts, (r) => JSON.stringify([r.pid, r.contentHash]));
   const names = byKey(o.names, (r) => JSON.stringify([r.uid, r.name]));
-  const links = Promise.all([
-    hot.length &&
-      withFrozenItems(db, async tx => {
-        await tx
-          .insert(hotReplies)
-          .values(hot.map((r) => ({ ...r, ...seen })))
-          .onConflictDoUpdate({ target: [hotReplies.tid, hotReplies.pid, hotReplies.contentHash], set: { observers: observer(hotReplies), lastSeen: sql`now()` } });
-        if ((await optedOutAmong(tx, hot.map(r => r.uid))).size) await dropWithdrawnItems(tx);
-      }),
-    replies.length &&
-      withFrozenItems(db, async tx => {
-        await tx
-          .insert(posts)
-          .values(replies.map((r) => ({ ...r, ...seen })))
-          .onConflictDoUpdate({
-            target: [posts.pid, posts.contentHash],
-            // Rows stored before floor numbers, quoted pids and quoted uids were kept get them when read again; all three are in the hash.
-            set: { observers: observer(posts), lastSeen: sql`now()`, lou: sql`coalesce(${posts.lou}, excluded.lou)`, quotedPid: sql`coalesce(${posts.quotedPid}, excluded.quoted_pid)`, quotedUid: sql`coalesce(${posts.quotedUid}, excluded.quoted_uid)` },
-          });
-        // A new source can identify an old quote, or a re-read can restore a missing link to a known source.
-        const authors = replies.flatMap(r => r.quotedUid == null ? [r.uid] : [r.uid, r.quotedUid]);
-        // PID zero is linked by the sample's thread even before the quoting PID is restored.
-        const sources = replies.flatMap(r => r.quotedPid ? [r.quotedPid] : []);
-        const linked = sources.length ? sql`select uid from (${quoteSources()}) src where ${inArray(sql`src.pid`, sources)}` : null;
-        const [match] = await tx.select({ uid: optouts.uid }).from(optouts).where(and(
-          sql`${optouts.expiresAt} > now()`,
-          or(inArray(optouts.uid, authors), linked ? sql`${optouts.uid} in (${linked})` : undefined),
-        )).limit(1);
-        if (match) await dropWithdrawnItems(tx);
-      }),
-  ]);
   await Promise.all([
     names.length &&
       db.transaction(async (tx) => {
@@ -132,20 +102,30 @@ export async function addObservations(db: Db, install: string, o: Observations, 
           });
         await verifyNames(tx, quorum, visible.map((r) => r.uid));
       }),
-    links,
-    // An upload without an excerpt can itself identify the author through a PID-zero quote.
-    fields.length && (o.unretained.length ? links.then(saveFields) : saveFields()),
-  ]);
-
-  function saveFields() {
-    return withFrozenItems(db, async tx => {
-      const authors = fields.flatMap(r => r.uid == null ? [] : [r.uid]);
+    fields.length && withFrozenItems(db, async tx => {
+      const openingAuthors = fields.flatMap(r => r.uid == null ? [] : [r.uid]);
       // Opening versions have no first_seen. Reconcile old evidence before adding a link
       // that did not exist during an expired withdrawal.
-      const expired = and(inArray(optouts.uid, authors), sql`${optouts.expiresAt} <= now()`);
-      if (authors.length && (await tx.select({ uid: optouts.uid }).from(optouts).where(expired).limit(1)).length) {
+      const expired = and(inArray(optouts.uid, openingAuthors), sql`${optouts.expiresAt} <= now()`);
+      if (openingAuthors.length && (await tx.select({ uid: optouts.uid }).from(optouts).where(expired).limit(1)).length) {
         await dropWithdrawnItems(tx);
         await tx.delete(optouts).where(expired);
+      }
+      if (hot.length) {
+        await tx
+          .insert(hotReplies)
+          .values(hot.map((r) => ({ ...r, ...seen })))
+          .onConflictDoUpdate({ target: [hotReplies.tid, hotReplies.pid, hotReplies.contentHash], set: { observers: observer(hotReplies), lastSeen: sql`now()` } });
+      }
+      if (replies.length) {
+        await tx
+          .insert(posts)
+          .values(replies.map((r) => ({ ...r, ...seen })))
+          .onConflictDoUpdate({
+            target: [posts.pid, posts.contentHash],
+            // Rows stored before floor numbers, quoted pids and quoted uids were kept get them when read again; all three are in the hash.
+            set: { observers: observer(posts), lastSeen: sql`now()`, lou: sql`coalesce(${posts.lou}, excluded.lou)`, quotedPid: sql`coalesce(${posts.quotedPid}, excluded.quoted_pid)`, quotedUid: sql`coalesce(${posts.quotedUid}, excluded.quoted_uid)` },
+          });
       }
       await tx
         .insert(threadFields)
@@ -161,9 +141,23 @@ export async function addObservations(db: Db, install: string, o: Observations, 
         from jsonb_to_recordset(${JSON.stringify(o.unretained)}::jsonb) a(tid bigint, uid bigint)
         where not exists (select 1 from (${openingSources(sql`a.tid`)}) f where f.uid = a.uid)
         on conflict (tid, field, content_hash) do update set last_seen = now() returning tid`);
-      if ((unknown && unknown.length) || (await optedOutAmong(tx, authors)).size) await dropWithdrawnItems(tx);
-    });
-  }
+      if (unknown && unknown.length) {
+        await dropWithdrawnItems(tx);
+        return;
+      }
+      const authors = [...openingAuthors, ...hot.map(r => r.uid), ...replies.flatMap(r => r.quotedUid == null ? [r.uid] : [r.uid, r.quotedUid])];
+      if (!authors.length) return;
+      // A new source can identify an old quote, or a re-read can restore a missing link to a known source.
+      // PID zero is linked by the sample's thread even before the quoting PID is restored.
+      const sources = replies.flatMap(r => r.quotedPid ? [r.quotedPid] : []);
+      const linked = sources.length ? sql`select uid from (${quoteSources()}) src where ${inArray(sql`src.pid`, sources)}` : null;
+      const [match] = await tx.select({ uid: optouts.uid }).from(optouts).where(and(
+        sql`${optouts.expiresAt} > now()`,
+        or(inArray(optouts.uid, authors), linked ? sql`${optouts.uid} in (${linked})` : undefined),
+      )).limit(1);
+      if (match) await dropWithdrawnItems(tx);
+    }),
+  ]);
 }
 
 const PID_CHUNK = 10_000;

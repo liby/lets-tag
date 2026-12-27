@@ -85,11 +85,11 @@ export function openingSources(tid: SQLWrapper) {
 // An opening author reported without text has no version to keep a UID on. Mark the uncertainty
 // without an author or observer ID so a stale slice cannot immediately restore the erased sample.
 export const UNKNOWN_OPENING = "unknown-opening-author";
-export function unknownOpening(tid: SQLWrapper) {
+function unknownOpening(tid: SQLWrapper) {
   return sql`exists (select 1 from ${threadFields} where tid = ${tid} and field = 'op_excerpt' and content_hash = ${UNKNOWN_OPENING})`;
 }
 
-// A live quote can outlast the opening version that identified its author. Do not infer
+// A live excerpt or quote can outlast a conflicting author report. Do not infer
 // consent from a missing UID. A frozen sample already retains its original authors.
 export function forgottenOpening(tid: SQLWrapper) {
   return sql`exists (select 1 from ${threadFields} where tid = ${tid} and field = 'op_excerpt' and value is null)`;
@@ -99,7 +99,7 @@ export function forgottenOpening(tid: SQLWrapper) {
 // stored sample and source before discarding that evidence. Live slices use only current withdrawals.
 function hiddenContext(tid: SQL, quotes: SQL, legacy?: SQL) {
   const since = legacy ? sql`${overrides.updatedAt}` : sql`now()`;
-  return sql`(${unknownOpening(tid)} or exists (
+  return sql`(${legacy ? unknownOpening(tid) : forgottenOpening(tid)} or exists (
     with quoted as (
       select p.quoted_pid, p.quoted_uid, p.first_seen from (${quotes}) q
         join ${posts} p on p.pid = q.pid and p.uid = q.uid and (p.content_hash = q.hash or (q.hash is null and ${legacy ?? sql`true`}))
@@ -128,7 +128,7 @@ export async function withdrawnContexts(db: Db | Tx, contexts: ReturnType<typeof
   const quotes = sql`select * from jsonb_to_recordset(c.item->'quotes') as f(pid bigint, uid bigint, hash text)`;
   // A slice without a visible opening excerpt can still contain a quote of that opening.
   const live = hiddenContext(sql`coalesce((c.item->>'tid')::bigint, opening.tid)`, quotes);
-  const check = sql`select ${live} or opening.purged or ${forgottenOpening(sql`opening.tid`)} from (
+  const check = sql`select ${live} or opening.purged from (
     select min(p.tid) as tid, bool_or(p.quoted_text is null) as purged
       from (${quotes}) q join ${posts} p on p.pid = q.pid and p.uid = q.uid
       where (q.hash is null or q.hash = p.content_hash) and p.quoted_pid = 0
