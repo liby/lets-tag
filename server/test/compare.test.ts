@@ -40,7 +40,8 @@ function operator(argv: string[], input: unknown, options: {
   dir?: string; withdrawAfter?: number; omit?: number | "all"; age?: number; alias?: boolean; duplicate?: "floor" | "stance";
   gold?: typeof gold; withdrawAtCheck?: number; failCheck?: number; replies?: typeof slices;
   withdrawnContext?: { uid: number; replies: typeof slices };
-  hiddenQuoteAfter?: number; oldServer?: boolean; claudeError?: "timeout" | "http";
+  staleCheck?: number;
+  hiddenQuoteAfter?: number; oldServer?: boolean; unversioned?: boolean; claudeError?: "timeout" | "http";
 } = {}) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), "lets-tag-compare-"));
   if (!options.dir) onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
@@ -71,13 +72,24 @@ function operator(argv: string[], input: unknown, options: {
         const replies = withdrawn ? ${JSON.stringify(options.withdrawnContext?.replies ?? options.replies ?? slices)} : ${JSON.stringify(options.replies ?? slices)};
         return Response.json({ slice: replies[pid - 10], versions });
       }
-      if (route === "GET /op/v1/gold") return Response.json(${JSON.stringify(options.gold ?? gold)});
+      if (route === "GET /op/v1/gold") {
+        const set = ${JSON.stringify(options.gold ?? gold)};
+        if (!${!!options.unversioned}) {
+          for (const row of set.items) row.item.frozen = { pid: row.pid, hash: row.contentHash, revision: "1.234567" };
+        }
+        return Response.json(set);
+      }
       if (route === "POST /op/v1/optouts") {
         const uid = ${options.withdrawnContext?.uid ?? 1};
         const hidden = ++checks === ${options.withdrawAtCheck ?? 0} || withdrawn;
         if (checks === ${options.failCheck ?? 0}) throw new Error("Check failed");
         const { uids, contexts = [] } = JSON.parse(init.body);
-        const stale = contexts.flatMap((c, i) => calls >= ${options.hiddenQuoteAfter ?? Infinity} && c.quotes.some(q => q.pid === 10) ? [i] : []);
+        if (${!!options.staleCheck}) {
+          const old = checks === ${options.staleCheck ?? 0};
+          if (old) await new Promise(resolve => setImmediate(resolve));
+          return Response.json({ opted_out: [], withdrawn: old ? [] : contexts.flatMap((c, i) => c.tid === 1 ? [i] : []) });
+        }
+        const stale = contexts.flatMap((c, i) => calls >= ${options.hiddenQuoteAfter ?? Infinity} && c.frozen?.revision === "1.234567" && c.quotes.some(q => q.pid === 10) ? [i] : []);
         return Response.json({ opted_out: hidden && uids.includes(uid) ? [uid] : [], withdrawn: ${!!options.oldServer} ? undefined : stale });
       }
       if (route === "POST /v1/messages") {
@@ -179,8 +191,8 @@ it.each([0, 1])("drops a newly withdrawn quote from frozen reports after %i call
   expect(run.stdout).toContain("gpt-test@low@s5 (now): 0 of 0");
 });
 
-it("withholds requests and reports if the server only checks frozen IDs", () => {
-  const run = operator(evaluate, null, { oldServer: true });
+it.each(["oldServer", "unversioned"])("withholds requests and reports if the server cannot check a sample: %s", flag => {
+  const run = operator(evaluate, null, { [flag]: true });
   expect(run.status).toBe(1);
   expect(run.stdout).toBe("");
   expect(existsSync(run.log)).toBe(false);
@@ -313,6 +325,15 @@ it.each([1, 2])("ignores a stale concurrent check when check %i reports a withdr
   expect(run.status, run.stderr).toBe(0);
   expect(existsSync(run.log)).toBe(false);
   expect(run.stderr).toContain("3 labeled replies were withdrawn");
+});
+
+it.each([1, 2])("rechecks a stale response for a shared later author before sending sample %i", staleCheck => {
+  const control = { ...items[2]!, item: { ...slices[2]!, tid: 2, subject: "另一个帖子" } };
+  const run = operator(evaluate, null, { gold: { items: [items[0]!, items[1]!, control], classifications }, staleCheck });
+  expect(run.status, run.stderr).toBe(0);
+  expect(run.stderr).toContain("2 labeled replies were withdrawn");
+  expect(JSON.parse(readFileSync(run.log, "utf8")).prompt).toContain(control.item.subject);
+  expect(run.stdout).toContain("gpt-test@low@s5 (now), correction cases: 1 of 1");
 });
 
 it("checks withdrawals again before B and never emits a partial pair", () => {

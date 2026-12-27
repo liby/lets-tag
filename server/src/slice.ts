@@ -34,6 +34,8 @@ export interface Floor {
  * asks only whether the title makes a claim.
  */
 export interface Slice {
+  /** Only on a copy read from the labeled set. Never part of the stored text or the model input. */
+  frozen?: { pid: number; hash: string; revision: string };
   kind: "reply" | "hot" | "title";
   tid: number;
   fid: number;
@@ -56,6 +58,7 @@ export function sliceAuthors(s: Slice): number[] {
 /** Look up later attributions without sending the text back to the server. */
 export function sliceContext(s: Slice) {
   return {
+    ...(s.frozen && { frozen: s.frozen }),
     tid: s.opExcerpt !== null || s.opUids.length ? s.tid : null,
     quotes: s.floors.flatMap(f => f.quote ? [{ pid: f.pid, uid: f.uid, hash: f.target?.contentHash ?? f.quotingHash ?? null }] : []),
   };

@@ -87,6 +87,8 @@ Get [maintainer approval](../AGENTS.md#production) for the model and batch befor
 
 Update the server and the local script together. Before sending, the script checks both the original authors and later reports about the opening post and quoted replies. An older server cannot confirm that check, so the script withholds requests and scores. Regenerate plans that include quotes on context floors. Their digests now cover which version quoted the text. For older frozen labels without that version, a withdrawal affecting any possible source removes the sample.
 
+When a withdrawal and an attribution meet, the server erases the frozen text and image URLs in the same transaction. It also erases a sample before losing track of a later opening author. For an unmatched opening author reported without an excerpt, only the uncertainty is recorded until the text purge. No author or observer ID is stored on that record. The manual judgment stays. Evaluation rechecks the exact label revision before dispatch and scoring, even after a withdrawal expires.
+
 `run` and `eval` can fetch pictures from NGA's image host. Conversion requires macOS `sips`, so other platforms send no pictures. The online worker skips picture-only replies. Use `run --scope images` for replies whose pictures no classifier at the selected rank or higher has seen.
 
 ### Evaluation

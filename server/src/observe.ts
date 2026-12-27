@@ -44,7 +44,7 @@ function hotContentHash(h: HotObservation): string {
 
 /** Stores one upload. Threads outside BOARDS are ignored. */
 export async function ingest(db: Db, install: string, req: ObserveRequest, nowSec: number, quorum: Quorum): Promise<void> {
-  const o: Observations = { fields: [], hot: [], posts: [], names: [] };
+  const o: Observations = { fields: [], hot: [], posts: [], names: [], unretained: [] };
   function recordName(uid: number, raw?: string) {
     const name = authorName(raw);
     if (name) o.names.push({ uid, name });
@@ -55,6 +55,7 @@ export async function ingest(db: Db, install: string, req: ObserveRequest, nowSe
     o.fields.push({ tid: t.tid, field: "subject", contentHash: sha256(t.subject), value: t.subject });
     // Readers who disagree on who wrote the opening post report different versions of it.
     if (t.op_excerpt.trim()) o.fields.push({ tid: t.tid, field: "op_excerpt", contentHash: sha256(JSON.stringify([t.op_uid, t.op_excerpt])), value: t.op_excerpt, uid: t.op_uid });
+    else if (t.op_uid) o.unretained.push({ tid: t.tid, uid: t.op_uid });
     for (const h of t.hot) o.hot.push({ tid: t.tid, pid: h.pid, contentHash: hotContentHash(h), uid: h.uid, text: h.text, imageOnly: h.image_only });
     for (const r of t.replies) {
       if (r.postdate > nowSec + MAX_CLOCK_AHEAD_SEC) continue;

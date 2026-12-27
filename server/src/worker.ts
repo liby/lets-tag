@@ -89,6 +89,7 @@ export class Worker {
   private deps: WorkerDeps;
   private versions: Versions;
   private atLeast: string[];
+  private withdrawals = 0;
 
   constructor(deps: WorkerDeps) {
     this.deps = deps;
@@ -120,9 +121,20 @@ export class Worker {
     for (let attempt = 1; ; attempt++) {
       const id = await reserveRequest(db, classifier.id, classifier.maxUsd(r), budget);
       if (id === null) throw new BudgetSpent();
-      if ((await withdrawnContexts(db, [context])).length || (await optedOutAmong(db, authors)).size) {
+      try {
+        // A sibling can detect a newly attributed author while this request still has an older result.
+        let before;
+        do {
+          before = this.withdrawals;
+          if ((await withdrawnContexts(db, [context])).length || (await optedOutAmong(db, authors)).size) {
+            this.withdrawals++;
+            throw new AuthorOptedOut();
+          }
+        } while (before !== this.withdrawals);
+      } catch (e) {
+        // Nothing has been dispatched, even if the database check itself failed.
         await dropRequest(db, id);
-        throw new AuthorOptedOut();
+        throw e;
       }
       try {
         const answer = await classifier.ask(r);

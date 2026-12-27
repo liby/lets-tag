@@ -214,9 +214,14 @@ async function ask(classifier: string, s: Slice, images: boolean, options: {
       const missing = s.floors.flatMap((f) => (f.target && floorPictures(f).some((p) => !pics.attached.includes(p)) ? [f.target] : []));
       if (missing.length) throw new MissingPictures(missing);
     }
-    await checkAuthors(s);
-    // A concurrent check can report a withdrawal while this one is in flight.
-    if (withdrawn(s)) throw new AuthorOptedOut();
+    // Two slices can share an author first identified after labeling. An older response cannot clear
+    // this slice once a concurrent check has seen a withdrawal, even if neither copy names that author.
+    let before;
+    do {
+      before = hidden.size + optedOut.size;
+      await checkAuthors(s);
+      if (withdrawn(s)) throw new AuthorOptedOut();
+    } while (before !== hidden.size + optedOut.size);
     const r = render(s, attached);
     if (options.version === "s4") r.system = S4_TEXT_SYSTEM;
     const send = async (): Promise<Asked> => {
@@ -459,6 +464,9 @@ async function evalClassifier(classifier: string | undefined): Promise<void> {
   const limit = classifier ? sampleLimit(classifier, jobs) : opt.limit === undefined ? undefined : count("limit");
   const set = await api<{ items: LabeledItem[]; classifications: StoredClassification[] }>("GET", "/gold");
   const items = [...set.items.filter(i => i.source === "random"), ...set.items.filter(i => i.source === "case")].slice(0, limit);
+  if (items.some(({ item, pid, contentHash }) => item.frozen?.pid !== pid || item.frozen.hash !== contentHash || !item.frozen.revision)) {
+    throw new Error("Server did not identify the frozen sample");
+  }
   const stored = groupBy(set.classifications, j => `${j.classifier}@${j.promptVer}`);
   // Only a classification of the labeled input compares: same reply version and the same candidates and glossary
   // entries.

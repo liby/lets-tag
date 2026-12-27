@@ -6,8 +6,8 @@ import { MAX_AGE_SEC } from "./aggregate.ts";
 import { AnswerError, PURPOSES, STANCE_OPTIONS } from "./answers.ts";
 import { classifierRank, classifiersAtLeast } from "./classifiers.ts";
 import type { Config } from "./config.ts";
-import type { Db } from "./db/client.ts";
-import { optedOutAmong, withdrawnContexts } from "./db/queries/installs.ts";
+import type { Db, Tx } from "./db/client.ts";
+import { optedOutAmong, withdrawnContexts, withFrozenItems } from "./db/queries/installs.ts";
 import { addClassification } from "./db/queries/classifications.ts";
 import { deleteOverride, drawReplies, labeledSet, replyDetail, reportedLabels, saveOverride, userDetail, versionAuthor, visibleCards, winnerOf } from "./db/queries/overrides.ts";
 import { threadContexts, threadFloors } from "./db/queries/threads.ts";
@@ -104,10 +104,10 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
     return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
   };
   /** The reply's winning version and a one-target slice of it; null when no version reached quorum, `slice` null when its text is gone or it names no one. */
-  const sliceOf = async (pid: number) => {
-    const w = await winnerOf(db, config.quorum, pid);
+  const sliceOf = async (pid: number, connection: Db | Tx = db) => {
+    const w = await winnerOf(connection, config.quorum, pid);
     if (!w) return null;
-    const [contexts, floors] = await Promise.all([threadContexts(db, config.quorum, [w.tid]), threadFloors(db, config.quorum, [w.tid])]);
+    const [contexts, floors] = await Promise.all([threadContexts(connection, config.quorum, [w.tid]), threadFloors(connection, config.quorum, [w.tid])]);
     const context = contexts.get(w.tid);
     const head = context && headOf(w.tid, context);
     const rows = floors.get(w.tid) ?? [];
@@ -179,7 +179,8 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
   app.post("/optouts", async (c) => {
     const id = z.number().int();
     const quote = z.object({ pid: id, uid: id, hash: z.string().nullable() });
-    const context = z.object({ tid: id.nullable(), quotes: z.array(quote) });
+    const frozen = z.object({ pid: id, hash: z.string(), revision: z.string() });
+    const context = z.object({ tid: id.nullable(), quotes: z.array(quote), frozen: frozen.optional() });
     const body = z.object({ uids: z.array(id).max(MAX_OPTOUT_UIDS), contexts: z.array(context).max(MAX_OPTOUT_UIDS).optional() }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "bad_request" }, 400);
     const { contexts, uids } = body.data;
@@ -202,28 +203,31 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
     const o = body.data;
     const unknown = o.stances.find((s) => !glossary.entities[s.key]);
     if (unknown) return c.json({ error: "unknown_entity", key: unknown.key }, 400);
-    const current = await sliceOf(pid);
-    if (!current) return c.json({ error: "not_found" }, 404);
-    const contentHash = o.content_hash;
-    const uid = await versionAuthor(db, pid, contentHash);
-    if (uid === null) return c.json({ error: "unknown_version" }, 404);
-    if (o.item !== undefined && JSON.stringify(o.item) !== JSON.stringify(current.slice)) return c.json({ error: "stale_item" }, 409);
-    // The slice can be frozen only for the version it shows.
-    const freeze = contentHash === current.winner.contentHash && current.slice && authorsKnown(current.slice) ? current.slice : null;
-    const frozen = await saveOverride(db, {
-      pid,
-      contentHash,
-      uid,
-      stances: o.stances.map((s) => ({ key: s.key, name: glossary.entities[s.key]!.name, stance: s.stance })),
-      purpose: o.purpose ?? null,
-      sarcasm: o.sarcasm ?? null,
-      source: o.source,
-      by: o.by,
-      note: o.note ?? null,
-      item: freeze,
-      itemUids: freeze ? sliceAuthors(freeze) : null,
+    // Build the sample under the same lock that protects its authors until the write commits.
+    return withFrozenItems(db, async tx => {
+      const current = await sliceOf(pid, tx);
+      if (!current) return c.json({ error: "not_found" }, 404);
+      const contentHash = o.content_hash;
+      const uid = await versionAuthor(tx, pid, contentHash);
+      if (uid === null) return c.json({ error: "unknown_version" }, 404);
+      if (o.item !== undefined && JSON.stringify(o.item) !== JSON.stringify(current.slice)) return c.json({ error: "stale_item" }, 409);
+      // The slice can be frozen only for the version it shows.
+      const freeze = contentHash === current.winner.contentHash && current.slice && authorsKnown(current.slice) ? current.slice : null;
+      const frozen = await saveOverride(tx, {
+        pid,
+        contentHash,
+        uid,
+        stances: o.stances.map((s) => ({ key: s.key, name: glossary.entities[s.key]!.name, stance: s.stance })),
+        purpose: o.purpose ?? null,
+        sarcasm: o.sarcasm ?? null,
+        source: o.source,
+        by: o.by,
+        note: o.note ?? null,
+        item: freeze,
+        itemUids: freeze ? sliceAuthors(freeze) : null,
+      });
+      return c.json({ pid, content_hash: contentHash, frozen });
     });
-    return c.json({ pid, content_hash: contentHash, frozen });
   });
 
   app.delete("/overrides/:pid", async (c) => {

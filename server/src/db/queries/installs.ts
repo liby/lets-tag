@@ -1,8 +1,8 @@
 import type { FeedbackRequest } from "@lets-tag/shared";
-import { and, eq, exists, gt, inArray, isNotNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, eq, exists, gt, inArray, isNotNull, not, notExists, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { sliceContext } from "../../slice.ts";
 import type { Db, Tx } from "../client.ts";
-import { feedback, optouts, overrides, posts, threadFields, usedChallenges } from "../schema.ts";
+import { feedback, hotReplies, optouts, overrides, posts, threadFields, usedChallenges } from "../schema.ts";
 
 /** Records a redeemed challenge; false if it was redeemed before. */
 export async function redeemChallenge(db: Db, challenge: string, expiresAtSec: number): Promise<boolean> {
@@ -23,12 +23,12 @@ export async function saveFeedback(db: Db, install: string, req: FeedbackRequest
     .onConflictDoUpdate({ target: [feedback.uid, feedback.label, feedback.install], set: { reason: req.reason, updatedAt: sql`now()` } });
 }
 
-/**
- * Orders an opt-out against freezing a labeled slice: either the opt-out clears a slice frozen before it, or the freeze
- * sees the opt-out and keeps no slice.
- */
-export async function lockFrozenItems(tx: Tx): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('overrides.item'))`);
+/** Order freezes, withdrawals, new attributions and the purge before any of them reads the others' changes. */
+export function withFrozenItems<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('overrides.item'))`);
+    return fn(tx);
+  });
 }
 
 /**
@@ -36,8 +36,7 @@ export async function lockFrozenItems(tx: Tx): Promise<void> {
  * their floors are dropped, since those outlive the text purge; the person's reading of each reply stays.
  */
 export async function optOut(db: Db, uid: number, untilSec: number): Promise<void> {
-  await db.transaction(async (tx) => {
-    await lockFrozenItems(tx);
+  await withFrozenItems(db, async (tx) => {
     await tx
       .insert(optouts)
       .values({ uid, expiresAt: new Date(untilSec * 1000) })
@@ -53,7 +52,7 @@ export async function optedOutAmong(db: Db | Tx, uids: number[]): Promise<Set<nu
   return new Set(rows.map((r) => r.uid));
 }
 
-export function optedOut(db: Db, uid: SQLWrapper): SQL {
+export function optedOut(db: Db | Tx, uid: SQLWrapper): SQL {
   return exists(db.select({ uid: optouts.uid }).from(optouts).where(and(eq(optouts.uid, uid), gt(optouts.expiresAt, sql`now()`))));
 }
 
@@ -62,25 +61,53 @@ export function anyOptedOut(db: Db | Tx, uids: SQLWrapper): SQL {
   return exists(db.select({ uid: optouts.uid }).from(optouts).where(and(sql`${optouts.uid} = any(${uids})`, gt(optouts.expiresAt, sql`now()`))));
 }
 
-// As in threadContexts and threadFloors, even a losing observation can identify the author.
-// For legacy context floors without version hashes check every possible source of the quote.
-function hiddenContext(db: Db | Tx, tid: SQL, quotes: SQL, legacy = sql`true`) {
-  return anyOptedOut(db, sql`array(
-    select uid from ${threadFields} where tid = ${tid} and field = 'op_excerpt'
-    union all
-    select src.uid from (${quotes}) q
-      join ${posts} p on p.pid = q.pid and p.uid = q.uid and (p.content_hash = q.hash or (q.hash is null and ${legacy}))
-      join ${posts} src on src.pid = p.quoted_pid
-  )`);
+/** A positive reply PID identifies the same source across floors, hot boxes and quotes. PID 0 is thread-local. */
+export function quoteSources() {
+  return sql`select pid, uid, first_seen from ${posts} where pid > 0
+    union all select pid, uid, first_seen from ${hotReplies} where pid > 0
+    union all select quoted_pid, quoted_uid, first_seen from ${posts} where quoted_pid > 0 and quoted_uid is not null`;
 }
 
-/** Positions of slices with a withdrawn author named after the slice was built. */
+// An opening author reported without text has no version to keep a UID on. Mark the uncertainty
+// without an author or observer ID so a stale slice cannot immediately restore the erased sample.
+export const UNKNOWN_OPENING = "unknown-opening-author";
+export function unknownOpening(tid: SQLWrapper) {
+  return sql`exists (select 1 from ${threadFields} where tid = ${tid} and field = 'op_excerpt' and content_hash = ${UNKNOWN_OPENING})`;
+}
+
+// A withdrawal can still be on file when upgrading, even after expiry. Check for overlap with the
+// stored sample and source before discarding that evidence. Live slices use only current withdrawals.
+function hiddenContext(tid: SQL, quotes: SQL, legacy?: SQL) {
+  const since = legacy ? sql`${overrides.updatedAt}` : sql`now()`;
+  return sql`(${unknownOpening(tid)} or exists (select 1 from ${optouts} o join (
+    select uid, ${since} as since from ${threadFields} where tid = ${tid} and field = 'op_excerpt'
+    union all
+    select author.uid, greatest(${since}, p.first_seen, author.first_seen) from (${quotes}) q
+      join ${posts} p on p.pid = q.pid and p.uid = q.uid and (p.content_hash = q.hash or (q.hash is null and ${legacy ?? sql`true`}))
+      cross join lateral (
+        select p.quoted_uid as uid, p.first_seen
+        union all select src.uid, src.first_seen from (${quoteSources()}) src where src.pid = p.quoted_pid
+      ) author
+  ) a on a.uid = o.uid where o.expires_at > a.since))`;
+}
+
+// Preserve the database's full timestamp precision when a sample is replaced during evaluation.
+export const sampleRevision = sql<string>`extract(epoch from ${overrides.updatedAt})::text`;
+
+/** A frozen input must still be the same retained sample, even after the opt-out itself expires. */
 export async function withdrawnContexts(db: Db | Tx, contexts: ReturnType<typeof sliceContext>[]) {
   if (!contexts.length) return [];
+  const frozen = db.select({ pid: overrides.pid }).from(overrides).where(and(
+    eq(overrides.pid, sql`(c.item->'frozen'->>'pid')::bigint`),
+    eq(overrides.contentHash, sql`c.item->'frozen'->>'hash'`),
+    eq(sampleRevision, sql`c.item->'frozen'->>'revision'`),
+    isNotNull(overrides.item), not(withdrawnItem(db)),
+  ));
+  const live = hiddenContext(sql`(c.item->>'tid')::bigint`, sql`select * from jsonb_to_recordset(c.item->'quotes') as f(pid bigint, uid bigint, hash text)`);
   const rows = await db
     .select({ index: sql<number>`(c.n - 1)::int` })
     .from(sql`jsonb_array_elements(${JSON.stringify(contexts)}::jsonb) with ordinality as c(item, n)`)
-    .where(hiddenContext(db, sql`(c.item->>'tid')::bigint`, sql`select * from jsonb_to_recordset(c.item->'quotes') as f(pid bigint, uid bigint, hash text)`));
+    .where(sql`case when c.item ? 'frozen' then ${notExists(frozen)} else ${live} end`);
   return rows.map(r => r.index);
 }
 
@@ -91,9 +118,18 @@ export function withdrawnItem(db: Db | Tx) {
       coalesce(f->'target'->>'contentHash', f->>'quotingHash') as hash, f->'quote'->>'text' as original
     from jsonb_array_elements(${item}->'floors') f where f->>'quote' is not null`;
   const legacy = sql`p.tid = ${tid} and p.first_seen <= ${overrides.updatedAt} and (p.quoted_text is null or p.quoted_text = q.original)`;
-  return or(anyOptedOut(db, overrides.itemUids), hiddenContext(db, tid, quotes, legacy))!;
+  const original = exists(db.select({ uid: optouts.uid }).from(optouts).where(and(
+    sql`${optouts.uid} = any(${overrides.itemUids})`, gt(optouts.expiresAt, overrides.updatedAt),
+  )));
+  return or(original, hiddenContext(tid, quotes, legacy))!;
 }
 
-export function dropWithdrawnItems(db: Db | Tx) {
-  return db.update(overrides).set({ item: null, itemUids: null }).where(and(isNotNull(overrides.item), withdrawnItem(db)));
+export function dropWithdrawnItems(tx: Tx, cutoff?: Date) {
+  // Losing a later opening author would break future withdrawals. Never copy that UID into the sample.
+  const losingAuthor = cutoff && exists(tx.select({ uid: threadFields.uid }).from(threadFields).where(and(
+    eq(threadFields.tid, sql`(${overrides.item}->>'tid')::bigint`),
+    eq(threadFields.field, "op_excerpt"),
+    sql`${threadFields.uid} <> all(${overrides.itemUids})`,
+  )).groupBy(threadFields.uid).having(sql`max(${threadFields.lastSeen}) < ${cutoff.toISOString()}::timestamptz`));
+  return tx.update(overrides).set({ item: null, itemUids: null }).where(and(isNotNull(overrides.item), or(withdrawnItem(tx), losingAuthor)));
 }

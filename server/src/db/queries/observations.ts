@@ -3,7 +3,7 @@ import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { MAX_OBSERVERS, type Quorum } from "../../config.ts";
 import type { Db, Tx } from "../client.ts";
 import { hotReplies, optouts, posts, threadFields, userNames } from "../schema.ts";
-import { optedOutAmong } from "./installs.ts";
+import { dropWithdrawnItems, optedOutAmong, quoteSources, UNKNOWN_OPENING, withFrozenItems } from "./installs.ts";
 
 type Observed = { observers: PgColumn; lastSeen: PgColumn };
 
@@ -59,6 +59,7 @@ export interface Observations {
   hot: Rows<typeof hotReplies>;
   posts: Rows<typeof posts>;
   names: Rows<typeof userNames>;
+  unretained: { tid: number; uid: number }[];
 }
 
 function byKey<T>(rows: T[], key: (r: T) => string): T[] {
@@ -101,28 +102,59 @@ export async function addObservations(db: Db, install: string, o: Observations, 
         await verifyNames(tx, quorum, visible.map((r) => r.uid));
       }),
     fields.length &&
-      db
-        .insert(threadFields)
-        .values(fields.map((r) => ({ ...r, ...seen })))
-        .onConflictDoUpdate({
-          target: [threadFields.tid, threadFields.field, threadFields.contentHash],
-          // The text, and the opening post's author with it, come back when the thread is read again after a purge.
-          set: { observers: observer(threadFields), lastSeen: sql`now()`, value: sql`coalesce(${threadFields.value}, excluded.value)`, uid: sql`coalesce(${threadFields.uid}, excluded.uid)` },
-        }),
+      withFrozenItems(db, async tx => {
+        const authors = fields.flatMap(r => r.uid == null ? [] : [r.uid]);
+        // Opening versions have no first_seen. Reconcile old evidence before adding a link
+        // that did not exist during an expired withdrawal.
+        const expired = and(inArray(optouts.uid, authors), sql`${optouts.expiresAt} <= now()`);
+        if (authors.length && (await tx.select({ uid: optouts.uid }).from(optouts).where(expired).limit(1)).length) {
+          await dropWithdrawnItems(tx);
+          await tx.delete(optouts).where(expired);
+        }
+        await tx
+          .insert(threadFields)
+          .values(fields.map((r) => ({ ...r, ...seen })))
+          .onConflictDoUpdate({
+            target: [threadFields.tid, threadFields.field, threadFields.contentHash],
+            // The text, and the opening post's author with it, come back when the thread is read again after a purge.
+            set: { observers: observer(threadFields), lastSeen: sql`now()`, value: sql`coalesce(${threadFields.value}, excluded.value)`, uid: sql`coalesce(${threadFields.uid}, excluded.uid)` },
+          });
+        const unknown = o.unretained.length && await tx.execute(sql`
+          insert into ${threadFields} (tid, field, content_hash, observers)
+          select distinct a.tid, 'op_excerpt', ${UNKNOWN_OPENING}, '{}'::text[]
+          from jsonb_to_recordset(${JSON.stringify(o.unretained)}::jsonb) a(tid bigint, uid bigint)
+          where not exists (select 1 from ${threadFields} f where f.tid = a.tid and f.field = 'op_excerpt' and f.uid = a.uid)
+          on conflict (tid, field, content_hash) do update set last_seen = now() returning tid`);
+        if ((unknown && unknown.length) || (await optedOutAmong(tx, authors)).size) await dropWithdrawnItems(tx);
+      }),
     hot.length &&
-      db
-        .insert(hotReplies)
-        .values(hot.map((r) => ({ ...r, ...seen })))
-        .onConflictDoUpdate({ target: [hotReplies.tid, hotReplies.pid, hotReplies.contentHash], set: { observers: observer(hotReplies), lastSeen: sql`now()` } }),
+      withFrozenItems(db, async tx => {
+        await tx
+          .insert(hotReplies)
+          .values(hot.map((r) => ({ ...r, ...seen })))
+          .onConflictDoUpdate({ target: [hotReplies.tid, hotReplies.pid, hotReplies.contentHash], set: { observers: observer(hotReplies), lastSeen: sql`now()` } });
+        if ((await optedOutAmong(tx, hot.map(r => r.uid))).size) await dropWithdrawnItems(tx);
+      }),
     replies.length &&
-      db
-        .insert(posts)
-        .values(replies.map((r) => ({ ...r, ...seen })))
-        .onConflictDoUpdate({
-          target: [posts.pid, posts.contentHash],
-          // Rows stored before floor numbers, quoted pids and quoted uids were kept get them when read again; all three are in the hash.
-          set: { observers: observer(posts), lastSeen: sql`now()`, lou: sql`coalesce(${posts.lou}, excluded.lou)`, quotedPid: sql`coalesce(${posts.quotedPid}, excluded.quoted_pid)`, quotedUid: sql`coalesce(${posts.quotedUid}, excluded.quoted_uid)` },
-        }),
+      withFrozenItems(db, async tx => {
+        await tx
+          .insert(posts)
+          .values(replies.map((r) => ({ ...r, ...seen })))
+          .onConflictDoUpdate({
+            target: [posts.pid, posts.contentHash],
+            // Rows stored before floor numbers, quoted pids and quoted uids were kept get them when read again; all three are in the hash.
+            set: { observers: observer(posts), lastSeen: sql`now()`, lou: sql`coalesce(${posts.lou}, excluded.lou)`, quotedPid: sql`coalesce(${posts.quotedPid}, excluded.quoted_pid)`, quotedUid: sql`coalesce(${posts.quotedUid}, excluded.quoted_uid)` },
+          });
+        // A new source can identify an old quote, or a re-read can restore a missing link to a known source.
+        const authors = replies.flatMap(r => r.quotedUid == null ? [r.uid] : [r.uid, r.quotedUid]);
+        const sources = replies.flatMap(r => r.quotedPid == null ? [] : [r.quotedPid]);
+        const linked = sources.length ? sql`select uid from (${quoteSources()}) src where ${inArray(sql`src.pid`, sources)}` : null;
+        const [match] = await tx.select({ uid: optouts.uid }).from(optouts).where(and(
+          sql`${optouts.expiresAt} > now()`,
+          or(inArray(optouts.uid, authors), linked ? sql`${optouts.uid} in (${linked})` : undefined),
+        )).limit(1);
+        if (match) await dropWithdrawnItems(tx);
+      }),
   ]);
 }
 
