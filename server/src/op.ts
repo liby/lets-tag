@@ -7,7 +7,7 @@ import { AnswerError, PURPOSES, STANCE_OPTIONS } from "./answers.ts";
 import { classifierRank, classifiersAtLeast } from "./classifiers.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/client.ts";
-import { optedOutAmong } from "./db/queries/installs.ts";
+import { optedOutAmong, withdrawnContexts } from "./db/queries/installs.ts";
 import { addClassification } from "./db/queries/classifications.ts";
 import { deleteOverride, drawReplies, labeledSet, replyDetail, reportedLabels, saveOverride, userDetail, versionAuthor, visibleCards, winnerOf } from "./db/queries/overrides.ts";
 import { threadContexts, threadFloors } from "./db/queries/threads.ts";
@@ -177,9 +177,14 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
 
   // A local classifier checks a slice's authors right before sending it: they can opt out after it was handed out.
   app.post("/optouts", async (c) => {
-    const body = z.object({ uids: z.array(z.number().int()).max(MAX_OPTOUT_UIDS) }).safeParse(await c.req.json().catch(() => null));
+    const id = z.number().int();
+    const quote = z.object({ pid: id, uid: id, hash: z.string().nullable() });
+    const context = z.object({ tid: id.nullable(), quotes: z.array(quote) });
+    const body = z.object({ uids: z.array(id).max(MAX_OPTOUT_UIDS), contexts: z.array(context).max(MAX_OPTOUT_UIDS).optional() }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "bad_request" }, 400);
-    return c.json({ opted_out: [...(await optedOutAmong(db, body.data.uids))] });
+    const { contexts, uids } = body.data;
+    const withdrawn = contexts && await withdrawnContexts(db, contexts);
+    return c.json({ opted_out: [...(await optedOutAmong(db, uids))], withdrawn });
   });
 
   app.get("/replies/:pid", async (c) => {

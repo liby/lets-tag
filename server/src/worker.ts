@@ -2,7 +2,7 @@ import { AnswerError } from "./answers.ts";
 import { classifierRank, classifiersAtLeast } from "./classifiers.ts";
 import type { Quorum } from "./config.ts";
 import { loggable, type Db } from "./db/client.ts";
-import { optedOutAmong } from "./db/queries/installs.ts";
+import { optedOutAmong, withdrawnContexts } from "./db/queries/installs.ts";
 import {
   addHotClassification,
   addClassification,
@@ -25,7 +25,7 @@ import { threadContexts, threadFloors, type ThreadContext } from "./db/queries/t
 import type { Glossary } from "./glossary.ts";
 import { ClassifierHttpError, type OnlineClassifier } from "./claude.ts";
 import { HOT_PROMPT_VER, parseHot, parseReplies, parseTitle, PROMPT_VER, render } from "./prompt.ts";
-import { hotSlice, MAX_TARGETS, replySlice, sliceAuthors, targetOf, titleSlice, type FloorRow, type Slice, type ThreadHead } from "./slice.ts";
+import { hotSlice, MAX_TARGETS, replySlice, sliceAuthors, sliceContext, targetOf, titleSlice, type FloorRow, type Slice, type ThreadHead } from "./slice.ts";
 
 const CONCURRENCY = 4;
 /** Windows of pending replies, each enough for `limit` slices, looked through per pass: many are skipped or confirmed without asking. */
@@ -116,10 +116,11 @@ export class Worker {
     const { db, classifier, budget = {} } = this.deps;
     const r = render(s, null);
     const authors = sliceAuthors(s);
+    const context = sliceContext(s);
     for (let attempt = 1; ; attempt++) {
       const id = await reserveRequest(db, classifier.id, classifier.maxUsd(r), budget);
       if (id === null) throw new BudgetSpent();
-      if ((await optedOutAmong(db, authors)).size) {
+      if ((await withdrawnContexts(db, [context])).length || (await optedOutAmong(db, authors)).size) {
         await dropRequest(db, id);
         throw new AuthorOptedOut();
       }

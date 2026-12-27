@@ -83,7 +83,9 @@ Keep request bodies and authorization headers out of logs. The server sends the 
 
 Use `scripts/op.ts` for classification and corrections. Its header lists the commands. Set `LETS_TAG_SERVER` and inject `OPERATOR_TOKEN` from a secret manager to keep it out of the shell.
 
-Get [maintainer approval](../AGENTS.md#production) for the model and batch before `run`, `eval` or `compare`. The `gpt-*` classifiers use `codex exec` with the signed-in ChatGPT account. The `claude-*` classifiers use the Anthropic API. Inject `ANTHROPIC_API_KEY` the same way and cap each run with `--max-usd`.
+Get [maintainer approval](../AGENTS.md#production) for the model and batch before `run`, `eval` or `compare`. The `gpt-*` classifiers use `codex exec` with the signed-in ChatGPT account. The `claude-*` classifiers use the Anthropic API. Inject `ANTHROPIC_API_KEY` the same way and cap each run with `--max-usd`. A timeout or lost response reserves the maximum request cost for the rest of the run.
+
+Update the server and the local script together. Before sending, the script checks both the original authors and later reports about the opening post and quoted replies. An older server cannot confirm that check, so the script withholds requests and scores. Regenerate plans that include quotes on context floors. Their digests now cover which version quoted the text. For older frozen labels without that version, a withdrawal affecting any possible source removes the sample.
 
 `run` and `eval` can fetch pictures from NGA's image host. Conversion requires macOS `sips`, so other platforms send no pictures. The online worker skips picture-only replies. Use `run --scope images` for replies whose pictures no classifier at the selected rank or higher has seen.
 

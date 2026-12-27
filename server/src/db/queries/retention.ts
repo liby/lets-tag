@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, lt, lte, ne, notExists, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { hotReplies, modelRequests, classifications, optouts, overrides, posts, skippedReplies, threadFields, usedChallenges, userNames } from "../schema.ts";
-import { anyOptedOut } from "./installs.ts";
+import { hotReplies, modelRequests, classifications, optouts, posts, skippedReplies, threadFields, usedChallenges, userNames } from "../schema.ts";
+import { dropWithdrawnItems } from "./installs.ts";
 
 export const TEXT_RETENTION_SEC = 30 * 86400;
 const UNVERIFIED_NAME_SEC = 30 * 86400;
@@ -9,6 +9,8 @@ const UNVERIFIED_NAME_SEC = 30 * 86400;
 export async function purgeExpired(db: Db, nowSec: number, glossaryVer: string): Promise<void> {
   const cutoff = new Date((nowSec - TEXT_RETENTION_SEC) * 1000);
   const now = new Date(nowSec * 1000);
+  // Recheck later attributions before purging the opening post's author.
+  await dropWithdrawnItems(db);
   await db
     .update(posts)
     .set({ ownText: null, quotedText: null, images: null, quotedImages: null })
@@ -24,8 +26,6 @@ export async function purgeExpired(db: Db, nowSec: number, glossaryVer: string):
   await db.delete(usedChallenges).where(lt(usedChallenges.expiresAt, now));
   const stale = new Date((nowSec - UNVERIFIED_NAME_SEC) * 1000);
   await db.delete(userNames).where(and(lte(userNames.lastSeen, stale), isNull(userNames.verifiedAt)));
-  // optOut drops these itself; this catches a slice frozen by a correction saved while the opt-out went through.
-  await db.update(overrides).set({ item: null, itemUids: null }).where(and(isNotNull(overrides.item), anyOptedOut(db, overrides.itemUids)));
   await db.delete(optouts).where(lt(optouts.expiresAt, now));
   // The budget counts the rolling day and the calendar month (classifications.ts spent).
   await db.delete(modelRequests).where(lt(modelRequests.createdAt, sql`least(to_timestamp(${nowSec}) - interval '1 day', date_trunc('month', to_timestamp(${nowSec}), 'UTC'))`));

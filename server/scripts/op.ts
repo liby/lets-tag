@@ -40,11 +40,11 @@ import { parseArgs, promisify } from "node:util";
 import { IMAGE_TEXT } from "@lets-tag/shared";
 import { MAX_AGE_SEC, SUSPECT_P } from "../src/aggregate.ts";
 import { STANCE_OPTIONS, top, YES, type Override, type ReplyAnswers } from "../src/answers.ts";
-import { askClaude, maxClaudeUsd } from "../src/claude.ts";
+import { askClaude, ClassifierHttpError, maxClaudeUsd } from "../src/claude.ts";
 import { required } from "../src/config.ts";
 import { floorPictures, PROMPT_VER, render, type REPLY_PROMPTS, S4_TEXT_SYSTEM, slicePictures } from "../src/prompt.ts";
 import { MAX_EXCLUDE, MAX_OPTOUT_UIDS } from "../src/op.ts";
-import { sliceAuthors, type Slice, type Target } from "../src/slice.ts";
+import { sliceAuthors, sliceContext, type Slice, type Target } from "../src/slice.ts";
 import { groupBy, pool } from "../src/worker.ts";
 import { comparison, digest, eligible, MAX_SAMPLE, plan, progress, readings, sampleAnswer, selection, type Progress } from "./compare.ts";
 
@@ -160,7 +160,7 @@ class MissingPictures extends Error {
 /** Asking would let this run's Anthropic spend pass --max-usd. */
 class OverBudget extends Error {}
 
-/** Dollars paid, and held back for requests in flight at their most expensive, against --max-usd. */
+/** Hold the maximum for requests still in flight or whose final cost is unknown. */
 const spend = { paid: 0, held: 0 };
 
 class AuthorOptedOut extends Error {
@@ -170,21 +170,28 @@ class AuthorOptedOut extends Error {
 }
 
 const optedOut = new Set<number>();
-const withdrawn = (s: Slice) => optedOut.size > 0 && sliceAuthors(s).some(uid => optedOut.has(uid));
+const hidden = new Set<Slice>();
+const withdrawn = (s: Slice) => hidden.has(s) || sliceAuthors(s).some(uid => optedOut.has(uid));
 
 function gptPrompt(system: string, user: string) {
   return `${system}\n\n输入：\n${user}\n\n按输出格式回答，不要做别的事。`;
 }
 
-async function refreshWithdrawals(uids: number[]) {
-  for (let i = 0; i < uids.length; i += MAX_OPTOUT_UIDS) {
-    const { opted_out } = await api<{ opted_out: number[] }>("POST", "/optouts", { uids: uids.slice(i, i + MAX_OPTOUT_UIDS) });
+async function refreshWithdrawals(slices: Slice[]) {
+  const uids = [...new Set(slices.flatMap(sliceAuthors))];
+  for (let i = 0; i < Math.max(uids.length, slices.length); i += MAX_OPTOUT_UIDS) {
+    const batch = slices.slice(i, i + MAX_OPTOUT_UIDS);
+    const { opted_out, withdrawn } = await api<{ opted_out: number[]; withdrawn: number[] }>("POST", "/optouts", {
+      uids: uids.slice(i, i + MAX_OPTOUT_UIDS), contexts: batch.map(sliceContext),
+    });
+    if (!Array.isArray(withdrawn)) throw new Error("Server does not check context withdrawals");
+    for (const index of withdrawn) hidden.add(batch[index]!);
     for (const uid of opted_out) optedOut.add(uid);
   }
 }
 
 async function checkAuthors(s: Slice): Promise<void> {
-  await refreshWithdrawals(sliceAuthors(s));
+  await refreshWithdrawals([s]);
   if (withdrawn(s)) throw new AuthorOptedOut();
 }
 
@@ -215,15 +222,18 @@ async function ask(classifier: string, s: Slice, images: boolean, options: {
     const send = async (): Promise<Asked> => {
       if (claude) {
         const most = maxClaudeUsd(model, r, pics.files.length);
-        if (spend.paid + spend.held + most > maxUsd) throw new OverBudget(`--max-usd ${maxUsd} reached: $${spend.paid.toFixed(2)} paid`);
+        if (spend.paid + spend.held + most > maxUsd) throw new OverBudget(`--max-usd ${maxUsd} reached: $${spend.paid.toFixed(2)} paid, $${spend.held.toFixed(2)} reserved`);
+        const pictures = pics.files.map((f) => ({ mediaType: "image/jpeg" as const, base64: readFileSync(f).toString("base64") }));
+        const key = required("ANTHROPIC_API_KEY");
         spend.held += most;
         try {
-          const pictures = pics.files.map((f) => ({ mediaType: "image/jpeg" as const, base64: readFileSync(f).toString("base64") }));
-          const a = await askClaude(required("ANTHROPIC_API_KEY"), model, r, pictures);
+          const a = await askClaude(key, model, r, pictures);
+          spend.held -= most;
           spend.paid += a.usage.usd;
           return { output: a.output, model: a.model };
-        } finally {
-          spend.held -= most;
+        } catch (e) {
+          if (e instanceof ClassifierHttpError) spend.held -= most;
+          throw e;
         }
       }
       writeFileSync(join(dir, "schema.json"), JSON.stringify(r.schema));
@@ -384,16 +394,16 @@ function score(name: string, items: LabeledItem[], readOf: (it: LabeledItem) => 
       recall[stance].total++;
       if ((r?.answers.stances[key]?.[stance] ?? 0) >= YES) recall[stance].hits++;
     }
+    const floor = targetOfItem(it);
+    // As in aggregate.ts, only a picture in the reply's own words can hide what it says.
+    const ownImage = !!floor?.text.includes(IMAGE_TEXT);
+    if (floor && (ownImage || floor.quote?.text.includes(IMAGE_TEXT) || floorPictures(floor).length)) {
+      pictures.replies++;
+      if (r?.imagesSeen) pictures.seen++;
+    }
     if (!r) continue;
     classified++;
     const { answers } = r;
-    const floor = targetOfItem(it);
-    if (floor && floorPictures(floor).length) {
-      pictures.replies++;
-      if (r.imagesSeen) pictures.seen++;
-    }
-    // As aggregate.ts: only a picture in the reply's own words can hide what it says.
-    const ownImage = !!floor?.text.includes(IMAGE_TEXT);
     const attack = top(answers.purpose).option === "attack";
     const joke = it.purpose === "troll" || it.sarcasm === true;
     for (const [key, s] of Object.entries(answers.stances)) {
@@ -468,12 +478,14 @@ async function evalClassifier(classifier: string | undefined): Promise<void> {
     }
   });
   if (spend.paid) console.error(`$${spend.paid.toFixed(2)} paid to the Anthropic API`);
-  await refreshWithdrawals([...new Set(items.flatMap(it => sliceAuthors(it.item)))]);
+  await refreshWithdrawals(items.map(it => it.item));
   const eligible = items.filter(it => !withdrawn(it.item));
   const removed = items.length - eligible.length;
   if (removed) console.error(`${removed} labeled replies were withdrawn by an author and are not scored`);
   const random = eligible.filter(it => it.source === "random");
   const cases = eligible.filter(it => it.source === "case");
+  console.log(`Labeled replies: random=${random.length}, correction cases=${cases.length}`);
+  if (!stored.size) console.log("No stored classifications to score");
   function report(name: string, read: (it: LabeledItem) => Read | null) {
     score(name, random, read);
     score(name + ", correction cases", cases, read);

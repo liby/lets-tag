@@ -19,7 +19,7 @@ import { ClassifierHttpError, type OnlineClassifier, type Usage } from "../src/c
 import { issueChallenge, issueReadToken, issueToken } from "../src/pow.ts";
 import { RateLimiter } from "../src/ratelimit.ts";
 import { HOT_PROMPT_VER, PROMPT_VER, type Rendered } from "../src/prompt.ts";
-import type { Slice } from "../src/slice.ts";
+import { sliceAuthors, sliceContext, type Slice } from "../src/slice.ts";
 import { TableStore } from "../src/table.ts";
 import { Worker } from "../src/worker.ts";
 import { vocabulary } from "../src/words.ts";
@@ -615,6 +615,20 @@ describe.skipIf(!url)("server with Postgres", () => {
     const sent = classifier.requests.filter((r) => r.targets.includes("BLG 跟着说"));
     expect(sent.map((r) => r.user.includes("原句在别的帖"))).toEqual([true, false, false, false]);
     delete classifier.respond["BLG 跟着说"];
+  });
+
+  it("rechecks a quote attributed to a withdrawn author during backoff", async () => {
+    const quoting = reply(6551, 1260, 1, "BLG 再看", { quoted: { pid: 6550, uid: 1261, text: "引用片段", images: [] } });
+    for (const t of [A, B]) await observe(t.token, [thread(655, 479, "BLG 稳了吗", [quoting])]);
+    classifier.respond["BLG 再看"] = new ClassifierHttpError(500, "");
+    const retry = newWorker({ sleep: async () => {
+      await observe(C.token, [thread(657, 479, "闲聊", [reply(6550, 1262, 1, "引用片段")])]);
+      await optOut(db, 1262, NOW + 86400);
+    } });
+    classifier.requests.length = 0;
+    await retry.runOnce();
+    delete classifier.respond["BLG 再看"];
+    expect(asked("reply").filter(t => t === "BLG 再看")).toHaveLength(1);
   });
 
   it("asks about a title only once its thread has a hot reply readers see", async () => {
@@ -1368,5 +1382,51 @@ describe.skipIf(!url)("server with Postgres", () => {
     await sql`update optouts set expires_at = now() - interval '1 minute' where uid = ${uid}`;
     await generate();
     expect((await readWords(uid)).words.map((w) => w.text)).toEqual(["打野", "上单"]);
+  });
+
+  it.each(["quote", "opening post", "withdrawal first"])("checks later attributions on frozen samples: %s", async scenario => {
+    const tid = scenario === "quote" ? 1600 : scenario === "opening post" ? 1601 : 1602;
+    const pid = tid * 10;
+    const row = reply(pid, pid + 1, 1, "BLG 加油", { quoted: { pid: pid + 2, uid: pid + 3, text: "引用", images: [] } });
+    const page = thread(tid, 479, "测试", [row]);
+    for (const t of [A, B]) await observe(t.token, [page]);
+    const { slice } = await (await op("GET", `/replies/${pid}`)).json() as { slice: Slice };
+    const contentHash = slice.floors[0]!.target!.contentHash;
+    const label = { source: "random" as const, by: "tester", stances: [] };
+    expect(await (await op("PUT", `/overrides/${pid}`, { ...label, content_hash: contentHash })).json()).toMatchObject({ frozen: true });
+    const uid = pid + 4;
+    if (scenario === "withdrawal first") await optOut(db, uid, NOW + 86400);
+    const later = scenario === "opening post" ? { ...page, op_uid: uid } : thread(pid, 479, "另一个帖子", [reply(pid + 2, uid, 1, "引用")]);
+    expect((await observe(C.token, [later])).status).toBe(202);
+    if (scenario !== "withdrawal first") await optOut(db, uid, NOW + 86400);
+    const uids = sliceAuthors(slice);
+    const check = await op("POST", "/optouts", { uids, contexts: [sliceContext(slice)] });
+    expect(await check.json()).toEqual({ opted_out: [], withdrawn: [0] });
+    const gold = await (await op("GET", "/gold")).json() as { items: { pid: number }[] };
+    expect(gold.items.some(i => i.pid === pid)).toBe(false);
+    if (scenario === "withdrawal first") await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select item from overrides where pid = ${pid}`).toEqual([{ item: null }]);
+    expect(await saveOverride(db, { ...label, pid, contentHash, uid: row.uid, item: slice, itemUids: uids })).toBe(false);
+  });
+
+  it("keeps a frozen quote separate from a different version of its context floor", async () => {
+    const quoting = (pid: number) => reply(16100, 1611, 1, "前文", { quoted: { pid, uid: 1612, text: "引用", images: [] } });
+    const target = reply(16101, 1613, 2, "BLG 加油");
+    for (const t of [A, B]) await observe(t.token, [thread(1610, 479, "测试", [quoting(16102), target])]);
+    const { slice } = await (await op("GET", "/replies/16101")).json() as { slice: Slice };
+    const content_hash = slice.floors.find(f => f.target)!.target!.contentHash;
+    const label = { source: "random", by: "tester", stances: [], content_hash };
+    expect(await (await op("PUT", "/overrides/16101", label)).json()).toMatchObject({ frozen: true });
+    // The same context saved by an older server has no version hash.
+    await sql`update overrides set item = item #- '{floors,0,quotingHash}' where pid = 16101`;
+    await observe(C.token, [thread(1610, 479, "测试", [quoting(16103), reply(16103, 1614, 3, "另一个版本")])]);
+    await optOut(db, 1614, NOW + 86400);
+    const check = () => op("POST", "/optouts", { uids: sliceAuthors(slice), contexts: [sliceContext(slice)] });
+    expect(await (await check()).json()).toMatchObject({ withdrawn: [] });
+    expect(await sql`select item is not null as kept from overrides where pid = 16101`).toEqual([{ kept: true }]);
+    await observe(C.token, [thread(1610, 479, "测试", [reply(16102, 1615, 4, "引用")])]);
+    await optOut(db, 1615, NOW + 86400);
+    expect(await (await check()).json()).toMatchObject({ withdrawn: [0] });
+    expect(await sql`select item from overrides where pid = 16101`).toEqual([{ item: null }]);
   });
 });

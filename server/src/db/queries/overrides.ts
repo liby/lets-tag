@@ -1,8 +1,9 @@
 import { and, count, desc, eq, exists, isNotNull, ne, not, notInArray, or, sql } from "drizzle-orm";
 import type { Quorum } from "../../config.ts";
+import { sliceContext } from "../../slice.ts";
 import type { Db, Tx } from "../client.ts";
 import { feedback, classifications, overrides, posts, userCards } from "../schema.ts";
-import { anyOptedOut, lockFrozenItems, optedOut, optedOutAmong } from "./installs.ts";
+import { lockFrozenItems, optedOut, optedOutAmong, withdrawnContexts, withdrawnItem } from "./installs.ts";
 import { postWinners } from "./observations.ts";
 
 /** Labeled slices kept past the text purge. Higher = a larger labeled set, and more text kept longer. */
@@ -83,12 +84,12 @@ export async function replyDetail(db: Db, pid: number) {
  */
 export async function saveOverride(db: Db, row: OverrideRow): Promise<boolean> {
   return db.transaction(async (tx) => {
-    let freeze = row.item !== null;
-    if (freeze) {
+    let freeze = false;
+    if (row.item) {
       await lockFrozenItems(tx);
       const others = and(isNotNull(overrides.item), or(ne(overrides.pid, row.pid), ne(overrides.contentHash, row.contentHash)));
       const [held] = await tx.select({ n: count() }).from(overrides).where(others);
-      freeze = held!.n < MAX_ITEMS && (await optedOutAmong(tx, row.itemUids ?? [])).size === 0;
+      freeze = held!.n < MAX_ITEMS && (await optedOutAmong(tx, row.itemUids ?? [])).size === 0 && (await withdrawnContexts(tx, [sliceContext(row.item)])).length === 0;
     }
     await saveRow(tx, freeze ? row : { ...row, item: null, itemUids: null });
     return freeze;
@@ -154,7 +155,7 @@ export async function drawReplies(db: Db, quorum: Quorum, n: number, classifiedB
  * hold one.
  */
 export async function labeledSet(db: Db) {
-  const kept = and(isNotNull(overrides.item), not(anyOptedOut(db, overrides.itemUids)));
+  const kept = and(isNotNull(overrides.item), not(withdrawnItem(db)));
   const items = await db
     .select({
       pid: overrides.pid,

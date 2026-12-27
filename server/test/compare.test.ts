@@ -6,6 +6,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { compare, request } from "../scripts/audit.ts";
 import { digest } from "../scripts/compare.ts";
 import { MAX_AGE_SEC } from "../src/aggregate.ts";
+import { maxClaudeUsd } from "../src/claude.ts";
 import { Glossary } from "../src/glossary.ts";
 import { render } from "../src/prompt.ts";
 import { replySlice } from "../src/slice.ts";
@@ -39,6 +40,7 @@ function operator(argv: string[], input: unknown, options: {
   dir?: string; withdrawAfter?: number; omit?: number | "all"; age?: number; alias?: boolean; duplicate?: "floor" | "stance";
   gold?: typeof gold; withdrawAtCheck?: number; failCheck?: number; replies?: typeof slices;
   withdrawnContext?: { uid: number; replies: typeof slices };
+  hiddenQuoteAfter?: number; oldServer?: boolean; claudeError?: "timeout" | "http";
 } = {}) {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), "lets-tag-compare-"));
   if (!options.dir) onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
@@ -51,7 +53,7 @@ function operator(argv: string[], input: unknown, options: {
   const preload = join(dir, "api.mjs");
   const log = join(dir, "requests");
   writeFileSync(preload, `
-    import { existsSync, readFileSync } from "node:fs";
+    import { appendFileSync, existsSync, readFileSync } from "node:fs";
     const now = Date.now();
     Date.now = () => now;
     let checks = 0;
@@ -74,7 +76,14 @@ function operator(argv: string[], input: unknown, options: {
         const uid = ${options.withdrawnContext?.uid ?? 1};
         const hidden = ++checks === ${options.withdrawAtCheck ?? 0} || withdrawn;
         if (checks === ${options.failCheck ?? 0}) throw new Error("Check failed");
-        return Response.json({ opted_out: hidden && JSON.parse(init.body).uids.includes(uid) ? [uid] : [] });
+        const { uids, contexts = [] } = JSON.parse(init.body);
+        const stale = contexts.flatMap((c, i) => calls >= ${options.hiddenQuoteAfter ?? Infinity} && c.quotes.some(q => q.pid === 10) ? [i] : []);
+        return Response.json({ opted_out: hidden && uids.includes(uid) ? [uid] : [], withdrawn: ${!!options.oldServer} ? undefined : stale });
+      }
+      if (route === "POST /v1/messages") {
+        appendFileSync(log, JSON.stringify(JSON.parse(init.body).messages) + "\\n");
+        if (${options.claudeError === "timeout"}) throw new Error("Timed out");
+        return new Response("Rejected", { status: 400 });
       }
       throw new Error("Unexpected request " + route);
     };
@@ -101,7 +110,7 @@ function operator(argv: string[], input: unknown, options: {
   `, { mode: 0o700 });
   const result = spawnSync(process.execPath, ["--import", preload, "scripts/op.ts", ...argv], {
     cwd: join(import.meta.dirname, ".."), input: JSON.stringify(input), encoding: "utf8", timeout: 5000,
-    env: { PATH: dir, HOME: dir, TMPDIR: dir, LETS_TAG_SERVER: "https://test.invalid", OPERATOR_TOKEN: "test" },
+    env: { PATH: dir, HOME: dir, TMPDIR: dir, LETS_TAG_SERVER: "https://test.invalid", OPERATOR_TOKEN: "test", ANTHROPIC_API_KEY: "test" },
   });
   return { ...result, dir, log, partial: file + ".partial" };
 }
@@ -159,6 +168,49 @@ it("keeps stored scores on their original version and labels fresh evaluation wi
 const evaluate = ["eval", "--classifier", classifier, "--jobs", "2", "--limit", "3", "--no-images"];
 const items = slices.map((item, i) => ({ ...gold.items[0]!, pid: 10 + i, item, source: i === 2 ? "case" : "random" }));
 const classifications = items.map(({ pid }) => ({ ...gold.classifications[0]!, pid }));
+
+it.each([0, 1])("drops a newly withdrawn quote from frozen reports after %i calls", hiddenQuoteAfter => {
+  const row = { ...floor, quotedText: "引用", quotedPid: 9, quotedUids: [3] };
+  const item = replySlice(new Glossary(GLOSSARY), head, [row], [row]);
+  const run = operator(evaluate, null, { hiddenQuoteAfter, gold: { items: [{ ...items[0]!, item }], classifications } });
+  expect(run.status, run.stderr).toBe(0);
+  expect(existsSync(run.log)).toBe(hiddenQuoteAfter === 1);
+  expect(run.stdout).toContain("stored gpt-test@low@s4: 0 of 0");
+  expect(run.stdout).toContain("gpt-test@low@s5 (now): 0 of 0");
+});
+
+it("withholds requests and reports if the server only checks frozen IDs", () => {
+  const run = operator(evaluate, null, { oldServer: true });
+  expect(run.status).toBe(1);
+  expect(run.stdout).toBe("");
+  expect(existsSync(run.log)).toBe(false);
+});
+
+it.each(["timeout", "http"] as const)("reserves the cost of unanswered Claude requests: %s", claudeError => {
+  const model = "claude-haiku-5-5";
+  const second = { ...items[1]!, item: { ...slices[1]!, subject: "不同" } };
+  const sample = [items[0]!, second];
+  const budget = Math.max(...sample.map(it => maxClaudeUsd(model, render(it.item, null))));
+  const run = operator(["eval", "--classifier", model, "--jobs", "1", "--limit", "2", "--no-images", "--max-usd", String(budget)], null,
+    { claudeError, gold: { items: sample, classifications } });
+  expect(run.status).toBe(1);
+  expect(readFileSync(run.log, "utf8").trim().split("\n")).toHaveLength(claudeError === "timeout" ? 1 : 2);
+  expect(run.stderr).toContain(claudeError === "timeout" ? "reserved" : "Rejected");
+});
+
+it("reports unclassified labels after withdrawals have been checked", () => {
+  const run = operator(["eval"], null, { gold: { items, classifications: [] } });
+  expect(run.status, run.stderr).toBe(0);
+  expect(run.stdout).toContain("Labeled replies: random=2, correction cases=1");
+  expect(run.stdout).toContain("No stored classifications");
+});
+
+it("counts picture placeholders even on a missing answer", () => {
+  const item = { ...slice, floors: slice.floors.map(f => ({ ...f, text: f.text + "[图片]" })) };
+  const run = operator(evaluate, null, { omit: "all", gold: { ...gold, items: [{ ...items[0]!, item }] } });
+  expect(run.status).toBe(1);
+  expect(run.stdout.match(/pictures: 1 replies have them, own or quoted; the classification saw them in 0/g)).toHaveLength(2);
+});
 
 it("links sampled authors through the frozen context without requesting the context authors' cards", () => {
   const replies = items.map(({ pid }, i) => {
