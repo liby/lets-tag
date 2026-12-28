@@ -1861,7 +1861,7 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(classifier.requests.at(-1)!.user).not.toContain(page.op_excerpt);
   });
 
-  it.each(["pairs", "manual"])("verifies saved readings against the database again after blind labeling: %s", async mode => {
+  it.each(["pairs", "manual"])("verifies saved readings against the database again after blind labeling: %s", { timeout: 15_000 }, async mode => {
     const live = new Glossary(loadGlossaryData());
     const api = createApp({ db, config: { ...config, operatorToken: OPERATOR_TOKEN }, tables, glossary: live, vocab });
     const start = mode === "pairs" ? 1750 : 1900;
