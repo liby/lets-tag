@@ -3,7 +3,7 @@ import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { MAX_OBSERVERS, type Quorum } from "../../config.ts";
 import type { Db, Tx } from "../client.ts";
 import { hotReplies, optouts, posts, threadFields, userNames } from "../schema.ts";
-import { dropWithdrawnItems, openingSources, optedOutAmong, quoteSources, UNKNOWN_OPENING, withFrozenItems } from "./installs.ts";
+import { dropWithdrawnItems, openingSources, optedOutAmong, quoteSources, UNKNOWN_OPENING, withFrozenItems, withholdUnverifiableItems } from "./installs.ts";
 
 type Observed = { observers: PgColumn; lastSeen: PgColumn };
 
@@ -142,7 +142,10 @@ export async function addObservations(db: Db, install: string, o: Observations, 
         where not exists (select 1 from (${openingSources(sql`a.tid`)}) f where f.uid = a.uid)
         on conflict (tid, field, content_hash) do update set last_seen = now() returning tid`);
       if (unknown && unknown.length) {
-        await dropWithdrawnItems(tx);
+        // Only this upload can match an unretained UID to a withdrawal.
+        const hidden = await optedOutAmong(tx, o.unretained.map(r => r.uid));
+        await dropWithdrawnItems(tx, o.unretained.filter(r => hidden.has(r.uid)).map(r => r.tid));
+        await withholdUnverifiableItems(tx);
         return;
       }
       const authors = [...openingAuthors, ...hot.map(r => r.uid), ...replies.flatMap(r => r.quotedUid == null ? [r.uid] : [r.uid, r.quotedUid])];

@@ -1438,30 +1438,61 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await checkSamples(saved)).toEqual({ opted_out: [], withdrawn: [0] });
   });
 
-  it.each(["first", "later"])("erases a sample before forgetting a conflicting author reported without an excerpt: %s", async order => {
-    const tid = order === "first" ? 1660 : 1661;
+  it.each([
+    [1660, "active withdrawal"], [1661, "later withdrawal"], [1662, "original author after expiry"], [1663, "fresh label"],
+  ] as const)("withholds an unmatched opening without an excerpt until a withdrawal is identified or the sample is replaced: %i %s", async (tid, scenario) => {
     const pid = tid * 10;
-    const page = thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油")]);
+    const page = { ...thread(tid, 479, "测试", [
+      reply(pid, pid + 1, 1, "BLG 加油[图片]", { images: ["https://img.nga.178.com/attachments/example.jpg"] }),
+    ]), op_uid: pid + 2 };
     for (const t of [A, B]) await observe(t.token, [page]);
-    const { slice } = await (await op("GET", `/replies/${pid}`)).json() as { slice: Slice };
+    const read = async () => ((await (await op("GET", `/replies/${pid}`)).json()) as { slice: Slice }).slice;
+    const slice = await read();
     const label = { source: "case", by: "tester", purpose: "attack", stances: [], content_hash: slice.floors[0]!.target!.contentHash };
     expect(await (await op("PUT", `/overrides/${pid}`, label)).json()).toMatchObject({ frozen: true });
     const saved = (await frozenSample(pid))!;
-    const empty = { ...page, op_excerpt: "" };
+    const stored = async () => (await sql`select purpose, item, item_uids from overrides where pid = ${pid}`)[0]!;
+    const original = await stored();
+    const held = { ...original, item: { ...slice, openingUnverified: true } };
+    const erased = { purpose: "attack", item: null, item_uids: null };
+    const empty = { ...page, op_excerpt: "", replies: [] };
     expect((await observe(C.token, [empty])).status).toBe(202);
     expect(await frozenSample(pid)).toEqual(saved);
-    if (order === "first") await optOut(db, tid, NOW + 86400);
-    expect((await observe(C.token, [{ ...empty, op_uid: tid }])).status).toBe(202);
+    const expire = async () => {
+      await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = ${tid}`;
+      await purgeExpired(db, NOW, glossary.version);
+    };
+    const active = scenario === "active withdrawal";
+    if (active) await optOut(db, tid, NOW + 86400);
+    if (scenario === "original author after expiry") await expire();
+    const report = scenario === "original author after expiry" ? empty : { ...empty, op_uid: tid };
+    expect((await observe(C.token, [report])).status).toBe(202);
+    expect(await stored()).toEqual(active ? erased : held);
+    expect(await frozenSample(pid)).toBeUndefined();
     expect(await checkSamples(slice, saved)).toMatchObject({ withdrawn: [0, 1] });
-    if (order === "later") await optOut(db, tid, NOW + 86400);
     expect((await op("PUT", `/overrides/${pid}`, { ...label, item: slice })).status).toBe(409);
     expect(await (await op("PUT", `/overrides/${pid}`, label)).json()).toMatchObject({ frozen: false });
     expect(await sql`select uid from thread_fields where tid = ${tid} and uid = ${tid}`).toHaveLength(0);
-    expect(await sql`select purpose, item, item_uids from overrides where pid = ${pid}`).toEqual([{ purpose: "attack", item: null, item_uids: null }]);
-    await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = ${tid}`;
-    await purgeExpired(db, NOW, glossary.version);
-    expect(await sql`select uid from thread_fields where tid = ${tid} and observers = '{}'`).toHaveLength(0);
+    await expire();
+    expect(await stored()).toEqual(active ? erased : held);
     expect(await checkSamples(saved)).toMatchObject({ withdrawn: [0] });
+    expect(await sql`select uid from thread_fields where tid = ${tid} and observers = '{}'`).toHaveLength(0);
+    if (scenario === "later withdrawal") {
+      await optOut(db, tid, NOW + 86400);
+      expect(await stored()).toEqual(held);
+      expect((await observe(C.token, [report])).status).toBe(202);
+      expect(await stored()).toEqual(erased);
+    } else if (scenario === "original author after expiry") {
+      await optOut(db, page.op_uid, NOW + 86400);
+      expect(await stored()).toEqual(erased);
+    } else if (scenario === "fresh label") {
+      expect((await observe(A.token, [page])).status).toBe(202);
+      expect(await frozenSample(pid)).toBeUndefined();
+      const item = await read();
+      expect(await (await op("PUT", `/overrides/${pid}`, { ...label, item })).json()).toMatchObject({ frozen: true });
+      expect(await stored()).toEqual(original);
+      expect(await checkSamples(saved, (await frozenSample(pid))!)).toMatchObject({ withdrawn: [0] });
+    }
   });
 
   it("reconciles a legacy withdrawal before deleting it without rejecting a later attribution", async () => {
@@ -1543,6 +1574,8 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await checkSamples(saved, control)).toMatchObject({ withdrawn: [0] });
     expect(await frozenSample(16200)).toBeUndefined();
     expect(await frozenSample(16210)).toEqual(control);
+    expect((await observe(C.token, [{ ...pages[0]!, op_uid: 1650, op_excerpt: "" }])).status).toBe(202);
+    expect(await retained()).toEqual(before);
     const sent = classifier.requests.length;
     await expect(worker["ask"](saved, () => true)).rejects.toThrow();
     expect(classifier.requests).toHaveLength(sent);

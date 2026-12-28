@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { NAME_MAX } from "@lets-tag/shared";
+import { NAME_MAX, ObserveRequest } from "@lets-tag/shared";
 import { collect } from "./collect.ts";
 
 it("keeps page names intact and omits deleted-account placeholders and overlong names", () => {
@@ -11,4 +11,12 @@ it("keeps page names intact and omits deleted-account placeholders and overlong 
   const { obs } = collect({ tid: 1, fid: 479, page: 1, pages: 1, posts, hot: [] });
   expect(obs.op_name).toBe("Op");
   expect(obs.replies.map((r) => r.name)).toEqual([undefined, "UID12x", names[3], undefined, undefined]);
+});
+
+it("reports the opening author with an empty excerpt when the post contains only a quote", () => {
+  document.body.innerHTML = `<a name="l0">#0</a><a id="postauthor0">Op</a>
+    <div id="postcontent0"><div class="quote"><a href="?uid=17" class="userlink">Other</a>Quoted text</div></div>`;
+  const posts = [{ i: 0, pid: 0, uid: 23, postTime: 1, orgFid: null }];
+  const { obs } = collect({ tid: 1, fid: 479, page: 1, pages: 1, posts, hot: [] });
+  expect(ObserveRequest.parse({ batch: [obs] }).batch[0]).toMatchObject({ op_uid: 23, op_excerpt: "", replies: [] });
 });

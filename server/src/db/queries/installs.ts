@@ -83,7 +83,7 @@ export function openingSources(tid: SQLWrapper) {
 }
 
 // An opening author reported without text has no version to keep a UID on. Mark the uncertainty
-// without an author or observer ID so a stale slice cannot immediately restore the erased sample.
+// without an author or observer ID so a stale slice cannot be frozen again.
 export const UNKNOWN_OPENING = "unknown-opening-author";
 function unknownOpening(tid: SQLWrapper) {
   return sql`exists (select 1 from ${threadFields} where tid = ${tid} and field = 'op_excerpt' and content_hash = ${UNKNOWN_OPENING})`;
@@ -103,9 +103,9 @@ export function visibleBody(db: Db | Tx, pid: SQLWrapper, tid: SQLWrapper) {
 
 // A withdrawal can still be on file when upgrading, even after expiry. Check for overlap with the
 // stored sample and source before discarding that evidence. Live slices use only current withdrawals.
-function hiddenContext(tid: SQL, quotes: SQL, legacy?: SQL) {
+function contextWithdrawal(tid: SQL, quotes: SQL, legacy?: SQL) {
   const since = legacy ? sql`${overrides.updatedAt}` : sql`now()`;
-  return sql`(${legacy ? unknownOpening(tid) : forgottenOpening(tid)} or exists (
+  return sql`exists (
     with quoted as (
       select p.quoted_pid, p.quoted_uid, p.first_seen from (${quotes}) q
         join ${posts} p on p.pid = q.pid and p.uid = q.uid and (p.content_hash = q.hash or (q.hash is null and ${legacy ?? sql`true`}))
@@ -116,7 +116,7 @@ function hiddenContext(tid: SQL, quotes: SQL, legacy?: SQL) {
     union all
     select src.uid, greatest(${since}, q.first_seen, src.first_seen) from quoted q
       join (${quoteSources()}) src on src.pid = q.quoted_pid where q.quoted_pid > 0
-  ) a on a.uid = o.uid where o.expires_at > a.since))`;
+  ) a on a.uid = o.uid where o.expires_at > a.since)`;
 }
 
 // Preserve the database's full timestamp precision when a sample is replaced during evaluation.
@@ -133,8 +133,8 @@ export async function withdrawnContexts(db: Db | Tx, contexts: ReturnType<typeof
   ));
   const quotes = sql`select * from jsonb_to_recordset(c.item->'quotes') as f(pid bigint, uid bigint, hash text)`;
   // A slice without a visible opening excerpt can still contain a quote of that opening.
-  const live = hiddenContext(sql`coalesce((c.item->>'tid')::bigint, opening.tid)`, quotes);
-  const check = sql`select ${live} or opening.purged from (
+  const tid = sql`coalesce((c.item->>'tid')::bigint, opening.tid)`;
+  const check = sql`select ${forgottenOpening(tid)} or ${contextWithdrawal(tid, quotes)} or opening.purged from (
     select min(p.tid) as tid, bool_or(p.quoted_text is null) as purged
       from (${quotes}) q join ${posts} p on p.pid = q.pid and p.uid = q.uid
       where (q.hash is null or q.hash = p.content_hash) and p.quoted_pid = 0
@@ -146,6 +146,7 @@ export async function withdrawnContexts(db: Db | Tx, contexts: ReturnType<typeof
   return rows.map(r => r.index);
 }
 
+const itemTid = sql`(${overrides.item}->>'tid')::bigint`;
 const openingUnverified = sql`${overrides.item} ? 'openingUnverified'`;
 
 export function availableItem(db: Db | Tx) {
@@ -154,36 +155,36 @@ export function availableItem(db: Db | Tx) {
 
 function withdrawnItem(db: Db | Tx) {
   const item = overrides.item;
-  const tid = sql`(${item}->>'tid')::bigint`;
   const quotes = sql`select (f->>'pid')::bigint as pid, (f->>'uid')::bigint as uid,
       coalesce(f->'target'->>'contentHash', f->>'quotingHash') as hash, f->'quote'->>'text' as original,
       f->>'text' as body, array(select jsonb_array_elements_text(f->'images')) as pictures
     from jsonb_array_elements(${item}->'floors') f where f->>'quote' is not null`;
   // Before quotingHash, the frozen body and its pictures still identify the text_hash from observe.ts.
-  const legacy = sql`p.tid = ${tid} and p.first_seen <= ${overrides.updatedAt} and (p.quoted_text is null or p.quoted_text = q.original)
+  const legacy = sql`p.tid = ${itemTid} and p.first_seen <= ${overrides.updatedAt} and (p.quoted_text is null or p.quoted_text = q.original)
     and p.text_hash = encode(sha256(convert_to(case when '' <> any(q.pictures)
       then '[' || to_json(q.body)::text || ',' || array_to_json(q.pictures)::text || ']' else q.body end, 'UTF8')), 'hex')`;
   const original = exists(db.select({ uid: optouts.uid }).from(optouts).where(and(
     sql`${optouts.uid} = any(${overrides.itemUids})`, gt(optouts.expiresAt, overrides.updatedAt),
   )));
-  return or(original, hiddenContext(tid, quotes, legacy))!;
+  return or(original, contextWithdrawal(itemTid, quotes, legacy))!;
 }
 
-export function dropWithdrawnItems(tx: Tx) {
-  return tx.update(overrides).set({ item: null, itemUids: null }).where(and(isNotNull(overrides.item), withdrawnItem(tx)));
+export function dropWithdrawnItems(tx: Tx, withdrawnOpenings: number[] = []) {
+  return tx.update(overrides).set({ item: null, itemUids: null }).where(and(
+    isNotNull(overrides.item), or(inArray(itemTid, withdrawnOpenings), withdrawnItem(tx)),
+  ));
 }
 
 // Mark the sample itself so a fresh observation cannot silently re-enable it. Keep the
 // original authors for withdrawals, without retaining the expiring UID or a digest of it.
-export function withholdUnverifiableItems(tx: Tx, cutoff: Date) {
-  const tid = sql`(${overrides.item}->>'tid')::bigint`;
-  const losingAuthor = exists(tx.select({ uid: threadFields.uid }).from(threadFields).where(and(
-    eq(threadFields.tid, tid),
+export function withholdUnverifiableItems(tx: Tx, cutoff?: Date) {
+  const losingAuthor = cutoff && exists(tx.select({ uid: threadFields.uid }).from(threadFields).where(and(
+    eq(threadFields.tid, itemTid),
     eq(threadFields.field, "op_excerpt"),
     sql`${threadFields.uid} <> all(${overrides.itemUids})`,
-    sql`not exists (select 1 from (${openingLinks(tid)}) l where l.uid = ${threadFields.uid})`,
+    sql`not exists (select 1 from (${openingLinks(itemTid)}) l where l.uid = ${threadFields.uid})`,
   )).groupBy(threadFields.uid).having(sql`max(${threadFields.lastSeen}) < ${cutoff.toISOString()}::timestamptz`));
   return tx.update(overrides)
     .set({ item: sql`${overrides.item} || '{"openingUnverified":true}'::jsonb` })
-    .where(and(isNotNull(overrides.item), not(openingUnverified), losingAuthor));
+    .where(and(isNotNull(overrides.item), not(openingUnverified), or(unknownOpening(itemTid), losingAuthor)));
 }
