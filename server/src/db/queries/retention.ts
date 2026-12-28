@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, lt, lte, ne, notExists, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { hotReplies, modelRequests, classifications, optouts, posts, skippedReplies, threadFields, usedChallenges, userNames } from "../schema.ts";
-import { dropWithdrawnItems, UNKNOWN_OPENING, withFrozenItems } from "./installs.ts";
+import { dropWithdrawnItems, UNKNOWN_OPENING, withFrozenItems, withholdUnverifiableItems } from "./installs.ts";
 
 export const TEXT_RETENTION_SEC = 30 * 86400;
 const UNVERIFIED_NAME_SEC = 30 * 86400;
@@ -15,7 +15,8 @@ export async function purgeExpired(db: Db, nowSec: number, glossaryVer: string):
       .update(posts)
       .set({ ownText: null, quotedText: null, images: null, quotedImages: null })
       .where(and(lt(posts.firstSeen, cutoff), isNotNull(posts.ownText)));
-    await dropWithdrawnItems(tx, cutoff);
+    await dropWithdrawnItems(tx);
+    await withholdUnverifiableItems(tx, cutoff);
     // Do not expose newer excerpts or quotes when the last warning about their author expires.
     const retiring = and(eq(threadFields.contentHash, UNKNOWN_OPENING), lt(threadFields.lastSeen, cutoff));
     const uncertain = tx.select({ tid: threadFields.tid }).from(threadFields).where(retiring);

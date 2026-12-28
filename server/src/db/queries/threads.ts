@@ -5,7 +5,7 @@ import type { Candidate, Glossary } from "../../glossary.ts";
 import { replySlice, type FloorRow, type Slice, type ThreadHead } from "../../slice.ts";
 import type { Db, Tx } from "../client.ts";
 import { hotClassifications, hotReplies, posts, threadFields, titleClassifications } from "../schema.ts";
-import { anyOptedOut, forgottenOpening, openingSources, optedOut, quoteSources } from "./installs.ts";
+import { anyOptedOut, forgottenOpening, openingSources, optedOut, quoteSources, visibleBody } from "./installs.ts";
 import { listedRank } from "./classifications.ts";
 import { hotWinners, mostObserved, postWinners, titleFirst } from "./observations.ts";
 
@@ -216,7 +216,7 @@ export async function threadFloors(db: Db | Tx, quorum: Quorum, tids: number[]):
     })
     .from(v)
     .leftJoin(sources, eq(sources.pid, v.quotedPid))
-    .where(and(isNotNull(v.ownText), not(optedOut(db, v.uid))));
+    .where(and(isNotNull(v.ownText), not(optedOut(db, v.uid)), visibleBody(db, v.pid, v.tid)));
   for (const { quoteHidden, ...r } of rows) {
     const list = out.get(r.tid) ?? [];
     out.set(r.tid, list);

@@ -95,6 +95,12 @@ export function forgottenOpening(tid: SQLWrapper) {
   return sql`exists (select 1 from ${threadFields} where tid = ${tid} and field = 'op_excerpt' and value is null)`;
 }
 
+/** A PID-zero body is opening text, even if no excerpt or quote accompanies it. */
+export function visibleBody(db: Db | Tx, pid: SQLWrapper, tid: SQLWrapper) {
+  const authors = sql`array(select uid from (${openingSources(tid)}) opening)`;
+  return or(sql`${pid} <> 0`, and(not(forgottenOpening(tid)), not(anyOptedOut(db, authors))));
+}
+
 // A withdrawal can still be on file when upgrading, even after expiry. Check for overlap with the
 // stored sample and source before discarding that evidence. Live slices use only current withdrawals.
 function hiddenContext(tid: SQL, quotes: SQL, legacy?: SQL) {
@@ -118,12 +124,12 @@ export const sampleRevision = sql<string>`extract(epoch from ${overrides.updated
 
 /** A frozen input must still be the same retained sample, even after the opt-out itself expires. */
 export async function withdrawnContexts(db: Db | Tx, contexts: ReturnType<typeof sliceContext>[]) {
-  if (!contexts.length) return [];
+  if (contexts.every(c => !c.frozen && c.tid === null && !c.quotes.length)) return [];
   const frozen = db.select({ pid: overrides.pid }).from(overrides).where(and(
     eq(overrides.pid, sql`(c.item->'frozen'->>'pid')::bigint`),
     eq(overrides.contentHash, sql`c.item->'frozen'->>'hash'`),
     eq(sampleRevision, sql`c.item->'frozen'->>'revision'`),
-    isNotNull(overrides.item), not(withdrawnItem(db)),
+    availableItem(db),
   ));
   const quotes = sql`select * from jsonb_to_recordset(c.item->'quotes') as f(pid bigint, uid bigint, hash text)`;
   // A slice without a visible opening excerpt can still contain a quote of that opening.
@@ -140,7 +146,13 @@ export async function withdrawnContexts(db: Db | Tx, contexts: ReturnType<typeof
   return rows.map(r => r.index);
 }
 
-export function withdrawnItem(db: Db | Tx) {
+const openingUnverified = sql`${overrides.item} ? 'openingUnverified'`;
+
+export function availableItem(db: Db | Tx) {
+  return and(isNotNull(overrides.item), not(openingUnverified), not(withdrawnItem(db)));
+}
+
+function withdrawnItem(db: Db | Tx) {
   const item = overrides.item;
   const tid = sql`(${item}->>'tid')::bigint`;
   const quotes = sql`select (f->>'pid')::bigint as pid, (f->>'uid')::bigint as uid,
@@ -157,14 +169,21 @@ export function withdrawnItem(db: Db | Tx) {
   return or(original, hiddenContext(tid, quotes, legacy))!;
 }
 
-export function dropWithdrawnItems(tx: Tx, cutoff?: Date) {
-  // Losing a later opening author would break future withdrawals. Never copy that UID into the sample.
+export function dropWithdrawnItems(tx: Tx) {
+  return tx.update(overrides).set({ item: null, itemUids: null }).where(and(isNotNull(overrides.item), withdrawnItem(tx)));
+}
+
+// Mark the sample itself so a fresh observation cannot silently re-enable it. Keep the
+// original authors for withdrawals, without retaining the expiring UID or a digest of it.
+export function withholdUnverifiableItems(tx: Tx, cutoff: Date) {
   const tid = sql`(${overrides.item}->>'tid')::bigint`;
-  const losingAuthor = cutoff && exists(tx.select({ uid: threadFields.uid }).from(threadFields).where(and(
+  const losingAuthor = exists(tx.select({ uid: threadFields.uid }).from(threadFields).where(and(
     eq(threadFields.tid, tid),
     eq(threadFields.field, "op_excerpt"),
     sql`${threadFields.uid} <> all(${overrides.itemUids})`,
     sql`not exists (select 1 from (${openingLinks(tid)}) l where l.uid = ${threadFields.uid})`,
   )).groupBy(threadFields.uid).having(sql`max(${threadFields.lastSeen}) < ${cutoff.toISOString()}::timestamptz`));
-  return tx.update(overrides).set({ item: null, itemUids: null }).where(and(isNotNull(overrides.item), or(withdrawnItem(tx), losingAuthor)));
+  return tx.update(overrides)
+    .set({ item: sql`${overrides.item} || '{"openingUnverified":true}'::jsonb` })
+    .where(and(isNotNull(overrides.item), not(openingUnverified), losingAuthor));
 }

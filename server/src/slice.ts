@@ -59,7 +59,7 @@ export function sliceAuthors(s: Slice): number[] {
 export function sliceContext(s: Slice) {
   return {
     ...(s.frozen && { frozen: s.frozen }),
-    tid: s.opExcerpt !== null || s.opUids.length ? s.tid : null,
+    tid: s.opExcerpt !== null || s.opUids.length || s.floors.some(f => f.pid === 0) ? s.tid : null,
     quotes: s.floors.flatMap(f => f.quote ? [{ pid: f.pid, uid: f.uid, hash: f.target?.contentHash ?? f.quotingHash ?? null }] : []),
   };
 }

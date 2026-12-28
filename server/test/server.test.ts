@@ -1513,8 +1513,10 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await frozenSample(pid)).toBeUndefined();
   });
 
-  it("drops only samples that would lose track of a later opening author at purge", async () => {
-    const pages = [1620, 1621].map(tid => thread(tid, 479, "测试", [reply(tid * 10, tid + 10, 1, "BLG 加油")]));
+  it("withholds a frozen sample without erasing it when a later opening author can no longer be identified", async () => {
+    const pages = [1620, 1621].map(tid => thread(tid, 479, "测试", [
+      reply(tid * 10, tid + 10, 1, "BLG 加油[图片]", { images: ["https://img.nga.178.com/attachments/mon_202612/01/example.jpg"] }),
+    ]));
     for (const t of [A, B]) expect((await observe(t.token, pages)).status).toBe(202);
     const label = async (pid: number) => {
       const { slice } = await (await op("GET", `/replies/${pid}`)).json() as { slice: Slice };
@@ -1531,14 +1533,46 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(await checkSamples(saved, stale, control)).toMatchObject({ withdrawn: [1] });
     expect((await observe(C.token, [{ ...pages[0]!, op_uid: 1650 }])).status).toBe(202);
     expect((await op("PUT", "/overrides/16200", original)).status).toBe(409);
+    const retained = () => sql`select purpose, item - 'openingUnverified' as original, item_uids, updated_at from overrides where pid = 16200`;
+    const before = await retained();
+    expect(before[0]!.original).toEqual(original.item);
     await sql`update thread_fields set last_seen = now() - interval '31 days' where tid in (1620, 1621)`;
     await purgeExpired(db, NOW, glossary.version);
-    await optOut(db, 1650, NOW + 86400);
     expect(await sql`select uid from thread_fields where tid in (1620, 1621) and uid is not null`).toHaveLength(0);
-    expect(await sql`select purpose, item, item_uids from overrides where pid = 16200`).toEqual([{ purpose: "attack", item: null, item_uids: null }]);
+    expect(await retained()).toEqual(before);
     expect(await checkSamples(saved, control)).toMatchObject({ withdrawn: [0] });
     expect(await frozenSample(16200)).toBeUndefined();
     expect(await frozenSample(16210)).toEqual(control);
+    const sent = classifier.requests.length;
+    await expect(worker["ask"](saved, () => true)).rejects.toThrow();
+    expect(classifier.requests).toHaveLength(sent);
+    await purgeExpired(db, NOW, glossary.version);
+    expect((await observe(A.token, [pages[0]!])).status).toBe(202);
+    await optOut(db, 1650, NOW + 86400);
+    expect(await retained()).toEqual(before);
+    expect(await checkSamples(saved)).toMatchObject({ withdrawn: [0] });
+    expect(await frozenSample(16200)).toBeUndefined();
+    // A fresh report during withdrawal identifies the sample again.
+    expect((await observe(C.token, [{ ...pages[0]!, op_uid: 1650 }])).status).toBe(202);
+    expect(await sql`select purpose, item, item_uids from overrides where pid = 16200`).toEqual([{ purpose: "attack", item: null, item_uids: null }]);
+  });
+
+  it("checks PID zero bodies as opening text in both ordinary and hot replies", async () => {
+    const page = thread(6820, 479, "测试主楼", [reply(0, 6821, 0, "主楼正文"), reply(68201, 6822, 1, "BLG 加油")],
+      [boxed(reply(0, 6821, 0, "主楼热评")), boxed(reply(68203, 6823, 2, "普通热评"))]);
+    const read = async () => ((await (await op("GET", "/replies/68201")).json()) as { slice: Slice }).slice;
+    const initial = { ...page, op_uid: null, op_excerpt: "" };
+    for (const t of [A, B]) expect((await observe(t.token, [initial])).status).toBe(202);
+    const stale = await read();
+    expect(stale.floors[0]!.pid).toBe(0);
+    await optOut(db, 6824, NOW + 86400);
+    expect((await observe(C.token, [{ ...page, op_uid: 6824 }])).status).toBe(202);
+    expect(await checkSamples(stale)).toMatchObject({ withdrawn: [0] });
+    expect((await read()).floors.map(f => f.pid)).toEqual([68201]);
+    await worker.runOnce();
+    expect(asked("hot")).toContain("普通热评");
+    expect(asked("hot")).not.toContain("主楼热评");
+    expect(classifier.requests.some(r => r.user.includes("主楼正文"))).toBe(false);
   });
 
   it.each(["first", "later", "unrelated"])("limits PID zero to the opening in its own thread: %s", async order => {

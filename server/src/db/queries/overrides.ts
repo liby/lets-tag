@@ -3,7 +3,7 @@ import type { Quorum } from "../../config.ts";
 import { sliceContext } from "../../slice.ts";
 import type { Db, Tx } from "../client.ts";
 import { feedback, classifications, overrides, posts, userCards } from "../schema.ts";
-import { dropWithdrawnItems, optedOut, optedOutAmong, sampleRevision, withdrawnContexts, withdrawnItem } from "./installs.ts";
+import { availableItem, dropWithdrawnItems, optedOut, optedOutAmong, sampleRevision, withdrawnContexts } from "./installs.ts";
 import { postWinners } from "./observations.ts";
 
 /** Labeled slices kept past the text purge. Higher = a larger labeled set, and more text kept longer. */
@@ -154,7 +154,7 @@ export async function drawReplies(db: Db, quorum: Quorum, n: number, classifiedB
  * hold one.
  */
 export async function labeledSet(db: Db) {
-  const kept = and(isNotNull(overrides.item), not(withdrawnItem(db)));
+  const kept = availableItem(db);
   const items = await db
     .select({
       pid: overrides.pid,
