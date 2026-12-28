@@ -18,6 +18,8 @@ export interface Floor {
   lou: number | null;
   /** `A`, `B`… per slice, so no uid or nickname reaches a model. */
   author: string;
+  /** The quoting version for a context floor. Older frozen slices have only the target's hash. */
+  quotingHash?: string;
   /** `uids`: every author named for the quote, one when known; like `uid`, never shown to a classifier. */
   quote: { ref: string | null; uids: number[]; text: string; images: string[] } | null;
   text: string;
@@ -32,6 +34,8 @@ export interface Floor {
  * asks only whether the title makes a claim.
  */
 export interface Slice {
+  /** Only on a copy read from the labeled set. Never part of the stored text or the model input. */
+  frozen?: { pid: number; hash: string; revision: string };
   kind: "reply" | "hot" | "title";
   tid: number;
   fid: number;
@@ -49,6 +53,15 @@ export interface Slice {
 /** Every author whose words `s` shows, as far as anyone named them: its floors', their quotes' and the opening post's. */
 export function sliceAuthors(s: Slice): number[] {
   return [...new Set([...s.opUids, ...s.floors.flatMap((f) => [f.uid, ...(f.quote?.uids ?? [])])])];
+}
+
+/** Look up later attributions without sending the text back to the server. */
+export function sliceContext(s: Slice) {
+  return {
+    ...(s.frozen && { frozen: s.frozen }),
+    tid: s.opExcerpt !== null || s.opUids.length || s.floors.some(f => f.pid === 0) ? s.tid : null,
+    quotes: s.floors.flatMap(f => f.quote ? [{ pid: f.pid, uid: f.uid, hash: f.target?.contentHash ?? f.quotingHash ?? null }] : []),
+  };
 }
 
 /**
@@ -167,6 +180,7 @@ export function replySlice(g: Glossary, t: ThreadHead, rows: FloorRow[], targets
       uid: r.uid,
       lou: r.lou,
       author: alias(r.uid),
+      ...(!target && r.quotedText !== null ? { quotingHash: r.contentHash } : {}),
       quote: r.quotedText === null ? null : { ref: (r.quotedPid !== null && refOf.get(r.quotedPid)) || null, uids: r.quotedUids, text: r.quotedText, images: r.quotedImages },
       text: r.ownText,
       images: r.images,

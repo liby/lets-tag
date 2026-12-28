@@ -1,8 +1,9 @@
 import { and, count, desc, eq, exists, isNotNull, ne, not, notInArray, or, sql } from "drizzle-orm";
 import type { Quorum } from "../../config.ts";
+import { sliceContext } from "../../slice.ts";
 import type { Db, Tx } from "../client.ts";
 import { feedback, classifications, overrides, posts, userCards } from "../schema.ts";
-import { anyOptedOut, lockFrozenItems, optedOut, optedOutAmong } from "./installs.ts";
+import { availableItem, dropWithdrawnItems, optedOut, optedOutAmong, sampleRevision, withdrawnContexts } from "./installs.ts";
 import { postWinners } from "./observations.ts";
 
 /** Labeled slices kept past the text purge. Higher = a larger labeled set, and more text kept longer. */
@@ -11,7 +12,7 @@ export const MAX_ITEMS = 1000;
 export type OverrideRow = typeof overrides.$inferInsert;
 
 /** The winning version of `pid`, null when none reached quorum. */
-export async function winnerOf(db: Db, quorum: Quorum, pid: number): Promise<{ pid: number; contentHash: string; tid: number; uid: number } | null> {
+export async function winnerOf(db: Db | Tx, quorum: Quorum, pid: number): Promise<{ pid: number; contentHash: string; tid: number; uid: number } | null> {
   const [w] = await postWinners(
     db.selectDistinctOn([posts.pid], { pid: posts.pid, contentHash: posts.contentHash, tid: posts.tid, uid: posts.uid }).from(posts).$dynamic(),
     quorum,
@@ -21,7 +22,7 @@ export async function winnerOf(db: Db, quorum: Quorum, pid: number): Promise<{ p
 }
 
 /** The author of stored reply version (`pid`, `contentHash`), or null when no reader reported that version. */
-export async function versionAuthor(db: Db, pid: number, contentHash: string): Promise<number | null> {
+export async function versionAuthor(db: Tx, pid: number, contentHash: string): Promise<number | null> {
   const [row] = await db.select({ uid: posts.uid }).from(posts).where(and(eq(posts.pid, pid), eq(posts.contentHash, contentHash))).limit(1);
   return row?.uid ?? null;
 }
@@ -81,18 +82,17 @@ export async function replyDetail(db: Db, pid: number) {
  * Replaces the reading of one reply version; a classifier never writes here. `row.item` is frozen only while the
  * labeled set has room and no one in it has opted out; returns whether it was.
  */
-export async function saveOverride(db: Db, row: OverrideRow): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    let freeze = row.item !== null;
-    if (freeze) {
-      await lockFrozenItems(tx);
-      const others = and(isNotNull(overrides.item), or(ne(overrides.pid, row.pid), ne(overrides.contentHash, row.contentHash)));
-      const [held] = await tx.select({ n: count() }).from(overrides).where(others);
-      freeze = held!.n < MAX_ITEMS && (await optedOutAmong(tx, row.itemUids ?? [])).size === 0;
-    }
-    await saveRow(tx, freeze ? row : { ...row, item: null, itemUids: null });
-    return freeze;
-  });
+export async function saveOverride(tx: Tx, row: OverrideRow): Promise<boolean> {
+  let freeze = false;
+  if (row.item) {
+    const others = and(isNotNull(overrides.item), or(ne(overrides.pid, row.pid), ne(overrides.contentHash, row.contentHash)));
+    const [held] = await tx.select({ n: count() }).from(overrides).where(others);
+    freeze = held!.n < MAX_ITEMS && (await optedOutAmong(tx, row.itemUids ?? [])).size === 0 && (await withdrawnContexts(tx, [sliceContext(row.item)])).length === 0;
+  }
+  // Reconcile any legacy sample before a correction advances its timestamp without replacing its text.
+  if (!freeze) await dropWithdrawnItems(tx);
+  await saveRow(tx, freeze ? row : { ...row, item: null, itemUids: null });
+  return freeze;
 }
 
 async function saveRow(tx: Tx, row: OverrideRow): Promise<void> {
@@ -154,7 +154,7 @@ export async function drawReplies(db: Db, quorum: Quorum, n: number, classifiedB
  * hold one.
  */
 export async function labeledSet(db: Db) {
-  const kept = and(isNotNull(overrides.item), not(anyOptedOut(db, overrides.itemUids)));
+  const kept = availableItem(db);
   const items = await db
     .select({
       pid: overrides.pid,
@@ -164,6 +164,7 @@ export async function labeledSet(db: Db) {
       sarcasm: overrides.sarcasm,
       source: overrides.source,
       item: overrides.item,
+      revision: sampleRevision,
     })
     .from(overrides)
     .where(kept);
@@ -180,7 +181,12 @@ export async function labeledSet(db: Db) {
     })
     .from(classifications)
     .innerJoin(overrides, and(eq(overrides.pid, classifications.pid), eq(overrides.contentHash, classifications.contentHash), kept));
-  return { items, classifications: js };
+  return {
+    items: items.map(({ item, revision, ...row }) => ({
+      ...row, item: { ...item!, frozen: { pid: row.pid, hash: row.contentHash, revision } },
+    })),
+    classifications: js,
+  };
 }
 
 export function visibleCards(db: Db, uid?: number) {

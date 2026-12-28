@@ -6,18 +6,18 @@ import { MAX_AGE_SEC } from "./aggregate.ts";
 import { AnswerError, PURPOSES, STANCE_OPTIONS } from "./answers.ts";
 import { classifierRank, classifiersAtLeast } from "./classifiers.ts";
 import type { Config } from "./config.ts";
-import type { Db } from "./db/client.ts";
-import { optedOutAmong } from "./db/queries/installs.ts";
+import type { Db, Tx } from "./db/client.ts";
+import { optedOutAmong, withdrawnContexts, withFrozenItems } from "./db/queries/installs.ts";
 import { addClassification } from "./db/queries/classifications.ts";
 import { deleteOverride, drawReplies, labeledSet, replyDetail, reportedLabels, saveOverride, userDetail, versionAuthor, visibleCards, winnerOf } from "./db/queries/overrides.ts";
-import { threadContexts, threadFloors } from "./db/queries/threads.ts";
+import { headOf, singleReplies, threadContexts, threadFloors } from "./db/queries/threads.ts";
 import { replyRows } from "./db/queries/cards.ts";
 import type { Glossary } from "./glossary.ts";
 import { sameSig } from "./pow.ts";
 import { parseReplies, PROMPT_VER } from "./prompt.ts";
 import type { RateLimiter } from "./ratelimit.ts";
-import { authorsKnown, replySlice, sliceAuthors, targetOf, type Slice } from "./slice.ts";
-import { headOf, replyWork } from "./worker.ts";
+import { authorsKnown, sliceAuthors, targetOf, type Slice } from "./slice.ts";
+import { replyWork } from "./worker.ts";
 
 const HOUR = 3600_000;
 /** Failed operator logins per IP. Higher = more guesses at the token. */
@@ -31,6 +31,7 @@ const MAX_DRAW = 200;
 const DRAW_BATCHES = 10;
 /** Reply versions one work request can exclude: a run's worth of targets. */
 export const MAX_EXCLUDE = 5000;
+export const MAX_OPTOUT_UIDS = 1000;
 /** A classified slice with its output; floors of MAX_FLOORS full replies fit well within it. */
 const CLASSIFICATION_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -103,17 +104,11 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
     return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
   };
   /** The reply's winning version and a one-target slice of it; null when no version reached quorum, `slice` null when its text is gone or it names no one. */
-  const sliceOf = async (pid: number) => {
-    const w = await winnerOf(db, config.quorum, pid);
+  const sliceOf = async (pid: number, connection: Db | Tx = db) => {
+    const w = await winnerOf(connection, config.quorum, pid);
     if (!w) return null;
-    const [contexts, floors] = await Promise.all([threadContexts(db, config.quorum, [w.tid]), threadFloors(db, config.quorum, [w.tid])]);
-    const context = contexts.get(w.tid);
-    const head = context && headOf(w.tid, context);
-    const rows = floors.get(w.tid) ?? [];
-    const row = rows.find((r) => r.pid === pid && r.contentHash === w.contentHash);
-    if (!head || !row) return { winner: w, slice: null };
-    const slice = replySlice(glossary, head, rows, [row]);
-    return { winner: w, slice: slice.floors.some((f) => f.target?.candidates.length) ? slice : null };
+    const slices = await singleReplies(connection, config.quorum, glossary, [w]);
+    return { winner: w, slice: slices.get(pid) ?? null };
   };
 
   app.post("/work", async (c) => {
@@ -176,9 +171,15 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
 
   // A local classifier checks a slice's authors right before sending it: they can opt out after it was handed out.
   app.post("/optouts", async (c) => {
-    const body = z.object({ uids: z.array(z.number().int()).max(1000) }).safeParse(await c.req.json().catch(() => null));
+    const id = z.number().int();
+    const quote = z.object({ pid: id, uid: id, hash: z.string().nullable() });
+    const frozen = z.object({ pid: id, hash: z.string(), revision: z.string() });
+    const context = z.object({ tid: id.nullable(), quotes: z.array(quote), frozen: frozen.optional() });
+    const body = z.object({ uids: z.array(id).max(MAX_OPTOUT_UIDS), contexts: z.array(context).max(MAX_OPTOUT_UIDS).optional() }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "bad_request" }, 400);
-    return c.json({ opted_out: [...(await optedOutAmong(db, body.data.uids))] });
+    const { contexts, uids } = body.data;
+    const withdrawn = contexts && await withdrawnContexts(db, contexts);
+    return c.json({ opted_out: [...(await optedOutAmong(db, uids))], withdrawn });
   });
 
   app.get("/replies/:pid", async (c) => {
@@ -196,28 +197,31 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
     const o = body.data;
     const unknown = o.stances.find((s) => !glossary.entities[s.key]);
     if (unknown) return c.json({ error: "unknown_entity", key: unknown.key }, 400);
-    const current = await sliceOf(pid);
-    if (!current) return c.json({ error: "not_found" }, 404);
-    const contentHash = o.content_hash;
-    const uid = await versionAuthor(db, pid, contentHash);
-    if (uid === null) return c.json({ error: "unknown_version" }, 404);
-    if (o.item !== undefined && JSON.stringify(o.item) !== JSON.stringify(current.slice)) return c.json({ error: "stale_item" }, 409);
-    // The slice can be frozen only for the version it shows.
-    const freeze = contentHash === current.winner.contentHash && current.slice && authorsKnown(current.slice) ? current.slice : null;
-    const frozen = await saveOverride(db, {
-      pid,
-      contentHash,
-      uid,
-      stances: o.stances.map((s) => ({ key: s.key, name: glossary.entities[s.key]!.name, stance: s.stance })),
-      purpose: o.purpose ?? null,
-      sarcasm: o.sarcasm ?? null,
-      source: o.source,
-      by: o.by,
-      note: o.note ?? null,
-      item: freeze,
-      itemUids: freeze ? sliceAuthors(freeze) : null,
+    // Build the sample under the same lock that protects its authors until the write commits.
+    return withFrozenItems(db, async tx => {
+      const current = await sliceOf(pid, tx);
+      if (!current) return c.json({ error: "not_found" }, 404);
+      const contentHash = o.content_hash;
+      const uid = await versionAuthor(tx, pid, contentHash);
+      if (uid === null) return c.json({ error: "unknown_version" }, 404);
+      if (o.item !== undefined && JSON.stringify(o.item) !== JSON.stringify(current.slice)) return c.json({ error: "stale_item" }, 409);
+      // The slice can be frozen only for the version it shows.
+      const freeze = contentHash === current.winner.contentHash && current.slice && authorsKnown(current.slice) ? current.slice : null;
+      const frozen = await saveOverride(tx, {
+        pid,
+        contentHash,
+        uid,
+        stances: o.stances.map((s) => ({ key: s.key, name: glossary.entities[s.key]!.name, stance: s.stance })),
+        purpose: o.purpose ?? null,
+        sarcasm: o.sarcasm ?? null,
+        source: o.source,
+        by: o.by,
+        note: o.note ?? null,
+        item: freeze,
+        itemUids: freeze ? sliceAuthors(freeze) : null,
+      });
+      return c.json({ pid, content_hash: contentHash, frozen });
     });
-    return c.json({ pid, content_hash: contentHash, frozen });
   });
 
   app.delete("/overrides/:pid", async (c) => {
@@ -258,10 +262,11 @@ export function operatorRoutes({ db, config, glossary, limiter, ip }: OpDeps): H
     for (let batch = 0; slices.length < n && batch < DRAW_BATCHES; batch++) {
       const drawn = await drawReplies(db, config.quorum, (n - slices.length) * 2, body.data.classified_by ?? null, glossary.version, drawnPids);
       if (drawn.length === 0) break;
+      const candidates = await singleReplies(db, config.quorum, glossary, drawn);
       for (const d of drawn) {
         if (slices.length >= n) break;
         drawnPids.push(d.pid);
-        const s = (await sliceOf(d.pid))?.slice;
+        const s = candidates.get(d.pid);
         // A label is kept for evaluation only with the slice it was made from, which needs every author it shows known.
         if (!s) skipped.no_slice++;
         else if (s.opUids.length !== 1) {

@@ -2,7 +2,7 @@ import { AnswerError } from "./answers.ts";
 import { classifierRank, classifiersAtLeast } from "./classifiers.ts";
 import type { Quorum } from "./config.ts";
 import { loggable, type Db } from "./db/client.ts";
-import { optedOutAmong } from "./db/queries/installs.ts";
+import { optedOutAmong, withdrawnContexts } from "./db/queries/installs.ts";
 import {
   addHotClassification,
   addClassification,
@@ -21,11 +21,11 @@ import {
   type Scope,
   type Versions,
 } from "./db/queries/classifications.ts";
-import { threadContexts, threadFloors, type ThreadContext } from "./db/queries/threads.ts";
+import { headOf, threadContexts, threadFloors, type ThreadContext } from "./db/queries/threads.ts";
 import type { Glossary } from "./glossary.ts";
 import { ClassifierHttpError, type OnlineClassifier } from "./claude.ts";
 import { HOT_PROMPT_VER, parseHot, parseReplies, parseTitle, PROMPT_VER, render } from "./prompt.ts";
-import { hotSlice, MAX_TARGETS, replySlice, sliceAuthors, targetOf, titleSlice, type FloorRow, type Slice, type ThreadHead } from "./slice.ts";
+import { hotSlice, MAX_TARGETS, replySlice, sliceAuthors, sliceContext, targetOf, titleSlice, type FloorRow, type Slice } from "./slice.ts";
 
 const CONCURRENCY = 4;
 /** Windows of pending replies, each enough for `limit` slices, looked through per pass: many are skipped or confirmed without asking. */
@@ -67,7 +67,7 @@ export async function pool<T>(items: T[], n: number, fn: (item: T) => Promise<vo
 }
 
 /** Map.groupBy, which the es2023 target does not type. */
-function groupBy<T, K>(items: T[], key: (x: T) => K): Map<K, T[]> {
+export function groupBy<T, K>(items: T[], key: (x: T) => K): Map<K, T[]> {
   const out = new Map<K, T[]>();
   for (const x of items) {
     const list = out.get(key(x));
@@ -76,9 +76,6 @@ function groupBy<T, K>(items: T[], key: (x: T) => K): Map<K, T[]> {
   }
   return out;
 }
-
-export const headOf = (tid: number, t: ThreadContext): ThreadHead | null =>
-  t.subject !== null && t.subjectHash !== null ? { tid, fid: t.fid, subject: t.subject, subjectHash: t.subjectHash, opExcerpt: t.opExcerpt, opUids: t.opUids } : null;
 
 const failureKey = (kind: string, ids: (number | string)[]) => `${kind}:${ids.join(":")}`;
 
@@ -89,6 +86,7 @@ export class Worker {
   private deps: WorkerDeps;
   private versions: Versions;
   private atLeast: string[];
+  private withdrawals = 0;
 
   constructor(deps: WorkerDeps) {
     this.deps = deps;
@@ -116,12 +114,24 @@ export class Worker {
     const { db, classifier, budget = {} } = this.deps;
     const r = render(s, null);
     const authors = sliceAuthors(s);
+    const context = sliceContext(s);
     for (let attempt = 1; ; attempt++) {
       const id = await reserveRequest(db, classifier.id, classifier.maxUsd(r), budget);
       if (id === null) throw new BudgetSpent();
-      if ((await optedOutAmong(db, authors)).size) {
+      try {
+        // A sibling can detect a newly attributed author while this request still has an older result.
+        let before;
+        do {
+          before = this.withdrawals;
+          if ((await withdrawnContexts(db, [context])).length || (await optedOutAmong(db, authors)).size) {
+            this.withdrawals++;
+            throw new AuthorOptedOut();
+          }
+        } while (before !== this.withdrawals);
+      } catch (e) {
+        // Nothing has been dispatched, even if the database check itself failed.
         await dropRequest(db, id);
-        throw new AuthorOptedOut();
+        throw e;
       }
       try {
         const answer = await classifier.ask(r);

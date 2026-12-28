@@ -1,15 +1,20 @@
 // Runs against a real Postgres when TEST_DATABASE_URL is set; each run uses its own database and drops it afterwards.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { inspect } from "node:util";
 import { HOT_MAX, labelText, solvePow, ReadTokenResponse, STYLE_TEXT, UsersResponse, UserWords, type HotObservation, type ObserveRequest, type ReplyObservation, type ThreadHot } from "@lets-tag/shared";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { contextOf, digest } from "../scripts/compare.ts";
 import { MAX_AGE_SEC } from "../src/aggregate.ts";
 import { createApp } from "../src/app.ts";
 import type { Config } from "../src/config.ts";
 import { close, connect, migrate, type Db } from "../src/db/client.ts";
-import { replyRows } from "../src/db/queries/cards.ts";
+import { auditSnapshot, replyRows } from "../src/db/queries/cards.ts";
 import { pendingReplies } from "../src/db/queries/classifications.ts";
-import { optOut } from "../src/db/queries/installs.ts";
+import { optOut, withFrozenItems } from "../src/db/queries/installs.ts";
 import { confirmedPids, verifyNames } from "../src/db/queries/observations.ts";
 import { saveOverride } from "../src/db/queries/overrides.ts";
 import { purgeExpired } from "../src/db/queries/retention.ts";
@@ -19,7 +24,7 @@ import { ClassifierHttpError, type OnlineClassifier, type Usage } from "../src/c
 import { issueChallenge, issueReadToken, issueToken } from "../src/pow.ts";
 import { RateLimiter } from "../src/ratelimit.ts";
 import { HOT_PROMPT_VER, PROMPT_VER, type Rendered } from "../src/prompt.ts";
-import type { Slice } from "../src/slice.ts";
+import { sliceAuthors, sliceContext, type Slice } from "../src/slice.ts";
 import { TableStore } from "../src/table.ts";
 import { Worker } from "../src/worker.ts";
 import { vocabulary } from "../src/words.ts";
@@ -398,6 +403,25 @@ describe.skipIf(!url)("server with Postgres", () => {
     expect(h.hot.find((r) => r.pid === 1004)).toMatchObject({ classified: true, toward_op: null, side: null });
   });
 
+  it("scopes the audit to visible authors and distinguishes observed from qualified names", async () => {
+    const post = { ...thread(930, 479, "测试", [reply(9301, 1931, 1, "测试甲"), reply(9302, 1932, 2, "测试乙")]), op_uid: 1931 };
+    const named = { ...post, op_name: "虚构甲" };
+    await observe(A.token, [named]);
+    await observe(B.token, [post]);
+    const read = (uids: number[] | "all" = [1931]) => auditSnapshot(db, config.quorum, NOW - MAX_AGE_SEC, glossary.version, uids);
+    const first = await read();
+    expect(first.rows.map(r => r.pid)).toEqual([9301]);
+    expect(first.seen.has(1931)).toBe(true);
+    expect(first.qualified.has(1931)).toBe(false);
+    await observe(B.token, [named]);
+    expect((await read()).qualified.has(1931)).toBe(true);
+    const full = async () => (await read("all")).rows.some(r => r.uid === 1931);
+    expect(await full()).toBe(true);
+    await optOut(db, 1931, NOW + 86400);
+    expect(await full()).toBe(false);
+    expect(await read()).toMatchObject({ rows: [], seen: new Set() });
+  });
+
   it("keeps whether a reply's own words held a picture, past the text purge", async () => {
     const pictured = thread(900, 479, "看图", [reply(9001, 991, 1, "BLG 这样说：\n[图片]"), reply(9002, 992, 2, "BLG 加油")]);
     for (const t of [A, B]) await observe(t.token, [pictured]);
@@ -598,6 +622,20 @@ describe.skipIf(!url)("server with Postgres", () => {
     delete classifier.respond["BLG 跟着说"];
   });
 
+  it("rechecks a quote attributed to a withdrawn author during backoff", async () => {
+    const quoting = reply(6551, 1260, 1, "BLG 再看", { quoted: { pid: 6550, uid: 1261, text: "引用片段", images: [] } });
+    for (const t of [A, B]) await observe(t.token, [thread(655, 479, "BLG 稳了吗", [quoting])]);
+    classifier.respond["BLG 再看"] = new ClassifierHttpError(500, "");
+    const retry = newWorker({ sleep: async () => {
+      await observe(C.token, [thread(657, 479, "闲聊", [reply(6550, 1262, 1, "引用片段")])]);
+      await optOut(db, 1262, NOW + 86400);
+    } });
+    classifier.requests.length = 0;
+    await retry.runOnce();
+    delete classifier.respond["BLG 再看"];
+    expect(asked("reply").filter(t => t === "BLG 再看")).toHaveLength(1);
+  });
+
   it("asks about a title only once its thread has a hot reply readers see", async () => {
     const quiet = reply(6561, 1258, 1, "BLG 还行");
     for (const t of [A, B]) await observe(t.token, [thread(656, 479, "BLG 怎么样", [quiet])]);
@@ -746,7 +784,7 @@ describe.skipIf(!url)("server with Postgres", () => {
       expect(await sql`select item from overrides where pid = 12101`).toEqual([{ item: null }]);
       // A correction whose slice was built before the opt-out went through keeps no slice.
       const late = { pid: 12101, contentHash: builtHash, uid: 1211, stances: [], purpose: null, sarcasm: null, source: "random" as const, by: "tester", note: null };
-      expect(await saveOverride(db, { ...late, item: built, itemUids: [1211, 1210] })).toBe(false);
+      expect(await withFrozenItems(db, tx => saveOverride(tx, { ...late, item: built, itemUids: [1211, 1210] }))).toBe(false);
       expect(await sql`select item from overrides where pid = 12101`).toEqual([{ item: null }]);
     });
 
@@ -1349,5 +1387,539 @@ describe.skipIf(!url)("server with Postgres", () => {
     await sql`update optouts set expires_at = now() - interval '1 minute' where uid = ${uid}`;
     await generate();
     expect((await readWords(uid)).words.map((w) => w.text)).toEqual(["打野", "上单"]);
+  });
+
+  const frozenSample = async (pid: number) => {
+    const gold = await (await op("GET", "/gold")).json() as { items: { pid: number; item: Slice }[] };
+    return gold.items.find(i => i.pid === pid)?.item;
+  };
+  const checkSamples = async (...items: Slice[]) => {
+    const res = await op("POST", "/optouts", { uids: items.flatMap(sliceAuthors), contexts: items.map(sliceContext) });
+    expect(res.status).toBe(200);
+    return res.json();
+  };
+
+  it.each([
+    [1600, "quote", "later"], [1601, "opening post", "later"], [1602, "quote", "first"],
+    [1603, "opening post", "first"], [1604, "opening post", "concurrent"], [1605, "quote", "concurrent"],
+    [1606, "hot", "later"], [1607, "hot", "first"], [1608, "hot", "concurrent"],
+    [1609, "other quote", "later"], [1612, "other quote", "first"], [1613, "other quote", "concurrent"],
+  ] as const)("checks later attributions on frozen samples: %i %s, withdrawal %s", async (tid, kind, order) => {
+    const pid = tid * 10;
+    const row = reply(pid, pid + 1, 1, "BLG 加油", { quoted: { pid: pid + 2, uid: pid + 3, text: "引用", images: [] } });
+    const page = thread(tid, 479, "测试", [row]);
+    for (const t of [A, B]) await observe(t.token, [page]);
+    const { slice } = await (await op("GET", `/replies/${pid}`)).json() as { slice: Slice };
+    const contentHash = slice.floors[0]!.target!.contentHash;
+    const label = { source: "random" as const, by: "tester", stances: [] };
+    expect(await (await op("PUT", `/overrides/${pid}`, { ...label, content_hash: contentHash })).json()).toMatchObject({ frozen: true });
+    const uid = pid + 4;
+    const saved = (await frozenSample(pid))!;
+    const source = reply(pid + 2, uid, 1, "引用");
+    const later = kind === "opening post" ? { ...page, op_uid: uid }
+      : kind === "other quote" ? thread(pid, 479, "别处", [reply(pid + 5, pid + 6, 1, "转引", { quoted: { ...row.quoted!, uid } })])
+      : kind === "hot" ? { ...page, hot: [boxed(source)] } : thread(pid, 479, "另一个帖子", [source]);
+    const withdraw = () => optOut(db, uid, NOW + 86400);
+    if (order === "first") await withdraw();
+    const [report] = await Promise.all([observe(C.token, [later]), order === "concurrent" && withdraw()]);
+    expect(report.status).toBe(202);
+    if (order === "later") await withdraw();
+    const uids = sliceAuthors(slice);
+    expect(await checkSamples(slice, saved)).toEqual({ opted_out: [], withdrawn: [0, 1] });
+    const live = (await (await op("GET", `/replies/${pid}`)).json() as { slice: Slice }).slice;
+    if (kind === "opening post") expect(live.opExcerpt).toBeNull();
+    else expect(live.floors.find(f => f.target)!.quote).toBeNull();
+    expect(await frozenSample(pid)).toBeUndefined();
+    expect(await sql`select item, item_uids, stances from overrides where pid = ${pid}`).toEqual([{ item: null, item_uids: null, stances: [] }]);
+    expect(await withFrozenItems(db, tx => saveOverride(tx, { ...label, pid, contentHash, uid: row.uid, item: slice, itemUids: uids }))).toBe(false);
+    await sql`update optouts set expires_at = now() - interval '1 minute' where uid = ${uid}`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await frozenSample(pid)).toBeUndefined();
+    expect(await checkSamples(saved)).toEqual({ opted_out: [], withdrawn: [0] });
+  });
+
+  it.each([
+    [1660, "active withdrawal"], [1661, "later withdrawal"], [1662, "original author after expiry"], [1663, "fresh label"],
+  ] as const)("withholds an unmatched opening without an excerpt until a withdrawal is identified or the sample is replaced: %i %s", async (tid, scenario) => {
+    const pid = tid * 10;
+    const page = { ...thread(tid, 479, "测试", [
+      reply(pid, pid + 1, 1, "BLG 加油[图片]", { images: ["https://img.nga.178.com/attachments/example.jpg"] }),
+    ]), op_uid: pid + 2 };
+    for (const t of [A, B]) await observe(t.token, [page]);
+    const read = async () => ((await (await op("GET", `/replies/${pid}`)).json()) as { slice: Slice }).slice;
+    const slice = await read();
+    const label = { source: "case", by: "tester", purpose: "attack", stances: [], content_hash: slice.floors[0]!.target!.contentHash };
+    expect(await (await op("PUT", `/overrides/${pid}`, label)).json()).toMatchObject({ frozen: true });
+    const saved = (await frozenSample(pid))!;
+    const stored = async () => (await sql`select purpose, item, item_uids from overrides where pid = ${pid}`)[0]!;
+    const original = await stored();
+    const held = { ...original, item: { ...slice, openingUnverified: true } };
+    const erased = { purpose: "attack", item: null, item_uids: null };
+    const empty = { ...page, op_excerpt: "", replies: [] };
+    expect((await observe(C.token, [empty])).status).toBe(202);
+    expect(await frozenSample(pid)).toEqual(saved);
+    const expire = async () => {
+      await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = ${tid}`;
+      await purgeExpired(db, NOW, glossary.version);
+    };
+    const active = scenario === "active withdrawal";
+    if (active) await optOut(db, tid, NOW + 86400);
+    if (scenario === "original author after expiry") await expire();
+    const report = scenario === "original author after expiry" ? empty : { ...empty, op_uid: tid };
+    expect((await observe(C.token, [report])).status).toBe(202);
+    expect(await stored()).toEqual(active ? erased : held);
+    expect(await frozenSample(pid)).toBeUndefined();
+    expect(await checkSamples(slice, saved)).toMatchObject({ withdrawn: [0, 1] });
+    expect((await op("PUT", `/overrides/${pid}`, { ...label, item: slice })).status).toBe(409);
+    expect(await (await op("PUT", `/overrides/${pid}`, label)).json()).toMatchObject({ frozen: false });
+    expect(await sql`select uid from thread_fields where tid = ${tid} and uid = ${tid}`).toHaveLength(0);
+    await expire();
+    expect(await stored()).toEqual(active ? erased : held);
+    expect(await checkSamples(saved)).toMatchObject({ withdrawn: [0] });
+    expect(await sql`select uid from thread_fields where tid = ${tid} and observers = '{}'`).toHaveLength(0);
+    if (scenario === "later withdrawal") {
+      await optOut(db, tid, NOW + 86400);
+      expect(await stored()).toEqual(held);
+      expect((await observe(C.token, [report])).status).toBe(202);
+      expect(await stored()).toEqual(erased);
+    } else if (scenario === "original author after expiry") {
+      await optOut(db, page.op_uid, NOW + 86400);
+      expect(await stored()).toEqual(erased);
+    } else if (scenario === "fresh label") {
+      expect((await observe(A.token, [page])).status).toBe(202);
+      expect(await frozenSample(pid)).toBeUndefined();
+      const item = await read();
+      expect(await (await op("PUT", `/overrides/${pid}`, { ...label, item })).json()).toMatchObject({ frozen: true });
+      expect(await stored()).toEqual(original);
+      expect(await checkSamples(saved, (await frozenSample(pid))!)).toMatchObject({ withdrawn: [0] });
+    }
+  });
+
+  it("reconciles a legacy withdrawal before deleting it without rejecting a later attribution", async () => {
+    for (const tid of [1670, 1671]) {
+      const pid = tid * 10;
+      const page = thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油", { quoted: { pid: pid + 2, uid: pid + 3, text: "引用", images: [] } })]);
+      for (const t of [A, B]) await observe(t.token, [page]);
+      const { slice } = await (await op("GET", `/replies/${pid}`)).json() as { slice: Slice };
+      const body = { source: "random", by: "tester", purpose: "attack", stances: [], content_hash: slice.floors[0]!.target!.contentHash };
+      expect(await (await op("PUT", `/overrides/${pid}`, body)).json()).toMatchObject({ frozen: true });
+      await observe(C.token, [thread(pid, 479, "测试", [reply(pid + 2, 1679, 1, "引用")])]);
+    }
+    // Both samples predate expiry. Only the first had a known link while the withdrawal was active.
+    await sql`update posts set first_seen = now() - interval '2 hours' where pid in (16700,16702,16710)`;
+    await sql`update overrides set updated_at = now() - interval '2 hours' where pid in (16700,16710)`;
+    await sql`insert into optouts (uid, expires_at) values (1679, now() - interval '1 minute')`;
+    expect(await frozenSample(16700)).toBeUndefined();
+    const control = (await frozenSample(16710))!;
+    expect(control).toBeDefined();
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select uid from optouts where uid = 1679`).toHaveLength(0);
+    expect(await sql`select purpose, item, item_uids from overrides where pid = 16700`).toEqual([{ purpose: "attack", item: null, item_uids: null }]);
+    expect(await frozenSample(16710)).toEqual(control);
+  });
+
+  it.each(["after expiry", "still known"])("keeps a sample while the opening report does not require erasure: %s", async scenario => {
+    const tid = scenario === "after expiry" ? 1680 : 1681;
+    const pid = tid * 10;
+    const page = thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油")]);
+    for (const t of [A, B]) await observe(t.token, [page]);
+    const { slice } = await (await op("GET", `/replies/${pid}`)).json() as { slice: Slice };
+    const body = { source: "random", by: "tester", stances: [], content_hash: slice.floors[0]!.target!.contentHash };
+    expect(await (await op("PUT", `/overrides/${pid}`, body)).json()).toMatchObject({ frozen: true });
+    await sql`update overrides set updated_at = now() - interval '2 hours' where pid = ${pid}`;
+    const saved = (await frozenSample(pid))!;
+    const report = { ...page, op_uid: tid };
+    if (scenario === "after expiry") {
+      await sql`insert into optouts (uid, expires_at) values (${tid}, now() - interval '1 minute')`;
+    } else {
+      expect((await observe(C.token, [report])).status).toBe(202);
+      await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = ${tid} and uid = ${tid}`;
+    }
+    expect((await observe(C.token, [{ ...report, op_excerpt: "另一个版本" }])).status).toBe(202);
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select uid from thread_fields where tid = ${tid} and uid = ${tid}`).toEqual([{ uid: String(tid) }]);
+    expect(await checkSamples(saved)).toEqual({ opted_out: [], withdrawn: [] });
+    expect(await frozenSample(pid)).toEqual(saved);
+    await optOut(db, tid, NOW + 86400);
+    expect(await frozenSample(pid)).toBeUndefined();
+  });
+
+  it("withholds a frozen sample without erasing it when a later opening author can no longer be identified", async () => {
+    const pages = [1620, 1621].map(tid => thread(tid, 479, "测试", [
+      reply(tid * 10, tid + 10, 1, "BLG 加油[图片]", { images: ["https://img.nga.178.com/attachments/mon_202612/01/example.jpg"] }),
+    ]));
+    for (const t of [A, B]) expect((await observe(t.token, pages)).status).toBe(202);
+    const label = async (pid: number) => {
+      const { slice } = await (await op("GET", `/replies/${pid}`)).json() as { slice: Slice };
+      const body = { source: "case", by: "tester", stances: [], purpose: "attack", content_hash: slice.floors[0]!.target!.contentHash, item: slice };
+      expect(await (await op("PUT", `/overrides/${pid}`, body)).json()).toMatchObject({ frozen: true });
+      return body;
+    };
+    const original = await label(16200);
+    const stale = (await frozenSample(16200))!;
+    await label(16200);
+    await label(16210);
+    const saved = (await frozenSample(16200))!;
+    const control = (await frozenSample(16210))!;
+    expect(await checkSamples(saved, stale, control)).toMatchObject({ withdrawn: [1] });
+    expect((await observe(C.token, [{ ...pages[0]!, op_uid: 1650 }])).status).toBe(202);
+    expect((await op("PUT", "/overrides/16200", original)).status).toBe(409);
+    const retained = () => sql`select purpose, item - 'openingUnverified' as original, item_uids, updated_at from overrides where pid = 16200`;
+    const before = await retained();
+    expect(before[0]!.original).toEqual(original.item);
+    await sql`update thread_fields set last_seen = now() - interval '31 days' where tid in (1620, 1621)`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select uid from thread_fields where tid in (1620, 1621) and uid is not null`).toHaveLength(0);
+    expect(await retained()).toEqual(before);
+    expect(await checkSamples(saved, control)).toMatchObject({ withdrawn: [0] });
+    expect(await frozenSample(16200)).toBeUndefined();
+    expect(await frozenSample(16210)).toEqual(control);
+    expect((await observe(C.token, [{ ...pages[0]!, op_uid: 1650, op_excerpt: "" }])).status).toBe(202);
+    expect(await retained()).toEqual(before);
+    const sent = classifier.requests.length;
+    await expect(worker["ask"](saved, () => true)).rejects.toThrow();
+    expect(classifier.requests).toHaveLength(sent);
+    await purgeExpired(db, NOW, glossary.version);
+    expect((await observe(A.token, [pages[0]!])).status).toBe(202);
+    await optOut(db, 1650, NOW + 86400);
+    expect(await retained()).toEqual(before);
+    expect(await checkSamples(saved)).toMatchObject({ withdrawn: [0] });
+    expect(await frozenSample(16200)).toBeUndefined();
+    // A fresh report during withdrawal identifies the sample again.
+    expect((await observe(C.token, [{ ...pages[0]!, op_uid: 1650 }])).status).toBe(202);
+    expect(await sql`select purpose, item, item_uids from overrides where pid = 16200`).toEqual([{ purpose: "attack", item: null, item_uids: null }]);
+  });
+
+  it("checks PID zero bodies as opening text in both ordinary and hot replies", async () => {
+    const page = thread(6820, 479, "测试主楼", [reply(0, 6821, 0, "主楼正文"), reply(68201, 6822, 1, "BLG 加油")],
+      [boxed(reply(0, 6821, 0, "主楼热评")), boxed(reply(68203, 6823, 2, "普通热评"))]);
+    const read = async () => ((await (await op("GET", "/replies/68201")).json()) as { slice: Slice }).slice;
+    const initial = { ...page, op_uid: null, op_excerpt: "" };
+    for (const t of [A, B]) expect((await observe(t.token, [initial])).status).toBe(202);
+    const stale = await read();
+    expect(stale.floors[0]!.pid).toBe(0);
+    await optOut(db, 6824, NOW + 86400);
+    expect((await observe(C.token, [{ ...page, op_uid: 6824 }])).status).toBe(202);
+    expect(await checkSamples(stale)).toMatchObject({ withdrawn: [0] });
+    expect((await read()).floors.map(f => f.pid)).toEqual([68201]);
+    await worker.runOnce();
+    expect(asked("hot")).toContain("普通热评");
+    expect(asked("hot")).not.toContain("主楼热评");
+    expect(classifier.requests.some(r => r.user.includes("主楼正文"))).toBe(false);
+  });
+
+  it.each(["first", "later", "unrelated"])("limits PID zero to the opening in its own thread: %s", async order => {
+    const tid = order === "first" ? 1710 : order === "later" ? 1711 : 1712;
+    const pid = tid * 10, uid = pid + 1;
+    const quoted = { pid: 0, uid: null, text: "主楼原话", images: [] };
+    const page = { ...thread(tid, 479, "测试", [reply(pid, uid, 1, "BLG 加油", { quoted })]), op_uid: tid };
+    for (const t of [A, B]) expect((await observe(t.token, [page])).status).toBe(202);
+    const read = async () => ((await (await op("GET", "/replies/" + pid)).json()) as { slice: Slice }).slice;
+    const current = await read();
+    expect(current.floors[0]!.quote?.uids).toEqual([tid]);
+    const label = { source: "random", by: "tester", stances: [], content_hash: current.floors[0]!.target!.contentHash };
+    expect(await (await op("PUT", "/overrides/" + pid, label)).json()).toMatchObject({ frozen: true });
+    const saved = (await frozenSample(pid))!;
+    const stale = { ...current, opUids: [], opExcerpt: null };
+    const other = reply(pid + 2, pid + 3, 2, "转引", { quoted: { ...quoted, uid: pid + 4 } });
+    const later = { ...thread(order === "unrelated" ? tid + 20 : tid, 479, "测试", [other]), op_uid: null, op_excerpt: "" };
+    if (order === "first") await optOut(db, pid + 4, NOW + 86400);
+    expect((await observe(C.token, [later])).status).toBe(202);
+    if (order !== "first") await optOut(db, pid + 4, NOW + 86400);
+    const live = await read();
+    const keep = order === "unrelated";
+    expect(live.floors[0]!.quote?.text ?? null).toBe(keep ? quoted.text : null);
+    expect(live.opExcerpt).toBe(keep ? page.op_excerpt : null);
+    expect(await checkSamples(stale, saved)).toMatchObject({ withdrawn: keep ? [] : [0, 1] });
+    await sql`update optouts set expires_at = now() - interval '1 minute' where uid = ${pid + 4}`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await frozenSample(pid)).toEqual(keep ? saved : undefined);
+    expect(await sql`select item is not null as kept, item_uids is not null as ids, stances from overrides where pid = ${pid}`)
+      .toEqual([{ kept: keep, ids: keep, stances: [] }]);
+  });
+
+  it.each([false, true])("hides a quote without a UID after opening withdrawal, withdrawal first: %s", async first => {
+    const tid = first ? 1720 : 1721, pid = tid * 10;
+    const quoted = { pid: 0, uid: null, text: "楼主原话", images: [] };
+    const page = { ...thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油", { quoted })]), op_uid: tid };
+    if (first) await optOut(db, tid, NOW + 86400);
+    for (const t of [A, B]) expect((await observe(t.token, [page])).status).toBe(202);
+    if (!first) await optOut(db, tid, NOW + 86400);
+    const { slice } = await (await op("GET", "/replies/" + pid)).json() as { slice: Slice };
+    expect(slice).toMatchObject({ opExcerpt: null, opUids: [], floors: [{ quote: null }] });
+    await worker["ask"](slice, () => true);
+    expect(classifier.requests.at(-1)!.user).not.toContain(quoted.text);
+  });
+
+  it("rejects live PID zero quotes across a late attribution and the opening text purge", async () => {
+    const tid = 1730, pid = 17301;
+    const quoted = { pid: 0, uid: null, text: "主楼原话", images: [] };
+    const page = thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油", { quoted })]);
+    const read = async () => ((await (await op("GET", "/replies/" + pid)).json()) as { slice: Slice }).slice;
+    for (const t of [A, B]) await observe(t.token, [{ ...page, op_uid: null, op_excerpt: "" }]);
+    const old = await read();
+    expect(old.floors[0]!.quote?.text).toBe(quoted.text);
+    expect(sliceContext(old).tid).toBeNull();
+    await optOut(db, tid, NOW + 86400);
+    await observe(C.token, [{ ...page, op_uid: tid }]);
+    expect(await checkSamples(old)).toEqual({ opted_out: [], withdrawn: [0] });
+    expect((await read()).floors[0]!.quote).toBeNull();
+    await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = ${tid} and field = 'op_excerpt'`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select uid from thread_fields where tid = ${tid} and field = 'op_excerpt'`).toEqual([{ uid: null }]);
+    expect(await checkSamples(old)).toEqual({ opted_out: [], withdrawn: [0] });
+    expect((await read()).floors[0]!.quote).toBeNull();
+  });
+
+  it.each([0, 1])("invalidates a delayed worker check after a sibling sees a withdrawal: %i", async slow => {
+    const source = 16900 + slow * 100;
+    const pages = [0, 1, 2].map(i => {
+      const tid = source + i * 2;
+      const quoted = i === 2 ? null : { pid: source, uid: source + 7, text: "引用", images: [] };
+      return thread(tid, 479, "测试", [reply(tid * 10, tid + 10, 1, "BLG 加油", { quoted })]);
+    });
+    for (const t of [A, B]) await observe(t.token, pages);
+    const samples = await Promise.all(pages.map(async page =>
+      (await (await op("GET", `/replies/${page.tid * 10}`)).json() as { slice: Slice }).slice));
+    const before = await spent();
+    const sent = classifier.requests.length;
+    let checked!: () => void, release!: () => void;
+    const pending = new Promise<void>(resolve => { checked = resolve; });
+    const resume = new Promise<void>(resolve => { release = resolve; });
+    const queries = await import("../src/db/queries/installs.ts");
+    const original = queries.withdrawnContexts;
+    const delayed = vi.spyOn(queries, "withdrawnContexts").mockImplementationOnce(async (...args) => {
+      const old = await original(...args);
+      checked();
+      await resume;
+      return old;
+    });
+    onTestFinished(() => { delayed.mockRestore(); });
+    const run = (i: number) => worker["ask"](samples[i]!, () => true).then(() => "sent", (e: Error) => e.constructor.name);
+    const stale = run(slow);
+    await pending;
+    try {
+      expect((await observe(C.token, [thread(source + 6, 479, "测试", [reply(source, source + 8, 1, "引用")])])).status).toBe(202);
+      await optOut(db, source + 8, NOW + 86400);
+      expect(await run(1 - slow)).toBe("AuthorOptedOut");
+    } finally {
+      release();
+    }
+    expect(await stale).toBe("AuthorOptedOut");
+    expect(await run(2)).toBe("sent");
+    expect(classifier.requests).toHaveLength(sent + 1);
+    expect(await spent()).toBe(before + 1);
+  });
+
+  it.each(["withdrawnContexts", "optedOutAmong"] as const)("releases the unsent reservation if %s fails", async check => {
+    const page = thread(1630, 479, "测试", [reply(16300, 1631, 1, "BLG 加油")]);
+    for (const t of [A, B]) await observe(t.token, [page]);
+    const { slice } = await (await op("GET", "/replies/16300")).json() as { slice: Slice };
+    const before = await spent();
+    const sent = classifier.requests.length;
+    const query = vi.spyOn(await import("../src/db/queries/installs.ts"), check).mockRejectedValueOnce(new Error("attribution check failed"));
+    onTestFinished(() => { query.mockRestore(); });
+    await expect(worker["ask"](slice, () => true)).rejects.toThrow("attribution check failed");
+    expect(classifier.requests).toHaveLength(sent);
+    expect(await spent()).toBe(before);
+  });
+
+  it("keeps a frozen quote separate from a different version of its context floor", async () => {
+    const quoting = (pid: number) => reply(16100, 1611, 1, "前文", { quoted: { pid, uid: 1612, text: "引用", images: [] } });
+    const target = reply(16101, 1613, 2, "BLG 加油");
+    for (const t of [A, B]) await observe(t.token, [thread(1610, 479, "测试", [quoting(16102), target])]);
+    const { slice } = await (await op("GET", "/replies/16101")).json() as { slice: Slice };
+    const content_hash = slice.floors.find(f => f.target)!.target!.contentHash;
+    const label = { source: "random", by: "tester", stances: [], content_hash };
+    expect(await (await op("PUT", "/overrides/16101", label)).json()).toMatchObject({ frozen: true });
+    // The same context saved by an older server has no version hash.
+    await sql`update overrides set item = item #- '{floors,0,quotingHash}' where pid = 16101`;
+    await observe(C.token, [thread(1610, 479, "测试", [quoting(16103), reply(16103, 1614, 3, "另一个版本")])]);
+    await optOut(db, 1614, NOW + 86400);
+    const saved = (await frozenSample(16101))!;
+    expect(saved.floors[0]!.quotingHash).toBeUndefined();
+    expect(await checkSamples(slice, saved)).toMatchObject({ withdrawn: [] });
+    expect(await sql`select item is not null as kept from overrides where pid = 16101`).toEqual([{ kept: true }]);
+    await observe(C.token, [thread(1610, 479, "测试", [reply(16102, 1615, 4, "引用")])]);
+    await optOut(db, 1615, NOW + 86400);
+    expect(await checkSamples(slice, saved)).toMatchObject({ withdrawn: [0, 1] });
+    expect(await sql`select item from overrides where pid = 16101`).toEqual([{ item: null }]);
+  });
+
+  it("does not revive PID zero quotes when the opening uncertainty expires", async () => {
+    const pages = [1800, 1801].map(tid => ({
+      ...thread(tid, 479, "测试", [reply(tid * 10, tid + 10, 1, "BLG 加油", { quoted: { pid: 0, uid: null, text: "主楼原话", images: [] } })]),
+      op_uid: null, op_excerpt: "",
+    }));
+    for (const t of [A, B]) expect((await observe(t.token, pages)).status).toBe(202);
+    const read = async (pid: number) => ((await (await op("GET", "/replies/" + pid)).json()) as { slice: Slice }).slice;
+    const stale = await read(18000);
+    expect(stale.floors[0]!.quote?.text).toBe("主楼原话");
+    await observe(C.token, [{ ...pages[0]!, op_uid: 1800, replies: [] }]);
+    await optOut(db, 1800, NOW + 86400);
+    expect((await read(18000)).floors[0]!.quote).toBeNull();
+    await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = 1800 and field = 'op_excerpt'`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select uid from thread_fields where tid = 1800 and field = 'op_excerpt'`).toHaveLength(0);
+    expect(await checkSamples(stale, await read(18010))).toMatchObject({ withdrawn: [0] });
+    const current = await read(18000);
+    expect(current.floors[0]!.quote).toBeNull();
+    await worker["ask"](current, () => true);
+    expect(classifier.requests.at(-1)!.user).not.toContain("主楼原话");
+    expect((await read(18010)).floors[0]!.quote?.text).toBe("主楼原话");
+  });
+
+  it.each(["empty", "purged"])("keeps a later opening author identifiable through a PID zero quote: %s", async scenario => {
+    const tid = scenario === "empty" ? 1820 : 1821, pid = tid * 10;
+    const page = thread(tid, 479, "测试", [reply(pid, tid + 10, 1, "BLG 加油")]);
+    for (const t of [A, B]) await observe(t.token, [page]);
+    const { slice } = await (await op("GET", "/replies/" + pid)).json() as { slice: Slice };
+    const label = { source: "random", by: "tester", stances: [], content_hash: slice.floors[0]!.target!.contentHash };
+    expect(await (await op("PUT", "/overrides/" + pid, label)).json()).toMatchObject({ frozen: true });
+    const saved = (await frozenSample(pid))!;
+    const later = reply(pid + 1, tid + 11, 2, "引用", { quoted: { pid: 0, uid: tid, text: "主楼", images: [] } });
+    await observe(C.token, [{ ...page, replies: [later], op_uid: tid, op_excerpt: scenario === "empty" ? "" : "主楼" }]);
+    await sql`update thread_fields set last_seen = now() - interval '31 days' where tid = ${tid} and uid = ${tid}`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await frozenSample(pid)).toEqual(saved);
+    await optOut(db, tid, NOW + 86400);
+    expect(await checkSamples(saved)).toMatchObject({ withdrawn: [0] });
+    expect(await sql`select item, item_uids, stances from overrides where pid = ${pid}`).toEqual([{ item: null, item_uids: null, stances: [] }]);
+  });
+
+  it.each([false, true])("uses the body of a legacy context floor to distinguish earlier edits, purged: %s", async purge => {
+    const tid = purge ? 1840 : 1841, pid = tid * 10;
+    const quoting = (text: string, author: number) =>
+      reply(pid, tid + 10, 1, text, { quoted: { pid: author * 100, uid: author, text: "", images: [] },
+        ...(purge && { images: ["https://img.nga.178.com/attachments/mon_202612/01/a.jpg"] }) });
+    await observe(C.token, [thread(tid, 479, "测试", [quoting("旧版", tid + 20)])]);
+    const page = thread(tid, 479, "测试", [quoting("新版", tid + 30), reply(pid + 1, tid + 40, 2, "BLG 加油")]);
+    for (const t of [A, B]) await observe(t.token, [page]);
+    const { slice } = await (await op("GET", "/replies/" + (pid + 1))).json() as { slice: Slice };
+    expect(slice.floors[0]!.text).toBe("新版");
+    const label = { source: "random", by: "tester", stances: [], content_hash: slice.floors[1]!.target!.contentHash };
+    expect(await (await op("PUT", "/overrides/" + (pid + 1), label)).json()).toMatchObject({ frozen: true });
+    await sql`update overrides set item = item #- '{floors,0,quotingHash}' where pid = ${pid + 1}`;
+    if (purge) {
+      await sql`update posts set first_seen = now() - interval '31 days' where pid = ${pid}`;
+      await purgeExpired(db, NOW, glossary.version);
+    }
+    await optOut(db, tid + 20, NOW + 86400);
+    expect(await frozenSample(pid + 1)).toBeDefined();
+    const linked = reply((tid + 30) * 100, tid + 31, 5, "补充");
+    await observe(C.token, [thread(tid, 479, "测试", [linked])]);
+    await optOut(db, tid + 31, NOW + 86400);
+    expect(await frozenSample(pid + 1)).toBeUndefined();
+  });
+
+  it("rolls back the entire quote attribution when saving an opening fails", async () => {
+    const { ingest } = await import("../src/observe.ts");
+    const quoted = { pid: 0, uid: null, text: "主楼原话", images: [] };
+    const r = reply(26000, 2601, 1, "BLG 加油", { quoted });
+    const page = { ...thread(2600, 479, "测试", [r], [boxed(r)]), op_uid: 2602, op_excerpt: "" };
+    await optOut(db, page.op_uid, NOW + 86400);
+    await sql`alter table thread_fields add constraint fail_opening check (tid <> 2600 or field <> 'op_excerpt')`;
+    try {
+      await expect(ingest(db, A.install, { batch: [page] }, NOW, config.quorum)).rejects.toThrow();
+      expect(await sql`select 1 from posts where tid = 2600 union all select 1 from hot_replies where tid = 2600`).toHaveLength(0);
+    } finally {
+      await sql`alter table thread_fields drop constraint fail_opening`;
+    }
+    for (const t of [A, B]) expect((await observe(t.token, [page])).status).toBe(202);
+    const { slice } = await (await op("GET", "/replies/26000")).json() as { slice: Slice };
+    expect(slice.floors[0]!.quote).toBeNull();
+  });
+
+  it.each(["first", "later", "empty"])("keeps the winning excerpt hidden after losing another opening author: %s", async order => {
+    const tid = order === "first" ? 2610 : order === "later" ? 2611 : 2612;
+    const pid = tid * 10;
+    const page = thread(tid, 479, "测试", [reply(pid, pid + 1, 1, "BLG 加油")]);
+    const read = async () => ((await (await op("GET", "/replies/" + pid)).json()) as { slice: Slice }).slice;
+    for (const t of [A, B]) expect((await observe(t.token, [page])).status).toBe(202);
+    const old = await read();
+    expect(old.opExcerpt).toBe(page.op_excerpt);
+    if (order === "first") await optOut(db, tid, NOW + 86400);
+    expect((await observe(C.token, [{ ...page, replies: [], op_uid: tid, op_excerpt: order === "empty" ? "" : page.op_excerpt }])).status).toBe(202);
+    if (order === "later") expect((await read()).opUids).toEqual([1, tid]);
+    if (order !== "first") await optOut(db, tid, NOW + 86400);
+    expect((await read()).opExcerpt).toBeNull();
+    await sql`update thread_fields set last_seen = now() - interval '31 days'
+      where tid = ${tid} and field = 'op_excerpt' and uid is distinct from 1`;
+    await purgeExpired(db, NOW, glossary.version);
+    expect(await sql`select 1 from thread_fields where tid = ${tid} and uid = ${tid}`).toHaveLength(0);
+    if (order === "empty") {
+      expect(await sql`select 1 from thread_fields where tid = ${tid} and field = 'op_excerpt' and (value is not null or uid is not null)`).toHaveLength(0);
+    } else {
+      expect((await observe(A.token, [page])).status).toBe(202);
+    }
+    expect(await checkSamples(old)).toMatchObject({ withdrawn: [0] });
+    const current = await read();
+    expect(current).toMatchObject({ opExcerpt: null, opUids: [] });
+    const label = { source: "random", by: "tester", stances: [], content_hash: old.floors[0]!.target!.contentHash };
+    expect(await (await op("PUT", "/overrides/" + pid, label)).json()).toMatchObject({ frozen: false });
+    await worker["ask"](current, () => true);
+    expect(classifier.requests.at(-1)!.user).not.toContain(page.op_excerpt);
+  });
+
+  it.each(["pairs", "manual"])("verifies saved readings against the database again after blind labeling: %s", async mode => {
+    const live = new Glossary(loadGlossaryData());
+    const api = createApp({ db, config: { ...config, operatorToken: OPERATOR_TOKEN }, tables, glossary: live, vocab });
+    const start = mode === "pairs" ? 1750 : 1900;
+    const pages = [start, start + 1, start + 2].map((tid, i) => ({
+      ...thread(tid, 479, "测试", [reply(tid * 10, start + (i < 2 ? 10 : 11), 1, "前楼"), reply(tid * 10 + 1, tid + 20, 2, "BLG 加油")]),
+      op_uid: tid,
+    }));
+    for (const t of [A, B]) expect((await observe(t.token, pages)).status).toBe(202);
+    await newWorker({ glossary: live }).runOnce();
+    const pairs = await Promise.all(pages.map(async ({ tid }) => {
+      const pid = tid * 10 + 1;
+      const { slice } = await (await call(api, "/op/v1/replies/" + pid, OPERATOR_TOKEN)).json() as { slice: Slice };
+      const target = slice.floors.find(f => f.target)!.target!;
+      return { pid, contentHash: target.contentHash, key: target.candidates[0]!.key, context: contextOf(slice, tid + 20), digest: digest(slice),
+        a: { direction: 1, strength: 0.1 }, b: { direction: 1, strength: 0.9 } };
+    }));
+    const dir = mkdtempSync(join(tmpdir(), "lets-tag-readings-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    const file = join(dir, "readings.json");
+    const own = new URL(url!);
+    own.pathname = "/" + database;
+    const { PGHOST, PGUSER, PGPORT } = process.env;
+    const run = (args: string[], input: string) => spawnSync(process.execPath, args, {
+      input, encoding: "utf8", timeout: 5000, cwd: join(import.meta.dirname, ".."),
+      env: { DATABASE_URL: own.href, PGHOST, PGUSER, PGPORT, HOME: dir, TMPDIR: dir },
+    });
+    const uids = pages.map(p => p.tid + 20);
+    let readings = JSON.stringify({ uids, comparison: { a: "s4", b: "s5", classifier: "test" }, pairs });
+    if (mode === "manual") {
+      const baseline = run(["scripts/audit.ts"], JSON.stringify({ uids }));
+      expect(baseline.status, baseline.stderr).toBe(0);
+      const rows = baseline.stdout.trim().split("\n").flatMap(line => JSON.parse(line).replies as { pid: number; version: string }[]);
+      const changes = pairs.map(({ pid, key, digest }) => ({ pid, key, digest, version: rows.find(r => r.pid === pid)!.version, strength: 0.9 }));
+      readings = JSON.stringify({ uids, changes });
+    }
+    writeFileSync(file, readings);
+    const result = run(["scripts/audit.ts"], readings);
+    expect(result.status, result.stderr).toBe(0);
+    const judged = result.stdout.trim().split("\n").map(line => JSON.stringify({ ...JSON.parse(line), gold: [] }));
+    const score = (lines: string[]) => run(["scripts/paired.ts", file], lines.join("\n"));
+    const scored = score(judged);
+    expect(scored.status, scored.stderr).toBe(0);
+    for (const row of judged) {
+      expect(JSON.parse(row)).toMatchObject({ a: { labels: [] }, b: { labels: [{ name: "BLG", dir: 1, tier: 2 }] } });
+    }
+    expect(JSON.parse(scored.stdout)).toMatchObject({
+      groups: 2, rows: 3, controls: 0,
+      a: { judged: 3, labeled: 0, supportPredicted: 0, sure: 0 },
+      b: { judged: 3, labeled: 3, supportPredicted: 3, sure: 3 },
+    });
+    expect(score(judged.slice(1)).stderr).toContain("Changed comparison");
+    const legacy = judged.map(line => JSON.stringify({ ...JSON.parse(line), readingsDigest: undefined }));
+    expect(score(legacy).stderr).toContain("Changed comparison");
+    await optOut(db, start + 10, NOW + 86400);
+    for (const rejected of [run(["scripts/audit.ts"], readings), score(judged)]) {
+      expect(rejected.status).toBe(1);
+      expect(rejected.stderr).toContain("stale comparison context");
+      expect(rejected.stdout).toBe("");
+    }
   });
 });

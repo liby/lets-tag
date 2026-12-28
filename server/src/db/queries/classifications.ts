@@ -6,7 +6,7 @@ import { CLASSIFIERS } from "../../classifiers.ts";
 import type { Candidate } from "../../glossary.ts";
 import type { Db, Tx } from "../client.ts";
 import { hotClassifications, hotReplies, modelRequests, classifications, posts, skippedReplies, threadFields, titleClassifications, userCards } from "../schema.ts";
-import { optedOut } from "./installs.ts";
+import { optedOut, visibleBody } from "./installs.ts";
 import { hotWinners, postWinners, reached, titleFirst } from "./observations.ts";
 
 /** Who asks, and under which versions; work is pending until a classification under the current ones exists. */
@@ -135,6 +135,7 @@ export async function pendingHot(db: Db, quorum: Quorum, v: Versions, exclude: [
         gt(h.lastSeen, HOT_WINDOW),
         not(exists(classified)),
         not(optedOut(db, h.uid)),
+        visibleBody(db, h.pid, h.tid),
         noneOf([h.tid, h.pid, h.contentHash], exclude),
       ),
     )
@@ -287,6 +288,7 @@ export async function pendingReplies(
         scoped,
         authors ? inArray(p.uid, mostActive(authors)) : undefined,
         not(optedOut(db, p.uid)),
+        visibleBody(db, p.pid, p.tid),
         noneOf([p.pid, p.contentHash], exclude),
       ),
     )
