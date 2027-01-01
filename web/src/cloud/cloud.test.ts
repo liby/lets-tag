@@ -33,7 +33,6 @@ beforeEach(() => {
   document.body.replaceChildren(box);
 });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve));
 const radios = () => [...box.querySelectorAll<HTMLButtonElement>("[role=radio]")];
 const word = (text: string) => box.querySelector<HTMLButtonElement>(`[aria-label^="${text}，"]`)!;
 const checked = () => box.querySelector("[aria-checked=true]")?.getAttribute("aria-label")?.split("，")[0];
@@ -170,10 +169,13 @@ it("keeps the inline quote choice across pages, words and lookups until collapse
   expect(quote().textContent).toBe("上单来了。…展开");
 });
 
-it("switches on a mouse entering a word but only on a tap for touch", async () => {
+async function mountCrowd() {
   mountCloud(box, CROWD);
-  await settle();
-  expect(box.querySelector(".lt-art canvas")).not.toBeNull();
+  await vi.waitFor(() => expect(box.querySelector(".lt-art canvas")).not.toBeNull());
+}
+
+it("switches on a mouse entering a word but only on a tap for touch", async () => {
+  await mountCrowd();
   expect(paint).toHaveBeenCalled();
 
   pointer(word("对线"), "pointerover", "touch");
@@ -188,8 +190,7 @@ it("switches on a mouse entering a word but only on a tap for touch", async () =
 });
 
 it("keeps the reading position while the pointer moves on to the quote", async () => {
-  mountCloud(box, CROWD);
-  await settle();
+  await mountCrowd();
   const next = box.querySelector<HTMLButtonElement>("[aria-label=下一条]")!;
   next.click();
   pointer(word("上单"), "pointerover", "mouse");
@@ -201,8 +202,7 @@ it("keeps the reading position while the pointer moves on to the quote", async (
 });
 
 it("is one Tab stop whose arrow keys move between words and switch at once", async () => {
-  mountCloud(box, CROWD);
-  await settle();
+  await mountCrowd();
   expect(radios().filter((b) => b.tabIndex === 0)).toEqual([box.querySelector("[aria-checked=true]")]);
   word("上单").focus();
   const seen = new Set<string>();
@@ -216,9 +216,8 @@ it("is one Tab stop whose arrow keys move between words and switch at once", asy
   expect(seen.size).toBeGreaterThan(1);
 });
 
-it("shows a short list as a row, and only the date and the post once the text is gone", async () => {
+it("shows a short list as a row, and only the date and the post once the text is gone", () => {
   mountCloud(box, person([["上单一句", "上单"], ["上单两句", "上单", "打野"]], [1]));
-  await settle();
   expect(box.querySelector(".lt-row")).not.toBeNull();
   expect(box.querySelector<HTMLElement>(".lt-groups")!.hidden).toBe(true);
   word("打野").click();
@@ -236,8 +235,7 @@ it("keeps one focused word through mouse selection and a resize without stealing
     observe() { resize = this.callback; }
   });
   onTestFinished(() => { vi.unstubAllGlobals(); });
-  mountCloud(box, CROWD);
-  await settle();
+  await mountCrowd();
   const link = box.querySelector<HTMLAnchorElement>(".lt-foot a")!;
   link.focus();
   pointer(word("对线"), "pointerover", "mouse");
