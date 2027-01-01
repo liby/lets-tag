@@ -10,17 +10,17 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.11",
+    "@hono/node-server": "2.2.0",
     "@lets-tag/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.23",
-    "postgres": "3.4.10",
+    "hono": "5.0.6",
+    "postgres": "4.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "drizzle-kit": "0.31.11",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }
